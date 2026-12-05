@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import java.util.Random;
 
 /**
  * Tall grass and ferns: shears collect the plant itself, and the whole thing can be hidden.
@@ -48,7 +49,7 @@ public abstract class TallPlantBlockMixin extends PlantBlock {
 	}
 
 	@Inject(method = "getDroppedItemId", at = @At("HEAD"), cancellable = true)
-	private void retrotweaks$dropGrassBlock(int blockMeta, java.util.Random random, CallbackInfoReturnable<Integer> cir) {
+	private void retrotweaks$dropGrassBlock(int blockMeta, Random random, CallbackInfoReturnable<Integer> cir) {
 		if (retrotweaks$brokenByShears) {
 			cir.setReturnValue(this.id);
 			return;

@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 import java.util.List;
 import java.util.Set;
+import org.spongepowered.asm.mixin.Mixins;
 
 public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 	// PURE atlas-coordinate math: these only rewrite vanilla's 256/16 atlas constants to RetroAPI's
@@ -127,7 +128,7 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 	public void onLoad(String mixinPackage) {
 		stationAPIPresent = FabricLoader.getInstance().isModLoaded("stationapi");
 		if (stationAPIPresent && FabricLoader.getInstance().isModLoaded("osl-items")) {
-			org.spongepowered.asm.mixin.Mixins.registerErrorHandlerClass(OslStationApiClash.class.getName());
+			Mixins.registerErrorHandlerClass(OslStationApiClash.class.getName());
 		}
 	}
 

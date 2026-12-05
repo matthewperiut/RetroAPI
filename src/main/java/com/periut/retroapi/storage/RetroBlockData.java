@@ -8,6 +8,11 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.periut.retroapi.register.block.RetroDisguises;
+import com.periut.retroapi.world.RetroWorlds;
+import java.util.Collections;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Auxiliary data attached to a block <em>position</em>: one 32-bit value per position per registered
@@ -98,7 +103,7 @@ public final class RetroBlockData {
 
 	/** Every registered type, in registration order. */
 	public static Collection<RetroBlockDataType> types() {
-		return java.util.Collections.unmodifiableCollection(TYPES.values());
+		return Collections.unmodifiableCollection(TYPES.values());
 	}
 
 	// --- block references ---------------------------------------------------------------------
@@ -156,7 +161,7 @@ public final class RetroBlockData {
 		world.setBlockDirty(x, y, z);
 
 		if (!world.isRemote
-			&& net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
+			&& FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
 			BlockDataSyncServer.send(world, x, y, z, type, value);
 		}
 	}
@@ -201,7 +206,7 @@ public final class RetroBlockData {
 		// The break sound and particles come from a world event that arrives after the block is gone;
 		// record what it was wearing while it is still here. See RetroDisguises.
 		if (chunk.world != null) {
-			com.periut.retroapi.register.block.RetroDisguises.remember(chunk.world,
+			RetroDisguises.remember(chunk.world,
 				chunk.x * 16 + localX, y, chunk.z * 16 + localZ);
 		}
 		extended.removeAllData(ChunkExtendedBlocks.toIndex(localX, y, localZ));
@@ -210,7 +215,7 @@ public final class RetroBlockData {
 	private static ChunkExtendedBlocks extendedAt(BlockView view, int x, int z) {
 		// Chunk rendering hands the renderer a WorldRegion wrapper rather than the World; unwrap so
 		// reads keep working there (as RetroStates does).
-		World world = com.periut.retroapi.world.RetroWorlds.unwrap(view);
+		World world = RetroWorlds.unwrap(view);
 		if (world == null) {
 			return null;
 		}

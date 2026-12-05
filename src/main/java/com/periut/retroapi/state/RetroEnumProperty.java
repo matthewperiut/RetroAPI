@@ -3,6 +3,7 @@ package com.periut.retroapi.state;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * An enum property. Constants serialize as their lowercase names unless the enum
@@ -31,7 +32,7 @@ public final class RetroEnumProperty<E extends Enum<E>> extends RetroProperty<E>
 		if (value instanceof RetroNameable) {
 			return ((RetroNameable) value).getName();
 		}
-		return value.name().toLowerCase(java.util.Locale.ROOT);
+		return value.name().toLowerCase(Locale.ROOT);
 	}
 
 	@Override

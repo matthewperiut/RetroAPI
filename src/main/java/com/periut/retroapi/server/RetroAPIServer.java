@@ -29,6 +29,7 @@ import net.minecraft.item.ItemStack;
 import net.ornithemc.osl.entrypoints.api.server.ServerModInitializer;
 import net.ornithemc.osl.networking.api.server.ServerConnectionEvents;
 import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
+import net.minecraft.entity.player.ServerPlayerEntity;
 
 public class RetroAPIServer implements ServerModInitializer {
 	@Override
@@ -63,7 +64,7 @@ public class RetroAPIServer implements ServerModInitializer {
 		// the join itself: both are first sent while the player is still logging in, and OSL drops -
 		// not queues - a send to a player whose channel handshake has not finished.
 		ServerConnectionEvents.PLAY_READY.register(ctx -> {
-			net.minecraft.entity.player.ServerPlayerEntity player = ctx.player();
+			ServerPlayerEntity player = ctx.player();
 			BlockEntitySyncServer.sendNearby(player);
 			ServerCommandNetworking.sendTree(player);
 			ServerUtil.informPlayerOpStatus(player.name);
@@ -129,7 +130,7 @@ public class RetroAPIServer implements ServerModInitializer {
 
 		if (!hasStationAPI) {
 			ServerConnectionEvents.PLAY_READY.register(ctx -> {
-				net.minecraft.entity.player.ServerPlayerEntity player = ctx.player();
+				ServerPlayerEntity player = ctx.player();
 				RetroAPI.LOGGER.debug("Sending ID sync packet to player");
 
 				ServerPlayNetworking.send(player, RetroAPINetworking.ID_SYNC_CHANNEL, buffer -> {

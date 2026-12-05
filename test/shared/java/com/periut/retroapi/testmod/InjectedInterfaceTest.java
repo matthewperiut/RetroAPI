@@ -8,6 +8,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import java.util.List;
+import net.minecraft.block.Block;
 
 /**
  * Compile-time proof that RetroAPI's injected interfaces impose no implementation burden on a mod.
@@ -48,6 +49,6 @@ public final class InjectedInterfaceTest {
 	/** Interface injection itself: these must compile with no cast to RetroItemAccess/RetroBlockAccess. */
 	public static void injectionProbe() {
 		Item.STICK.getToolKinds();
-		net.minecraft.block.Block.STONE.isAlwaysDrops();
+		Block.STONE.isAlwaysDrops();
 	}
 }

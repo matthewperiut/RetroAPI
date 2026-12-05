@@ -12,6 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.UUID;
 import java.util.regex.Pattern;
+import com.periut.retrotweaks.RetroTweaks;
+import com.periut.retrotweaks.config.Config;
 
 @Mixin(Session.class)
 public class SessionMixin implements SessionData {
@@ -24,7 +26,7 @@ public class SessionMixin implements SessionData {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void onInit(String username, String sessionId, CallbackInfo ci) {
-        if (!com.periut.retrotweaks.config.Config.MULTIPLAYER.modernAuthentication) return;
+        if (!Config.MULTIPLAYER.modernAuthentication) return;
 
         // Modern launchers hand the session in as "token:<accessToken>:<uuid>", which b1.7.3
         // treats as an opaque string; splitting it out is what makes online-mode servers work.
@@ -34,9 +36,9 @@ public class SessionMixin implements SessionData {
             UUID uuid = UUID.fromString(UUID_PATTERN.matcher(split[2]).replaceAll("$1-$2-$3-$4-$5"));
             gameProfile = new GameProfile(uuid.toString(), username, null, null, null);
 
-            com.periut.retrotweaks.RetroTweaks.LOGGER.info("Signed in as {} ({})", username, uuid);
+            RetroTweaks.LOGGER.info("Signed in as {} ({})", username, uuid);
         } else {
-            com.periut.retrotweaks.RetroTweaks.LOGGER.info("Signed in as {}", username);
+            RetroTweaks.LOGGER.info("Signed in as {}", username);
         }
 
         SkinService.getInstance().init(username);

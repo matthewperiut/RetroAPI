@@ -4,6 +4,8 @@ import com.periut.retroapi.gamemode.RetroGameMode;
 import com.periut.retroapi.gamemode.RetroGameModes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.world.World;
+import com.periut.retroapi.register.blockentity.RetroBlockEntities;
+import net.minecraft.block.Block;
 
 /**
  * Saving an edited command block.
@@ -42,7 +44,7 @@ public final class CommandBlockNetworking {
 
         // The mode IS the block in modern, so changing it swaps the block - keeping the facing, which
         // lives in the metadata, so a chain does not lose its direction when it is re-typed.
-        final net.minecraft.block.Block wanted = CommandBlocks.blockFor(mode);
+        final Block wanted = CommandBlocks.blockFor(mode);
         if (wanted != null && world.getBlockId(x, y, z) != wanted.id) {
             final int meta = world.getBlockMeta(x, y, z);
             world.setBlock(x, y, z, wanted.id, meta);
@@ -56,7 +58,7 @@ public final class CommandBlockNetworking {
         // Tell the client what it just saved: markDirty alone never reaches it (vanilla's block-entity
         // packet only carries signs), so without this a reopened block shows a stale empty command.
         if (world.getBlockEntity(x, y, z) instanceof CommandBlockEntity saved) {
-            com.periut.retroapi.register.blockentity.RetroBlockEntities.sync(saved);
+            RetroBlockEntities.sync(saved);
         }
 
         CommandBlockExecutor.onPlaced(world, x, y, z);

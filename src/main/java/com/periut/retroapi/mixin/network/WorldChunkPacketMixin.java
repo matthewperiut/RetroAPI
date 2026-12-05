@@ -13,6 +13,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Map;
 import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import java.util.LinkedHashMap;
 
 @Mixin(ChunkDataS2CPacket.class)
 public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
@@ -99,9 +100,9 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 		// Auxiliary per-position data. Snapshotted rather than referenced: the packet may be written
 		// on the network thread while the chunk's live maps keep being mutated by gameplay.
 		if (extended.hasAnyData()) {
-			Map<String, Map<Integer, Integer>> snapshot = new java.util.LinkedHashMap<>();
+			Map<String, Map<Integer, Integer>> snapshot = new LinkedHashMap<>();
 			for (Map.Entry<String, Map<Integer, Integer>> section : extended.getDataMap().entrySet()) {
-				snapshot.put(section.getKey(), new java.util.LinkedHashMap<>(section.getValue()));
+				snapshot.put(section.getKey(), new LinkedHashMap<>(section.getValue()));
 			}
 			retroapi$blockData = snapshot;
 		}
@@ -160,11 +161,11 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 		}
 		int sections = input.readShort() & 0xFFFF;
 		if (sections > 0) {
-			Map<String, Map<Integer, Integer>> read = new java.util.LinkedHashMap<>();
+			Map<String, Map<Integer, Integer>> read = new LinkedHashMap<>();
 			for (int s = 0; s < sections; s++) {
 				String key = input.readUTF();
 				int count = input.readInt();
-				Map<Integer, Integer> byPosition = new java.util.LinkedHashMap<>();
+				Map<Integer, Integer> byPosition = new LinkedHashMap<>();
 				for (int i = 0; i < count; i++) {
 					int position = input.readInt();
 					byPosition.put(position, input.readInt());

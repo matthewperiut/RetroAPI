@@ -6,6 +6,7 @@ import com.periut.retroapi.component.RetroTextureLayer;
 import net.minecraft.item.ItemStack;
 
 import java.util.List;
+import com.periut.retroapi.register.item.RetroItemAccess;
 
 /**
  * Render-side state for {@link RetroLayeredTexture} items. The item-render mixins loop a
@@ -46,7 +47,7 @@ public final class LayeredItemDraw {
 		// Static layers from RetroItemAccess.overlay(id, tint)/layer(...): works for ANY item, even a
 		// subclass the mod does not own, without implementing an interface.
 		List<RetroTextureLayer> declared =
-			((com.periut.retroapi.register.item.RetroItemAccess) stack.getItem()).getDeclaredLayers();
+			((RetroItemAccess) stack.getItem()).getDeclaredLayers();
 		return declared.isEmpty() ? null : declared;
 	}
 

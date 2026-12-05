@@ -5,6 +5,7 @@ import com.periut.retrotweaks.mixin.client.MinecraftAccessor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.Minecraft;
 
 /**
  * Reaches the local player from code that has no player to hand.
@@ -33,7 +34,7 @@ public final class Players {
 		private ClientPlayer() {}
 
 		static PlayerEntity get() {
-			net.minecraft.client.Minecraft minecraft = MinecraftAccessor.retrotweaks$getInstance();
+			Minecraft minecraft = MinecraftAccessor.retrotweaks$getInstance();
 			return minecraft == null ? null : minecraft.player;
 		}
 	}

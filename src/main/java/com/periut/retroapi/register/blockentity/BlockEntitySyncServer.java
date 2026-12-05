@@ -6,6 +6,7 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
 
 import java.util.List;
+import net.minecraft.world.ServerWorld;
 
 /**
  * Server-only half of block-entity sync. Kept in its own class - the same shape as
@@ -18,7 +19,7 @@ public final class BlockEntitySyncServer {
 
 	/** Answers a client's "what is in this chunk?" with every synced block entity inside it. */
 	public static void sendChunk(ServerPlayerEntity player, int chunkX, int chunkZ) {
-		if (player == null || !(player.world instanceof net.minecraft.world.ServerWorld world)) {
+		if (player == null || !(player.world instanceof ServerWorld world)) {
 			return;
 		}
 		// Only a chunk the player could actually be watching, so the request cannot be used to read
@@ -48,7 +49,7 @@ public final class BlockEntitySyncServer {
 	 * {@code ServerConnectionEvents.PLAY_READY}, the first moment a send to this player goes anywhere.
 	 */
 	public static void sendNearby(ServerPlayerEntity player) {
-		if (player == null || !(player.world instanceof net.minecraft.world.ServerWorld world)) {
+		if (player == null || !(player.world instanceof ServerWorld world)) {
 			return;
 		}
 

@@ -3,6 +3,12 @@ package com.periut.retroapi.register.item;
 import com.periut.retroapi.register.RetroInjected;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.minecraft.item.Item;
+import com.periut.retroapi.component.RetroTextureLayer;
+import com.periut.retroapi.tag.RetroTool;
+import com.periut.retroapi.tag.RetroToolTier;
+import java.util.List;
+import java.util.Set;
+import java.util.function.IntFunction;
 
 /**
  * Duck interface injected onto all Items via mixin.
@@ -86,14 +92,14 @@ public interface RetroItemAccess {
 	 * {@link #overlay(NamespacedIdentifier, int)} cannot express - a tinted base, or a layer built from a
 	 * sprite index you already hold. Layers draw back to front; the first is the base.
 	 */
-	default RetroItemAccess layer(com.periut.retroapi.component.RetroTextureLayer layer) { throw RetroInjected.missing(); }
+	default RetroItemAccess layer(RetroTextureLayer layer) { throw RetroInjected.missing(); }
 
 	/**
 	 * The static layers declared on this item, in draw order, or an empty list if none. This is the
 	 * read-back for {@link #overlay(NamespacedIdentifier, int)}/{@link #layer} - so code that builds items
 	 * generically can inspect (or re-derive) the look it gave them.
 	 */
-	default java.util.List<com.periut.retroapi.component.RetroTextureLayer> getDeclaredLayers() { throw RetroInjected.missing(); }
+	default List<RetroTextureLayer> getDeclaredLayers() { throw RetroInjected.missing(); }
 
 	/**
 	 * Declares this item's tool kind(s) for the {@code mineable/<tool>} tag system, for custom tool
@@ -102,10 +108,10 @@ public interface RetroItemAccess {
 	 * for a paxel that mines everything in both tags. Each call REPLACES the previously declared kinds.
 	 * See {@code RetroBlockAccess.mineable(...)}.
 	 */
-	default RetroItemAccess tool(com.periut.retroapi.tag.RetroTool... tools) { throw RetroInjected.missing(); }
+	default RetroItemAccess tool(RetroTool... tools) { throw RetroInjected.missing(); }
 
 	/** The declared tool kinds (empty if none). Prefer {@code RetroTool.kindsOf(item)}, which also infers vanilla classes. */
-	default java.util.Set<com.periut.retroapi.tag.RetroTool> getToolKinds() { throw RetroInjected.missing(); }
+	default Set<RetroTool> getToolKinds() { throw RetroInjected.missing(); }
 
 	/**
 	 * Declares this item's tool TIER for the {@code needs_<tier>_tool} tag system, for custom
@@ -113,7 +119,7 @@ public interface RetroItemAccess {
 	 * mining level automatically). Chainable like every builder method, and equally usable from
 	 * an item constructor via {@code RetroItemAccess.of(this).tier(...)}.
 	 */
-	default RetroItemAccess tier(com.periut.retroapi.tag.RetroToolTier tier) { throw RetroInjected.missing(); }
+	default RetroItemAccess tier(RetroToolTier tier) { throw RetroInjected.missing(); }
 
 	/**
 	 * Declares a DYNAMIC tool tier, computed from the actual {@link net.minecraft.item.ItemStack} at
@@ -121,7 +127,7 @@ public interface RetroItemAccess {
 	 * damage/NBT). Wins over a static {@link #tier(com.periut.retroapi.tag.RetroToolTier)}. Example:
 	 * {@code .tier(stack -> stack.getDamage() < 100 ? RetroToolTier.DIAMOND : RetroToolTier.IRON)}.
 	 */
-	default RetroItemAccess tier(com.periut.retroapi.tag.RetroToolTier.Dynamic tier) { throw RetroInjected.missing(); }
+	default RetroItemAccess tier(RetroToolTier.Dynamic tier) { throw RetroInjected.missing(); }
 
 	/**
 	 * Declares a tier that also sees WHAT is being mined and WHO is mining it, so one tool can be worth
@@ -138,7 +144,7 @@ public interface RetroItemAccess {
 	 * The player is null only when a tier is asked for outside a harvest; the block never carries
 	 * metadata or a position, because beta's harvest hooks do not pass one.
 	 */
-	default RetroItemAccess tier(com.periut.retroapi.tag.RetroToolTier.Contextual tier) { throw RetroInjected.missing(); }
+	default RetroItemAccess tier(RetroToolTier.Contextual tier) { throw RetroInjected.missing(); }
 
 	/**
 	 * A tool tier that also sees WHERE the block is, so it can read that block's state ("diamond-tier on
@@ -154,19 +160,19 @@ public interface RetroItemAccess {
 	 * a tooltip, another mod's query - the same "no context" rule as the player. Consulted ahead of every
 	 * other tier form.
 	 */
-	default RetroItemAccess tier(com.periut.retroapi.tag.RetroToolTier.Positional tier) { throw RetroInjected.missing(); }
+	default RetroItemAccess tier(RetroToolTier.Positional tier) { throw RetroInjected.missing(); }
 
 	/** The declared static tool tier, or null. Prefer {@code RetroToolTier.of(stack)} which also infers ToolItems and honors the dynamic tier. */
-	default com.periut.retroapi.tag.RetroToolTier getToolTier() { throw RetroInjected.missing(); }
+	default RetroToolTier getToolTier() { throw RetroInjected.missing(); }
 
 	/** The declared dynamic tool-tier supplier, or null. */
-	default com.periut.retroapi.tag.RetroToolTier.Dynamic getToolTierDynamic() { throw RetroInjected.missing(); }
+	default RetroToolTier.Dynamic getToolTierDynamic() { throw RetroInjected.missing(); }
 
 	/** The declared block-aware tool-tier supplier, or null. */
-	default com.periut.retroapi.tag.RetroToolTier.Contextual getToolTierContextual() { throw RetroInjected.missing(); }
+	default RetroToolTier.Contextual getToolTierContextual() { throw RetroInjected.missing(); }
 
 	/** The declared position-aware tool-tier supplier, or null. */
-	default com.periut.retroapi.tag.RetroToolTier.Positional getToolTierPositional() { throw RetroInjected.missing(); }
+	default RetroToolTier.Positional getToolTierPositional() { throw RetroInjected.missing(); }
 
 	/**
 	 * How fast this item mines the blocks its {@link #tool} kinds cover - the {@code miningSpeed} of a
@@ -280,7 +286,7 @@ public interface RetroItemAccess {
 	 * RetroAPI passes {@link #AUTO_ID}, which the Item constructor resolves to a free, reserved slot
 	 * atomically (see {@link #AUTO_ID}). Your constructor just forwards its id to {@code super(id)}.
 	 */
-	static RetroItemAccess of(java.util.function.IntFunction<? extends Item> factory) {
+	static RetroItemAccess of(IntFunction<? extends Item> factory) {
 		return (RetroItemAccess) factory.apply(AUTO_ID);
 	}
 

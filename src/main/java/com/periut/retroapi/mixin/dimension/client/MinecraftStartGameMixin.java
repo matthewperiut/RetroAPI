@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.entity.player.PlayerEntity;
 
 /**
  * Singleplayer world-object hops for modded dimensions.
@@ -41,7 +42,7 @@ public abstract class MinecraftStartGameMixin {
 	@Shadow public World world;
 	@Shadow public ClientPlayerEntity player;
 
-	@Shadow public abstract void setWorld(World world, String message, net.minecraft.entity.player.PlayerEntity player);
+	@Shadow public abstract void setWorld(World world, String message, PlayerEntity player);
 
 	@Inject(method = "startGame", at = @At("TAIL"))
 	private void retroapi$restoreModdedDimension(String worldDir, String worldName, long seed, CallbackInfo ci) {

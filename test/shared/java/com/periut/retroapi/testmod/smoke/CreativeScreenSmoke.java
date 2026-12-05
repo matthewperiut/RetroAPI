@@ -1,5 +1,27 @@
 package com.periut.retroapi.testmod.smoke;
 
+import com.periut.retroapi.client.texture.AtlasExpander;
+import com.periut.retroapi.gamemode.screen.CreativeScreenHandler;
+import com.periut.retroapi.itemgroup.VanillaItemGroups;
+import com.periut.retroapi.testmod.TestMod;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.util.List;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.Block;
+import net.minecraft.client.InteractionManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.hud.InGameHud;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.slot.Slot;
+
 /**
  * The creative screen's own smoke check, in its own class ON PURPOSE.
  *
@@ -28,16 +50,16 @@ final class CreativeScreenSmoke {
 	 * methods exist on the target classes turns that into a named failure.
 	 */
 	static void spectatorHooks() {
-		requireHook(net.minecraft.client.render.entity.PlayerEntityRenderer.class, "retroapi$hideSpectators");
-		requireHook(net.minecraft.client.gui.hud.InGameHud.class, "retroapi$hideHotbar");
-		requireHook(net.minecraft.client.gui.hud.InGameHud.class, "retroapi$hideCrosshair");
-		requireHook(net.minecraft.client.InteractionManager.class, "retroapi$hideStatusBarsInCreative");
-		requireHook(net.minecraft.entity.Entity.class, "retroapi$spectatorHasNoCollision");
-		requireHook(net.minecraft.entity.LivingEntity.class, "retroapi$noclipFlight");
+		requireHook(PlayerEntityRenderer.class, "retroapi$hideSpectators");
+		requireHook(InGameHud.class, "retroapi$hideHotbar");
+		requireHook(InGameHud.class, "retroapi$hideCrosshair");
+		requireHook(InteractionManager.class, "retroapi$hideStatusBarsInCreative");
+		requireHook(Entity.class, "retroapi$spectatorHasNoCollision");
+		requireHook(LivingEntity.class, "retroapi$noclipFlight");
 	}
 
 	private static void requireHook(Class<?> target, String handler) {
-		for (java.lang.reflect.Method method : target.getDeclaredMethods()) {
+		for (Method method : target.getDeclaredMethods()) {
 			if (method.getName().contains(handler)) {
 				return;
 			}
@@ -54,21 +76,21 @@ final class CreativeScreenSmoke {
 	 * which is the renderer's business, not RetroAPI's.
 	 */
 	static void itemSprites() {
-		record Entry(String name, net.minecraft.item.Item item) {
+		record Entry(String name, Item item) {
 		}
 
-		java.util.List<Entry> items = java.util.List.of(
-			new Entry("test_item", com.periut.retroapi.testmod.TestMod.TEST_ITEM),
-			new Entry("paxel", com.periut.retroapi.testmod.TestMod.PAXEL),
-			new Entry("dynamic_tool", com.periut.retroapi.testmod.TestMod.DYNAMIC_TOOL),
-			new Entry("code_layered", com.periut.retroapi.testmod.TestMod.CODE_LAYERED),
-			new Entry("anim_item", com.periut.retroapi.testmod.TestMod.ANIM_ITEM),
-			new Entry("layer_item", com.periut.retroapi.testmod.TestMod.LAYER_ITEM));
+		List<Entry> items = List.of(
+			new Entry("test_item", TestMod.TEST_ITEM),
+			new Entry("paxel", TestMod.PAXEL),
+			new Entry("dynamic_tool", TestMod.DYNAMIC_TOOL),
+			new Entry("code_layered", TestMod.CODE_LAYERED),
+			new Entry("anim_item", TestMod.ANIM_ITEM),
+			new Entry("layer_item", TestMod.LAYER_ITEM));
 
 		// The atlases are composited lazily, the first time the game asks for them. Ask, or this
 		// check reads the un-expanded 256x256 sheet and reports a bug that is only a timing artefact.
-		Object game = net.fabricmc.loader.api.FabricLoader.getInstance().getGameInstance();
-		if (game instanceof net.minecraft.client.Minecraft minecraft) {
+		Object game = FabricLoader.getInstance().getGameInstance();
+		if (game instanceof Minecraft minecraft) {
 			minecraft.textureManager.getTextureId("/gui/items.png");
 			minecraft.textureManager.getTextureId("/terrain.png");
 		}
@@ -90,14 +112,14 @@ final class CreativeScreenSmoke {
 		}
 
 		int columns = 16;
-		int atlasSize = com.periut.retroapi.client.texture.AtlasExpander.itemAtlasSize;
-		int spriteSize = Math.max(1, com.periut.retroapi.client.texture.AtlasExpander.itemSpriteSize);
+		int atlasSize = AtlasExpander.itemAtlasSize;
+		int spriteSize = Math.max(1, AtlasExpander.itemSpriteSize);
 		int rows = atlasSize / spriteSize;
-		com.periut.retroapi.testmod.TestMod.LOGGER.info(
+		TestMod.LOGGER.info(
 			"[smoke] item atlas {}x{}, sprite {}px, {} rows", atlasSize, atlasSize, spriteSize, rows);
 		// StationAPI owns the atlases when installed: RetroAPI composites nothing, so the sheet
 		// checks below do not apply.
-		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi")) {
+		if (FabricLoader.getInstance().isModLoaded("stationapi")) {
 			return;
 		}
 		for (Entry entry : items) {
@@ -108,17 +130,17 @@ final class CreativeScreenSmoke {
 			}
 		}
 
-		com.periut.retroapi.testmod.TestMod.LOGGER.info("[smoke] item sprite slots: {}", report.toString().trim());
+		TestMod.LOGGER.info("[smoke] item sprite slots: {}", report.toString().trim());
 
 		// Every registered sprite had an image to composite.
-		if (!com.periut.retroapi.client.texture.AtlasExpander.missingTextures.isEmpty()) {
+		if (!AtlasExpander.missingTextures.isEmpty()) {
 			throw new IllegalStateException("sprites with no image, they will draw empty: "
-				+ com.periut.retroapi.client.texture.AtlasExpander.missingTextures);
+				+ AtlasExpander.missingTextures);
 		}
 
 		// And the pixels really landed in the slot. This is the line between "RetroAPI composited it"
 		// and "something downstream never uploaded it" - the two look identical in game.
-		java.awt.image.BufferedImage atlas = com.periut.retroapi.client.texture.AtlasExpander.lastItemAtlas;
+		BufferedImage atlas = AtlasExpander.lastItemAtlas;
 		if (atlas == null) {
 			throw new IllegalStateException("the item atlas was never composited");
 		}
@@ -149,59 +171,59 @@ final class CreativeScreenSmoke {
 			"/assets/retroapi/gui/creative_widgets.png",
 		};
 		for (String texture : textures) {
-			try (java.io.InputStream in = SmokeTest.class.getResourceAsStream(texture)) {
+			try (InputStream in = SmokeTest.class.getResourceAsStream(texture)) {
 				if (in == null) {
 					throw new IllegalStateException("missing creative texture: " + texture);
 				}
-			} catch (java.io.IOException e) {
+			} catch (IOException e) {
 				throw new IllegalStateException("could not read " + texture, e);
 			}
 		}
 
 		// The first page is 45 slots; a vanilla tab that cannot fill one would leave holes.
-		int building = com.periut.retroapi.itemgroup.VanillaItemGroups.BUILDING_BLOCKS.collect().size();
+		int building = VanillaItemGroups.BUILDING_BLOCKS.collect().size();
 		if (building < 20) {
 			throw new IllegalStateException("the building blocks tab only has " + building + " entries");
 		}
-		if (com.periut.retroapi.itemgroup.VanillaItemGroups.SEARCH.collect().size() < 45) {
+		if (VanillaItemGroups.SEARCH.collect().size() < 45) {
 			throw new IllegalStateException("the search tab cannot even fill one page");
 		}
 
-		Object game = net.fabricmc.loader.api.FabricLoader.getInstance().getGameInstance();
-		net.minecraft.entity.player.PlayerEntity player =
-			game instanceof net.minecraft.client.Minecraft minecraft ? minecraft.player : null;
+		Object game = FabricLoader.getInstance().getGameInstance();
+		PlayerEntity player =
+			game instanceof Minecraft minecraft ? minecraft.player : null;
 		if (player == null) {
 			// No world open in this run; the geometry check needs an inventory to build slots over.
 			return;
 		}
 
-		com.periut.retroapi.gamemode.screen.CreativeScreenHandler handler =
-			new com.periut.retroapi.gamemode.screen.CreativeScreenHandler(player);
+		CreativeScreenHandler handler =
+			new CreativeScreenHandler(player);
 
 		// Modern's layout: 45 picker slots from (9,18) on an 18 pitch, hotbar at y=112, destroy at 173.
-		net.minecraft.screen.slot.Slot first = handler.getSlot(0);
+		Slot first = handler.getSlot(0);
 		if (first.x != 9 || first.y != 18) {
 			throw new IllegalStateException("the first picker slot is at " + first.x + "," + first.y);
 		}
-		net.minecraft.screen.slot.Slot lastPicker = handler.getSlot(44);
+		Slot lastPicker = handler.getSlot(44);
 		if (lastPicker.x != 9 + 8 * 18 || lastPicker.y != 18 + 4 * 18) {
 			throw new IllegalStateException("the last picker slot is at " + lastPicker.x + "," + lastPicker.y);
 		}
-		net.minecraft.screen.slot.Slot hotbar = handler.getSlot(45);
+		Slot hotbar = handler.getSlot(45);
 		if (hotbar.y != 112) {
 			throw new IllegalStateException("the hotbar row is at y=" + hotbar.y);
 		}
-		net.minecraft.screen.slot.Slot destroy = handler.getSlot(54);
+		Slot destroy = handler.getSlot(54);
 		if (destroy.x != 173 || destroy.y != 112) {
 			throw new IllegalStateException("the destroy slot is at " + destroy.x + "," + destroy.y);
 		}
 
 		// Filling the picker actually reaches the slots, and a picker slot refuses to be filled by hand.
-		handler.setContents(java.util.List.of(new net.minecraft.item.ItemStack(net.minecraft.block.Block.STONE)), 0);
+		handler.setContents(List.of(new ItemStack(Block.STONE)), 0);
 		if (handler.getSlot(0).getStack() == null) {
 			throw new IllegalStateException("setContents did not reach the slots");
 		}
-		if (handler.getSlot(0).canInsert(new net.minecraft.item.ItemStack(net.minecraft.block.Block.DIRT))) {
+		if (handler.getSlot(0).canInsert(new ItemStack(Block.DIRT))) {
 			throw new IllegalStateException("a picker slot accepted an item being put into it");
 		}
 	}

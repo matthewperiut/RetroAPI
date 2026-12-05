@@ -2,6 +2,7 @@ package com.periut.retroapi.storage;
 
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.world.World;
 
 /**
  * Somewhere to keep things, for mods and for RetroAPI itself.
@@ -64,7 +65,7 @@ public final class RetroData {
 	 * the region. Created on first ask, so never null. On a client connected to a server this is a
 	 * scratch compound that is never written, like the other accessors.
 	 */
-	public static NbtCompound chunk(net.minecraft.world.World world, int chunkX, int chunkZ) {
+	public static NbtCompound chunk(World world, int chunkX, int chunkZ) {
 		return chunk(world == null || world.dimension == null ? 0 : world.dimension.id, chunkX, chunkZ);
 	}
 

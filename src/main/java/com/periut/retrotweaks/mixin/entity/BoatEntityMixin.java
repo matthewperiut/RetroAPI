@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.world.World;
 
 /**
  * Boat behaviour: what a broken boat drops, what happens when one hits a wall, boat elevators, and
@@ -35,7 +36,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BoatEntity.class)
 public abstract class BoatEntityMixin extends Entity {
 
-	protected BoatEntityMixin(net.minecraft.world.World world) {
+	protected BoatEntityMixin(World world) {
 		super(world);
 	}
 

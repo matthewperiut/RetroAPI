@@ -19,6 +19,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import com.periut.retroapi.register.block.RetroBlockDisguise;
+import com.periut.retroapi.register.block.RetroDisguises;
 
 /**
  * The tag engine for both blocks and items. Membership comes from two places that union together:
@@ -207,10 +209,10 @@ public final class RetroTags {
 	 * <p>Additive, never subtractive: a wooden frame wearing stone answers to an axe AND a pickaxe.
 	 */
 	private static Set<RetroTool> withDisguise(Block block, Set<RetroTool> own) {
-		if (!(block instanceof com.periut.retroapi.register.block.RetroBlockDisguise)) {
+		if (!(block instanceof RetroBlockDisguise)) {
 			return own;
 		}
-		Block worn = com.periut.retroapi.register.block.RetroDisguises.atCurrentBreak(block);
+		Block worn = RetroDisguises.atCurrentBreak(block);
 		if (worn == null || worn == block) {
 			return own;
 		}

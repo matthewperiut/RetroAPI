@@ -22,7 +22,8 @@ dependencies {
 	implementation project(path: ':', configuration: 'namedElements')
 
 	// Required at runtime (fabric.mod.json depends) but not bundled. Compile-only here.
-	modCompileOnly "net.modificationstation:StationAPI:${rootProject.stapi_version}"
+	// The babric release, converted to this workspace's intermediary by retroconvert.
+	modCompileOnly retroconvert.localize("net.modificationstation:StationAPI:${rootProject.stapi_version}")
 
 	// DFU is JIJ'd inside StationAPI at runtime, so it is only needed at compile time.
 	compileOnly "com.mojang:datafixerupper:9.1.20"

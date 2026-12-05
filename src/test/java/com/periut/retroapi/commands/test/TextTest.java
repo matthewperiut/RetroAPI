@@ -13,6 +13,7 @@ import com.periut.retroapi.text.Texts;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.LinkedHashMap;
 
 public final class TextTest {
     private TextTest() {
@@ -105,7 +106,7 @@ public final class TextTest {
         Tests.eq("parses escapes", "a\"b\nc", Json.parse("\"a\\\"b\\nc\""));
         Tests.eq("writes escapes", "\"a\\\"b\"", Json.write("a\"b"));
         Tests.eq("writes whole numbers without a decimal point", "3", Json.write(3.0));
-        Tests.eq("skips null map values", "{\"a\":1}", Json.write(new java.util.LinkedHashMap<>(Map.of("a", 1)) {{
+        Tests.eq("skips null map values", "{\"a\":1}", Json.write(new LinkedHashMap<>(Map.of("a", 1)) {{
             put("b", null);
         }}));
         Tests.throwsError("rejects trailing data", IllegalArgumentException.class, () -> Json.parse("{} junk"));

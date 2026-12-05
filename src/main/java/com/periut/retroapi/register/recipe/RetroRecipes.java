@@ -19,6 +19,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.periut.retroapi.registry.IdRemap;
 
 /**
  * Public crafting/smelting/fuel registration API.
@@ -225,7 +226,7 @@ public final class RetroRecipes {
 	 * {@link com.periut.retroapi.registry.IdRemap#apply()}; a fuel registered at init would otherwise
 	 * keep burning whatever ends up in the old id's slot (usually nothing).
 	 */
-	public static void remapFuelIds(com.periut.retroapi.registry.IdRemap remap) {
+	public static void remapFuelIds(IdRemap remap) {
 		if (FUEL_MAP.isEmpty()) return;
 		Map<Integer, Integer> rebuilt = new HashMap<>();
 		for (Map.Entry<Integer, Integer> entry : FUEL_MAP.entrySet()) {

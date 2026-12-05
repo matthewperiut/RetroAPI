@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.ArrayList;
 
 @Mixin(World.class)
 public abstract class WorldMixin {
@@ -49,7 +50,7 @@ public abstract class WorldMixin {
 		// handlers mutate the extended-block maps (grass spread, sapling growth, torch state),
 		// including across chunk borders, so iterating the live maps while ticking throws
 		// ConcurrentModificationException.
-		java.util.ArrayList<int[]> due = null;
+		ArrayList<int[]> due = null;
 		for (ChunkPos pos : activeChunks) {
 			Chunk chunk = getChunk(pos.x, pos.z);
 			if (chunk == null) continue;
@@ -69,7 +70,7 @@ public abstract class WorldMixin {
 				if (random.nextInt(32768) >= 80) continue;
 
 				int index = entry.getKey();
-				if (due == null) due = new java.util.ArrayList<>();
+				if (due == null) due = new ArrayList<>();
 				due.add(new int[]{
 					worldX + ChunkExtendedBlocks.indexToX(index),
 					ChunkExtendedBlocks.indexToY(index),

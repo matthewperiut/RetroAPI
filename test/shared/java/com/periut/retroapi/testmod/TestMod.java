@@ -21,6 +21,33 @@ import net.minecraft.item.ItemStack;
 import com.periut.retroapi.entrypoint.RetroModInitializer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.periut.retroapi.component.RetroComponentType;
+import com.periut.retroapi.component.RetroComponents;
+import com.periut.retroapi.component.RetroTextureLayer;
+import com.periut.retroapi.itemgroup.RetroItemGroup;
+import com.periut.retroapi.itemgroup.RetroItemGroups;
+import com.periut.retroapi.itemgroup.VanillaItemGroups;
+import com.periut.retroapi.register.block.RetroTexture;
+import com.periut.retroapi.register.block.RetroTextures;
+import com.periut.retroapi.register.blockentity.RetroBlockEntities;
+import com.periut.retroapi.state.RetroCharProperty;
+import com.periut.retroapi.state.RetroFacing;
+import com.periut.retroapi.tag.RetroTagKey;
+import com.periut.retroapi.tag.RetroTags;
+import com.periut.retroapi.tag.RetroTool;
+import com.periut.retroapi.tag.RetroToolTier;
+import com.periut.retroapi.testmod.smoke.SmokeTest;
+import com.periut.retroapi.testmod.smoke.WorldCommandSmoke;
+import com.periut.retroapi.text.Text;
+import com.periut.retroapi.util.RetroDirection;
+import com.periut.retroapi.util.RetroVec3i;
+import com.periut.retroapi.world.feature.RetroFeatures;
+import com.periut.retroapi.world.multiblock.RetroMultiblock;
+import com.periut.retrocommands.api.CommandRegistry;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import net.fabricmc.loader.api.FabricLoader;
 
 public class TestMod implements RetroModInitializer {
 	public static final Logger LOGGER = LogManager.getLogger("RetroAPI Test");
@@ -45,7 +72,7 @@ public class TestMod implements RetroModInitializer {
 	public static Block CRATE;
 	public static Item TEST_ITEM;
 	/** 0.4.0: the mod's own creative tab, built with the same builder a consumer mod would use. */
-	public static com.periut.retroapi.itemgroup.RetroItemGroup TEST_GROUP;
+	public static RetroItemGroup TEST_GROUP;
 	public static DimensionRegistration TEST_DIMENSION;
 	public static EntityRegistration ZEVE;
 
@@ -80,7 +107,7 @@ public class TestMod implements RetroModInitializer {
 	/** 0.3.0: a tier that depends on the block being mined. */
 	public static Item CONTEXT_TOOL;
 	/** 0.3.0: an ASCII-declared multiblock pattern. */
-	public static com.periut.retroapi.world.multiblock.RetroMultiblock TEST_MULTIBLOCK;
+	public static RetroMultiblock TEST_MULTIBLOCK;
 	/**
 	 * 0.3.1: a registered particle and its sprite. Deliberately a terrain texture that no block uses -
 	 * the case {@link com.periut.retroapi.client.particle.RetroSpriteParticle} advertises - so the client
@@ -89,13 +116,13 @@ public class TestMod implements RetroModInitializer {
 	/** 0.3.3: a plain vanilla Item carrying a statically declared, tinted overlay layer. */
 	public static Item TINT_ITEM;
 	public static final NamespacedIdentifier SPARK_PARTICLE = NamespacedIdentifiers.from("retroapi_test", "spark");
-	public static com.periut.retroapi.register.block.RetroTexture SPARK_TEXTURE;
+	public static RetroTexture SPARK_TEXTURE;
 
 	// A data component for the headless round-trip self-check.
-	public static com.periut.retroapi.component.RetroComponentType<Integer> TEST_COUNT;
+	public static RetroComponentType<Integer> TEST_COUNT;
 	// A RECORD (compound) and a LIST component, to prove richer data types round-trip.
-	public static com.periut.retroapi.component.RetroComponentType<int[]> TEST_PAIR;
-	public static com.periut.retroapi.component.RetroComponentType<java.util.List<Integer>> TEST_LIST;
+	public static RetroComponentType<int[]> TEST_PAIR;
+	public static RetroComponentType<List<Integer>> TEST_LIST;
 
 	static NamespacedIdentifier id(String name) {
 		return NamespacedIdentifiers.from("retroapi_test", name);
@@ -103,10 +130,10 @@ public class TestMod implements RetroModInitializer {
 
 	@Override
 	public void initRetro() {
-		com.periut.retrocommands.api.CommandRegistry.add(
-			new com.periut.retroapi.testmod.smoke.WorldCommandSmoke.LegacyEcho());
-		com.periut.retroapi.register.blockentity.RetroBlockEntities.register(
-			"retroapi_test:smoke_sync", com.periut.retroapi.testmod.smoke.SmokeTest.SyncedTestBlockEntity.class);
+		CommandRegistry.add(
+			new WorldCommandSmoke.LegacyEcho());
+		RetroBlockEntities.register(
+			"retroapi_test:smoke_sync", SmokeTest.SyncedTestBlockEntity.class);
 		LOGGER.info("RetroAPI Test Mod initializing");
 
 		TEST_BLOCK = RetroBlockAccess.create(Material.STONE)
@@ -144,7 +171,7 @@ public class TestMod implements RetroModInitializer {
 			.strength(2.0f)
 			.sprite(Block.CHEST.getTexture(0))
 			.register(id("crate"));
-		com.periut.retroapi.register.blockentity.RetroBlockEntities.register(id("crate"), TestCrateBlockEntity.class);
+		RetroBlockEntities.register(id("crate"), TestCrateBlockEntity.class);
 
 		// Walk-into-it portal to the test dimension. Given to the player on spawn (see GiveItemsMixin).
 		TEST_PORTAL = RetroBlockAccess.of(new TestPortalBlock(RetroBlockAccess.allocateId()))
@@ -172,9 +199,9 @@ public class TestMod implements RetroModInitializer {
 		// 0.4.0: a creative tab, registered through the public API. Built last so every block and item
 		// it lists already exists - `entries` is re-run each time the screen opens, but the icon
 		// supplier and the tab itself are wanted before then.
-		TEST_GROUP = com.periut.retroapi.itemgroup.RetroItemGroup.builder(id("test_group"))
-			.displayName(com.periut.retroapi.text.Text.literal("RetroAPI Test"))
-			.icon(() -> new net.minecraft.item.ItemStack(TEST_BLOCK))
+		TEST_GROUP = RetroItemGroup.builder(id("test_group"))
+			.displayName(Text.literal("RetroAPI Test"))
+			.icon(() -> new ItemStack(TEST_BLOCK))
 			.entries(entries -> {
 				entries.add(TEST_BLOCK);
 				entries.add(COLOR_BLOCK);
@@ -190,8 +217,8 @@ public class TestMod implements RetroModInitializer {
 			.build();
 
 		// ...and an addition to somebody else's tab, which is the other half of the API.
-		com.periut.retroapi.itemgroup.RetroItemGroups.modifyEntries(
-			com.periut.retroapi.itemgroup.VanillaItemGroups.INGREDIENTS,
+		RetroItemGroups.modifyEntries(
+			VanillaItemGroups.INGREDIENTS,
 			entries -> entries.add(TEST_ITEM));
 
 		RecipeRegistrationCallback.EVENT.register(TestMod::registerRecipes);
@@ -218,7 +245,7 @@ public class TestMod implements RetroModInitializer {
 			.sounds(Block.STONE_SOUND_GROUP)
 			.strength(3.0f)
 			.texture(id("tagged_ore"))
-			.mineable(com.periut.retroapi.tag.RetroTool.PICKAXE)
+			.mineable(RetroTool.PICKAXE)
 			.register(id("tagged_ore"));
 
 		// Flattened states + blockstate JSON models: 20 states (xmeta engages past 16),
@@ -247,16 +274,16 @@ public class TestMod implements RetroModInitializer {
 			.register(id("tint_item"));
 
 		// A terrain sprite owned by nothing but the spark particle (see SPARK_PARTICLE).
-		SPARK_TEXTURE = com.periut.retroapi.register.block.RetroTextures.addBlockTexture(id("test_block"));
+		SPARK_TEXTURE = RetroTextures.addBlockTexture(id("test_block"));
 
 		// Animated item texture, code-driven: 3-frame strip, no mcmeta.
 		ANIM_ITEM = RetroItemAccess.create()
 			.maxStackSize(64)
 			.register(id("anim_item"));
-		com.periut.retroapi.register.block.RetroTexture animTex =
-			com.periut.retroapi.register.block.RetroTextures.addAnimatedItemTexture(id("anim_item"), 3, 8);
+		RetroTexture animTex =
+			RetroTextures.addAnimatedItemTexture(id("anim_item"), 3, 8);
 		ANIM_ITEM.setTextureId(animTex.id);
-		com.periut.retroapi.register.block.RetroTextures.trackItem(ANIM_ITEM, animTex);
+		RetroTextures.trackItem(ANIM_ITEM, animTex);
 
 		// Layered item model: models/item/layer_item.json (item/generated, layer0 + layer1
 		// flattened onto one atlas slot at composite time).
@@ -276,18 +303,18 @@ public class TestMod implements RetroModInitializer {
 		// Multi-kind tool (a paxel): mines everything in mineable/pickaxe AND mineable/axe, at iron tier.
 		PAXEL = (Item) RetroItemAccess.create()
 			.maxStackSize(1)
-			.tool(com.periut.retroapi.tag.RetroTool.PICKAXE, com.periut.retroapi.tag.RetroTool.AXE)
-			.tier(com.periut.retroapi.tag.RetroToolTier.IRON)
+			.tool(RetroTool.PICKAXE, RetroTool.AXE)
+			.tier(RetroToolTier.IRON)
 			.texture(id("test_item"))
 			.register(id("paxel"));
 
 		// Dynamic tier: the tier is read off the stack each harvest (undamaged = diamond, worn = iron).
 		DYNAMIC_TOOL = (Item) RetroItemAccess.create()
 			.maxStackSize(1)
-			.tool(com.periut.retroapi.tag.RetroTool.PICKAXE)
+			.tool(RetroTool.PICKAXE)
 			.tier(stack -> stack.getDamage() == 0
-				? com.periut.retroapi.tag.RetroToolTier.DIAMOND
-				: com.periut.retroapi.tag.RetroToolTier.IRON)
+				? RetroToolTier.DIAMOND
+				: RetroToolTier.IRON)
 			.texture(id("test_item"))
 			.register(id("dynamic_tool"));
 
@@ -343,14 +370,14 @@ public class TestMod implements RetroModInitializer {
 			// Block faces need BLOCK textures: these ids used to name the item-layer sprites, which live
 			// under textures/item/, so all three faces resolved to nothing and drew empty.
 			.sided(id("lamp_off"), id("lamp_on"), id("tagged_ore"))
-			.tag(com.periut.retroapi.tag.RetroTagKey.block("retroapi_test/machines"))
+			.tag(RetroTagKey.block("retroapi_test/machines"))
 			.register(id("six_way"));
 
 		// 0.3.0: a tool with no ToolMaterial - every parameter given directly.
 		STAT_TOOL = (Item) RetroItemAccess.create()
 			.maxStackSize(1)
-			.tool(com.periut.retroapi.tag.RetroTool.PICKAXE)
-			.tier(com.periut.retroapi.tag.RetroToolTier.IRON)
+			.tool(RetroTool.PICKAXE)
+			.tier(RetroToolTier.IRON)
 			.miningSpeed(9.0F)
 			.attackDamage(4)
 			.durability(750)
@@ -363,24 +390,24 @@ public class TestMod implements RetroModInitializer {
 		// but the two-argument form could not actually reach.
 		CONTEXT_TOOL = (Item) RetroItemAccess.create()
 			.maxStackSize(1)
-			.tool(com.periut.retroapi.tag.RetroTool.PICKAXE)
+			.tool(RetroTool.PICKAXE)
 			.tier((stack, block, player) -> {
 				if (player != null && player.world != null && player.world.dimension.isNether) {
-					return com.periut.retroapi.tag.RetroToolTier.WOOD;
+					return RetroToolTier.WOOD;
 				}
 				return block != null && block.material == Material.STONE
-					? com.periut.retroapi.tag.RetroToolTier.DIAMOND
-					: com.periut.retroapi.tag.RetroToolTier.WOOD;
+					? RetroToolTier.DIAMOND
+					: RetroToolTier.WOOD;
 			})
 			.texture(id("test_item"))
 			.register(id("context_tool"));
 
 		// 0.3.0: an ore feature, registered instead of mixin-ing the chunk generator.
-		com.periut.retroapi.world.feature.RetroFeatures
+		RetroFeatures
 			.ore(UNTAGGED_STONE_BLOCK).size(4).count(2).heightRange(8, 40).rarity(2).register();
 
 		// 0.3.0: a multiblock pattern, declared as ASCII layers.
-		TEST_MULTIBLOCK = com.periut.retroapi.world.multiblock.RetroMultiblock.builder()
+		TEST_MULTIBLOCK = RetroMultiblock.builder()
 			.layer("SSS",
 			       "SCS",
 			       "SSS")
@@ -390,20 +417,20 @@ public class TestMod implements RetroModInitializer {
 			.build();
 
 		// Arbitrary runtime item tags: tag two items, then query.
-		com.periut.retroapi.tag.RetroTagKey gems = com.periut.retroapi.tag.RetroTagKey.item("retroapi_test/gems");
-		com.periut.retroapi.tag.RetroTags.addToTag(gems, TEST_ITEM, PAXEL);
+		RetroTagKey gems = RetroTagKey.item("retroapi_test/gems");
+		RetroTags.addToTag(gems, TEST_ITEM, PAXEL);
 
 		retroapi$smokeCheck(gems);
 
-		TEST_COUNT = com.periut.retroapi.component.RetroComponents.register(
-			id("test_count"), 0, com.periut.retroapi.component.RetroComponentType.INT);
+		TEST_COUNT = RetroComponents.register(
+			id("test_count"), 0, RetroComponentType.INT);
 		// compound(): writes a multi-field value into its own sub-compound (a record).
-		TEST_PAIR = com.periut.retroapi.component.RetroComponents.register(id("test_pair"), new int[]{0, 0},
-			com.periut.retroapi.component.RetroComponentType.compound(
+		TEST_PAIR = RetroComponents.register(id("test_pair"), new int[]{0, 0},
+			RetroComponentType.compound(
 				(nbt, v) -> { nbt.putInt("a", v[0]); nbt.putInt("b", v[1]); },
 				nbt -> new int[]{nbt.getInt("a"), nbt.getInt("b")}));
-		TEST_LIST = com.periut.retroapi.component.RetroComponents.register(id("test_list"), java.util.Collections.emptyList(),
-			com.periut.retroapi.component.RetroComponentType.listOf(com.periut.retroapi.component.RetroComponentType.INT));
+		TEST_LIST = RetroComponents.register(id("test_list"), Collections.emptyList(),
+			RetroComponentType.listOf(RetroComponentType.INT));
 
 		// A MUTABLE component default must not be shared between stacks. It used to be handed out as one
 		// instance, so a mod that mutated what get() returned was writing into the value every other
@@ -411,11 +438,11 @@ public class TestMod implements RetroModInitializer {
 		// components, which is exactly how it presented in the wild.
 		ItemStack one = new ItemStack(Item.STICK);
 		ItemStack two = new ItemStack(Item.STICK);
-		com.periut.retroapi.component.RetroComponents.get(one, TEST_LIST).add(99);
-		java.util.List<Integer> otherStack =
-			com.periut.retroapi.component.RetroComponents.get(two, TEST_LIST);
+		RetroComponents.get(one, TEST_LIST).add(99);
+		List<Integer> otherStack =
+			RetroComponents.get(two, TEST_LIST);
 		boolean isolated = otherStack.isEmpty()
-			&& !com.periut.retroapi.component.RetroComponents.has(one, TEST_LIST);
+			&& !RetroComponents.has(one, TEST_LIST);
 		LOGGER.info("[new-features] mutable component default isolated (other stack sees {}) {}",
 			otherStack, isolated ? "PASS" : "FAIL");
 
@@ -426,34 +453,34 @@ public class TestMod implements RetroModInitializer {
 	}
 
 	/** Logs PASS/FAIL for the new-feature exercises so headless runs verify them. */
-	private static void retroapi$smokeCheck(com.periut.retroapi.tag.RetroTagKey gems) {
-		java.util.Set<com.periut.retroapi.tag.RetroTool> paxelKinds = com.periut.retroapi.tag.RetroTool.kindsOf(PAXEL);
-		boolean multi = paxelKinds.contains(com.periut.retroapi.tag.RetroTool.PICKAXE)
-			&& paxelKinds.contains(com.periut.retroapi.tag.RetroTool.AXE);
+	private static void retroapi$smokeCheck(RetroTagKey gems) {
+		Set<RetroTool> paxelKinds = RetroTool.kindsOf(PAXEL);
+		boolean multi = paxelKinds.contains(RetroTool.PICKAXE)
+			&& paxelKinds.contains(RetroTool.AXE);
 		LOGGER.info("[new-features] multi-tool paxel kinds={} {}", paxelKinds, multi ? "PASS" : "FAIL");
 
-		com.periut.retroapi.tag.RetroToolTier fresh =
-			com.periut.retroapi.tag.RetroToolTier.of(new ItemStack(DYNAMIC_TOOL));
-		boolean dyn = fresh == com.periut.retroapi.tag.RetroToolTier.DIAMOND;
+		RetroToolTier fresh =
+			RetroToolTier.of(new ItemStack(DYNAMIC_TOOL));
+		boolean dyn = fresh == RetroToolTier.DIAMOND;
 		LOGGER.info("[new-features] dynamic tier (undamaged)={} {}", fresh, dyn ? "PASS" : "FAIL");
 
-		boolean itemTagged = com.periut.retroapi.tag.RetroTags.isIn(TEST_ITEM, gems)
-			&& com.periut.retroapi.tag.RetroTags.isIn(PAXEL, gems)
-			&& !com.periut.retroapi.tag.RetroTags.isIn(DYNAMIC_TOOL, gems);
+		boolean itemTagged = RetroTags.isIn(TEST_ITEM, gems)
+			&& RetroTags.isIn(PAXEL, gems)
+			&& !RetroTags.isIn(DYNAMIC_TOOL, gems);
 		LOGGER.info("[new-features] runtime item tag membership {}", itemTagged ? "PASS" : "FAIL");
 
 		boolean facing = FACING_BLOCK != null
-			&& ((com.periut.retroapi.register.block.RetroBlockAccess) FACING_BLOCK).isAutoFacing();
+			&& ((RetroBlockAccess) FACING_BLOCK).isAutoFacing();
 		LOGGER.info("[new-features] .facing() auto-orient flag {}", facing ? "PASS" : "FAIL");
 
 		// Vanilla-block coverage only applies without StationAPI (which owns vanilla harvesting itself).
-		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi")) {
-			boolean stone = com.periut.retroapi.tag.RetroTags.isIn(
-				Block.STONE, com.periut.retroapi.tag.RetroTool.PICKAXE.mineableTag());
-			boolean goldTier = com.periut.retroapi.tag.RetroTags.requiredTier(Block.GOLD_ORE)
-				== com.periut.retroapi.tag.RetroToolTier.IRON;
-			boolean ironTier = com.periut.retroapi.tag.RetroTags.requiredTier(Block.IRON_ORE)
-				== com.periut.retroapi.tag.RetroToolTier.STONE;
+		if (!FabricLoader.getInstance().isModLoaded("stationapi")) {
+			boolean stone = RetroTags.isIn(
+				Block.STONE, RetroTool.PICKAXE.mineableTag());
+			boolean goldTier = RetroTags.requiredTier(Block.GOLD_ORE)
+				== RetroToolTier.IRON;
+			boolean ironTier = RetroTags.requiredTier(Block.IRON_ORE)
+				== RetroToolTier.STONE;
 			LOGGER.info("[new-features] vanilla defaults: stone=mineable/pickaxe={} goldOre=needs_iron={} ironOre=needs_stone={} {}",
 				stone, goldTier, ironTier, (stone && goldTier && ironTier) ? "PASS" : "FAIL");
 		}
@@ -464,34 +491,34 @@ public class TestMod implements RetroModInitializer {
 	/** 0.3.0 features: directions, positions, char states, multiblocks, features, tool stats. */
 	private static void retroapi$smokeCheck030() {
 		// --- RetroDirection / RetroFacing helpers -------------------------------------------------
-		com.periut.retroapi.util.RetroDirection north = com.periut.retroapi.util.RetroDirection.NORTH;
-		boolean dirs = north.opposite() == com.periut.retroapi.util.RetroDirection.SOUTH
-			&& north.rotateRight() == com.periut.retroapi.util.RetroDirection.EAST
-			&& north.rotateLeft() == com.periut.retroapi.util.RetroDirection.WEST
+		RetroDirection north = RetroDirection.NORTH;
+		boolean dirs = north.opposite() == RetroDirection.SOUTH
+			&& north.rotateRight() == RetroDirection.EAST
+			&& north.rotateLeft() == RetroDirection.WEST
 			&& north.face() == 2
-			&& com.periut.retroapi.util.RetroDirection.fromFace(1) == com.periut.retroapi.util.RetroDirection.UP
-			&& com.periut.retroapi.util.RetroDirection.nearest(0.0, -2.0, 0.5)
-				== com.periut.retroapi.util.RetroDirection.DOWN
-			&& com.periut.retroapi.state.RetroFacing.EAST.rotateLeft() == com.periut.retroapi.state.RetroFacing.NORTH
-			&& com.periut.retroapi.state.RetroFacing.EAST.toDirection().offsetX == 1;
+			&& RetroDirection.fromFace(1) == RetroDirection.UP
+			&& RetroDirection.nearest(0.0, -2.0, 0.5)
+				== RetroDirection.DOWN
+			&& RetroFacing.EAST.rotateLeft() == RetroFacing.NORTH
+			&& RetroFacing.EAST.toDirection().offsetX == 1;
 		LOGGER.info("[new-features] direction helpers {}", dirs ? "PASS" : "FAIL");
 
 		// --- RetroVec3i ---------------------------------------------------------------------------
-		com.periut.retroapi.util.RetroVec3i base = com.periut.retroapi.util.RetroVec3i.of(10, 64, -5);
-		com.periut.retroapi.util.RetroVec3i moved = base.offset(com.periut.retroapi.util.RetroDirection.EAST, 3).up(2);
-		boolean vec = moved.equals(com.periut.retroapi.util.RetroVec3i.of(13, 66, -5))
+		RetroVec3i base = RetroVec3i.of(10, 64, -5);
+		RetroVec3i moved = base.offset(RetroDirection.EAST, 3).up(2);
+		boolean vec = moved.equals(RetroVec3i.of(13, 66, -5))
 			&& base.add(1, 1, 1).subtract(1, 1, 1).equals(base)
-			&& base.multiply(2).equals(com.periut.retroapi.util.RetroVec3i.of(20, 128, -10))
+			&& base.multiply(2).equals(RetroVec3i.of(20, 128, -10))
 			&& base.manhattanDistance(moved) == 5
 			&& base.isWithin(moved, 3)
 			// north (0,0,-1) rotated to face EAST becomes (+1,0,0): the multiblock rotation rule
-			&& com.periut.retroapi.util.RetroVec3i.NORTH.rotateTo(com.periut.retroapi.state.RetroFacing.EAST)
-				.equals(com.periut.retroapi.util.RetroVec3i.EAST);
+			&& RetroVec3i.NORTH.rotateTo(RetroFacing.EAST)
+				.equals(RetroVec3i.EAST);
 		LOGGER.info("[new-features] RetroVec3i math {}", vec ? "PASS" : "FAIL");
 
 		// --- RetroCharProperty --------------------------------------------------------------------
-		com.periut.retroapi.state.RetroCharProperty letters =
-			com.periut.retroapi.state.RetroCharProperty.letters("letter");
+		RetroCharProperty letters =
+			RetroCharProperty.letters("letter");
 		boolean chars = letters.values().size() == 26
 			&& letters.ordinalOf('c') == 2
 			&& letters.valueName('q').equals("q")
@@ -500,12 +527,12 @@ public class TestMod implements RetroModInitializer {
 		LOGGER.info("[new-features] RetroCharProperty {}", chars ? "PASS" : "FAIL");
 
 		// --- material-inferred mineable defaults (the "modded tool can't break modded block" fix) --
-		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi")) {
-			java.util.Set<com.periut.retroapi.tag.RetroTool> untaggedStone =
-				com.periut.retroapi.tag.RetroTags.mineableTools(UNTAGGED_STONE_BLOCK);
-			boolean defaults = untaggedStone.contains(com.periut.retroapi.tag.RetroTool.PICKAXE)
-				&& com.periut.retroapi.tag.RetroTags.defaultMineableTools(Block.LEAVES)
-					.contains(com.periut.retroapi.tag.RetroTool.SHEARS)
+		if (!FabricLoader.getInstance().isModLoaded("stationapi")) {
+			Set<RetroTool> untaggedStone =
+				RetroTags.mineableTools(UNTAGGED_STONE_BLOCK);
+			boolean defaults = untaggedStone.contains(RetroTool.PICKAXE)
+				&& RetroTags.defaultMineableTools(Block.LEAVES)
+					.contains(RetroTool.SHEARS)
 				&& UNTAGGED_STONE_BLOCK.material != null;
 			LOGGER.info("[new-features] material mineable defaults (untagged stone={}) {}",
 				untaggedStone, defaults ? "PASS" : "FAIL");
@@ -517,8 +544,8 @@ public class TestMod implements RetroModInitializer {
 		}
 
 		// --- tools built from parameters instead of a ToolMaterial --------------------------------
-		com.periut.retroapi.register.item.RetroItemAccess statAccess =
-			(com.periut.retroapi.register.item.RetroItemAccess) STAT_TOOL;
+		RetroItemAccess statAccess =
+			(RetroItemAccess) STAT_TOOL;
 		boolean stats = statAccess.getMiningSpeed() == 9.0F
 			&& statAccess.getAttackDamage() == 4
 			&& STAT_TOOL.getMaxDamage() == 750
@@ -526,19 +553,19 @@ public class TestMod implements RetroModInitializer {
 		LOGGER.info("[new-features] material-free tool stats {}", stats ? "PASS" : "FAIL");
 
 		// --- block-aware (contextual) tier ---------------------------------------------------------
-		com.periut.retroapi.tag.RetroToolTier onStone =
-			com.periut.retroapi.tag.RetroToolTier.of(new ItemStack(CONTEXT_TOOL), Block.STONE);
-		com.periut.retroapi.tag.RetroToolTier onWood =
-			com.periut.retroapi.tag.RetroToolTier.of(new ItemStack(CONTEXT_TOOL), Block.PLANKS);
-		boolean contextual = onStone == com.periut.retroapi.tag.RetroToolTier.DIAMOND
-			&& onWood == com.periut.retroapi.tag.RetroToolTier.WOOD;
+		RetroToolTier onStone =
+			RetroToolTier.of(new ItemStack(CONTEXT_TOOL), Block.STONE);
+		RetroToolTier onWood =
+			RetroToolTier.of(new ItemStack(CONTEXT_TOOL), Block.PLANKS);
+		boolean contextual = onStone == RetroToolTier.DIAMOND
+			&& onWood == RetroToolTier.WOOD;
 		LOGGER.info("[new-features] contextual tier stone={} wood={} {}",
 			onStone, onWood, contextual ? "PASS" : "FAIL");
 
 		// --- world features registered (not generated here; generation is exercised in-world) ------
-		boolean features = !com.periut.retroapi.world.feature.RetroFeatures.getAll().isEmpty();
+		boolean features = !RetroFeatures.getAll().isEmpty();
 		LOGGER.info("[new-features] world feature registry size={} {}",
-			com.periut.retroapi.world.feature.RetroFeatures.getAll().size(), features ? "PASS" : "FAIL");
+			RetroFeatures.getAll().size(), features ? "PASS" : "FAIL");
 
 		// --- multiblock pattern shape --------------------------------------------------------------
 		boolean multiblock = TEST_MULTIBLOCK != null;
@@ -548,10 +575,10 @@ public class TestMod implements RetroModInitializer {
 		// The point is that TINT_ITEM is a plain vanilla Item: no RetroLayeredTexture implementation,
 		// no subclass of ours. Declaring .overlay(id, tint) has to be enough, because the whole use case
 		// is wrapping an item class the mod does not own.
-		java.util.List<com.periut.retroapi.component.RetroTextureLayer> declared =
-			((com.periut.retroapi.register.item.RetroItemAccess) TINT_ITEM).getDeclaredLayers();
+		List<RetroTextureLayer> declared =
+			((RetroItemAccess) TINT_ITEM).getDeclaredLayers();
 		boolean tinted = declared.size() == 2
-			&& declared.get(0).tint() == com.periut.retroapi.component.RetroTextureLayer.NO_TINT
+			&& declared.get(0).tint() == RetroTextureLayer.NO_TINT
 			&& declared.get(1).tint() == 0x3355FF
 			&& declared.get(1).texture() != null;
 		LOGGER.info("[new-features] static item tint layers={} overlayTint=0x{} {}",
@@ -563,18 +590,18 @@ public class TestMod implements RetroModInitializer {
 		// null means "no opinion, fall through", and falling through lands on WOOD, so a contextual
 		// lambda had no way to say "this tool cannot harvest this block". NONE is below every tier, so
 		// it satisfies nothing - not even the implicit WOOD a tool-requiring block demands.
-		boolean refuses = !com.periut.retroapi.tag.RetroToolTier.NONE
-			.isAtLeast(com.periut.retroapi.tag.RetroToolTier.WOOD)
-			&& com.periut.retroapi.tag.RetroToolTier.fromLevel(-1) == com.periut.retroapi.tag.RetroToolTier.NONE
-			&& com.periut.retroapi.tag.RetroToolTier.DIAMOND
-				.isAtLeast(com.periut.retroapi.tag.RetroToolTier.NONE);
+		boolean refuses = !RetroToolTier.NONE
+			.isAtLeast(RetroToolTier.WOOD)
+			&& RetroToolTier.fromLevel(-1) == RetroToolTier.NONE
+			&& RetroToolTier.DIAMOND
+				.isAtLeast(RetroToolTier.NONE);
 		LOGGER.info("[new-features] NONE tier refuses every requirement {}", refuses ? "PASS" : "FAIL");
 
 		// --- 0.3.3: texture get-or-register must not burn a second atlas slot ----------------------
-		com.periut.retroapi.register.block.RetroTexture firstAsk =
-			com.periut.retroapi.register.block.RetroTextures.getOrAddItemTexture(id("test_item"));
-		com.periut.retroapi.register.block.RetroTexture secondAsk =
-			com.periut.retroapi.register.block.RetroTextures.getOrAddItemTexture(id("test_item"));
+		RetroTexture firstAsk =
+			RetroTextures.getOrAddItemTexture(id("test_item"));
+		RetroTexture secondAsk =
+			RetroTextures.getOrAddItemTexture(id("test_item"));
 		boolean deduped = firstAsk == secondAsk;
 		LOGGER.info("[new-features] getOrAddItemTexture reuses the slot (slot {}) {}",
 			firstAsk.id, deduped ? "PASS" : "FAIL");
@@ -583,10 +610,10 @@ public class TestMod implements RetroModInitializer {
 		// Resolving a "#other:tag" entry used to re-enter the tag cache before it was populated, which
 		// restarted resolution and recursed until the stack died - a hard crash for any pack whose tag
 		// files reference each other. Both files exist purely so every run resolves one.
-		java.util.Set<Item> allTools = com.periut.retroapi.tag.RetroTags.itemsIn(
-			com.periut.retroapi.tag.RetroTagKey.item("retroapi_test:all_tools"));
-		java.util.Set<Block> hardThings = com.periut.retroapi.tag.RetroTags.blocksIn(
-			com.periut.retroapi.tag.RetroTagKey.block("retroapi_test:hard_things"));
+		Set<Item> allTools = RetroTags.itemsIn(
+			RetroTagKey.item("retroapi_test:all_tools"));
+		Set<Block> hardThings = RetroTags.blocksIn(
+			RetroTagKey.block("retroapi_test:hard_things"));
 		boolean refs = allTools.contains(PAXEL) && allTools.contains(STAT_TOOL)
 			&& hardThings.contains(TAGGED_ORE) && hardThings.contains(Block.OBSIDIAN);
 		LOGGER.info("[new-features] tag references (items={} blocks={}) {}",

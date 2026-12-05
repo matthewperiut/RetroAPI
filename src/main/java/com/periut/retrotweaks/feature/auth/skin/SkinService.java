@@ -26,7 +26,11 @@ public class SkinService {
 
     private static final SkinService INSTANCE = new SkinService();
     private final ConcurrentMap<String, ReentrantLock> locks = new ConcurrentHashMap<>();
-    private final Map<String, PlayerProfile> profiles = new HashMap<>();
+    /** A failed lookup is not repeated for this long; after it, the next time the player appears tries again. */
+    private static final long RETRY_AFTER_MS = 60_000;
+
+    private final Map<String, PlayerProfile> profiles = new ConcurrentHashMap<>();
+    private final Map<String, Long> failedAt = new ConcurrentHashMap<>();
     private final List<ProfileProvider> providers = List.of(new MineToolsProfileProvider(), new MojangProfileProvider());
 
     public static SkinService getInstance() {
@@ -89,6 +93,8 @@ public class SkinService {
         lock.lock();
         try {
             if (profiles.containsKey(name)) return;
+            Long failed = failedAt.get(name);
+            if (failed != null && System.currentTimeMillis() - failed < RETRY_AFTER_MS) return;
 
             for (ProfileProvider provider : providers) {
                 GameProfile gameProfile;
@@ -100,10 +106,15 @@ public class SkinService {
                     continue;
                 }
 
+                // A provider can know the name and still come back without textures (MineTools does when
+                // its detail lookup fails); the next one may do better.
+                if (gameProfile == null || gameProfile.getSkinUrl() == null) continue;
+
                 try {
                     PlayerProfile playerProfile = new PlayerProfile(
                             UUID.fromString(gameProfile.getId()),
-                            gameProfile.getSkinUrl() != null ? gameProfile.getSkinUrl() : STEVE_TEXTURE,
+                            // null = no download; the renderer falls back to the bundled Steve/Alex texture.
+                            gameProfile.getSkinUrl(),
                             gameProfile.getCapeUrl(),
                             gameProfile.getModel() != null ? gameProfile.getModel() : "default"
                     );
@@ -118,9 +129,9 @@ public class SkinService {
                 return;
             }
 
-            // Cached as null so the lookup is not repeated; updatePlayer falls back to the default skin.
-            RetroTweaks.LOGGER.debug("No profile found for player {}, using offline fallback.", name);
-            profiles.put(name, null);
+            // Not cached as an answer: one flaky lookup would otherwise mean the default skin all session.
+            RetroTweaks.LOGGER.debug("No profile found for player {}, using the default skin for now.", name);
+            failedAt.put(name, System.currentTimeMillis());
         } finally {
             lock.unlock();
         }

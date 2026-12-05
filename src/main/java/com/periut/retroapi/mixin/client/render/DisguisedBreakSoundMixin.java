@@ -10,6 +10,8 @@ import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.sound.SoundManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.World;
 
 /**
  * Makes a disguised block break with the sound of what it was wearing. See
@@ -30,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Environment(EnvType.CLIENT)
 public class DisguisedBreakSoundMixin {
 
-	@org.spongepowered.asm.mixin.Shadow private net.minecraft.world.World world;
+	@org.spongepowered.asm.mixin.Shadow private World world;
 
 	@WrapOperation(method = "worldEvent",
 		at = @At(value = "INVOKE",
@@ -38,7 +40,7 @@ public class DisguisedBreakSoundMixin {
 		require = 1)
 	private void retroapi$disguisedBreakSound(SoundManager sounds, String sound, float x, float y, float z,
 			float volume, float pitch, Operation<Void> original,
-			net.minecraft.entity.player.PlayerEntity player, int event, int px, int py, int pz, int data) {
+			PlayerEntity player, int event, int px, int py, int pz, int data) {
 		Block worn = RetroDisguises.liveOrRemembered(this.world, px, py, pz);
 		if (worn == null) {
 			original.call(sounds, sound, x, y, z, volume, pitch);

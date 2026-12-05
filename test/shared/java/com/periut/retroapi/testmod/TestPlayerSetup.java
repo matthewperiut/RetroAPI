@@ -12,6 +12,19 @@ import net.minecraft.world.World;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
+import com.periut.retroapi.component.ComponentNbt;
+import com.periut.retroapi.component.RetroComponentHolder;
+import com.periut.retroapi.component.RetroComponents;
+import com.periut.retroapi.register.block.RetroTexture;
+import com.periut.retroapi.register.block.RetroTextures;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroStates;
+import com.periut.retroapi.tag.RetroTags;
+import com.periut.retroapi.tag.RetroTool;
+import com.periut.retroapi.tag.RetroToolTier;
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.nbt.NbtCompound;
 
 /**
  * One-shot per-player test setup: starter items, the numbered-content chests, the root achievement,
@@ -88,75 +101,75 @@ public final class TestPlayerSetup {
 		// Server-side self-checks (logged so headless runs verify the asset platform):
 		// tag resolution incl. a vanilla name, and a >15 state index round-trip through
 		// setBlockMeta + xmeta (the lamp has 20 states; index 17 = lit=true, age=7).
-		boolean oreTagged = com.periut.retroapi.tag.RetroTags.isIn(
-			TestMod.TAGGED_ORE, com.periut.retroapi.tag.RetroTool.PICKAXE.mineableTag());
-		boolean glassTagged = com.periut.retroapi.tag.RetroTags.isIn(
-			Block.GLASS, com.periut.retroapi.tag.RetroTool.PICKAXE.mineableTag());
+		boolean oreTagged = RetroTags.isIn(
+			TestMod.TAGGED_ORE, RetroTool.PICKAXE.mineableTag());
+		boolean glassTagged = RetroTags.isIn(
+			Block.GLASS, RetroTool.PICKAXE.mineableTag());
 		TestMod.LOGGER.info("[asset-platform] mineable/pickaxe: tagged_ore={} minecraft:glass={} {}",
 			oreTagged, glassTagged, (oreTagged && glassTagged) ? "PASS" : "FAIL");
 
 		// Tier gating: needs_iron_tool.json marks the tagged ore; vanilla tools infer
 		// their tier from their material, so a stone pick must fail and an iron pick pass.
-		com.periut.retroapi.tag.RetroToolTier required =
-			com.periut.retroapi.tag.RetroTags.requiredTier(TestMod.TAGGED_ORE);
-		boolean stoneTooLow = !com.periut.retroapi.tag.RetroToolTier.of(Item.STONE_PICKAXE).isAtLeast(required);
-		boolean ironEnough = com.periut.retroapi.tag.RetroToolTier.of(Item.IRON_PICKAXE).isAtLeast(required);
+		RetroToolTier required =
+			RetroTags.requiredTier(TestMod.TAGGED_ORE);
+		boolean stoneTooLow = !RetroToolTier.of(Item.STONE_PICKAXE).isAtLeast(required);
+		boolean ironEnough = RetroToolTier.of(Item.IRON_PICKAXE).isAtLeast(required);
 		TestMod.LOGGER.info("[asset-platform] needs_iron_tool: required={} stoneBlocked={} ironAllowed={} {}",
 			required, stoneTooLow, ironEnough,
-			(required == com.periut.retroapi.tag.RetroToolTier.IRON && stoneTooLow && ironEnough) ? "PASS" : "FAIL");
+			(required == RetroToolTier.IRON && stoneTooLow && ironEnough) ? "PASS" : "FAIL");
 
 		// 26.1.2 item definition: the composite loader ran at registration (common code),
 		// so def_item got a base texture tracked for the atlas. The sprite getter and the
 		// handheld flag are both client-only methods, so the server can only confirm the
 		// definition was parsed and a texture assigned; the apple overlay + tool pose are
 		// verified visually on the client.
-		com.periut.retroapi.register.block.RetroTexture defTex =
-			com.periut.retroapi.register.block.RetroTextures.getTrackedTexture(TestMod.DEF_ITEM);
+		RetroTexture defTex =
+			RetroTextures.getTrackedTexture(TestMod.DEF_ITEM);
 		boolean defTracked = defTex != null
-			&& com.periut.retroapi.register.block.RetroTextures.getItemTextures().contains(defTex);
+			&& RetroTextures.getItemTextures().contains(defTex);
 		TestMod.LOGGER.info("[asset-platform] item definition (26.1.2 composite): tracked={} {}",
 			defTracked, defTracked ? "PASS" : "FAIL");
 
 		// Data components: set, copy, and nbt round-trip must all preserve the value.
 		ItemStack compStack = new ItemStack(Item.STICK);
-		com.periut.retroapi.component.RetroComponents.set(compStack, TestMod.TEST_COUNT, 42);
+		RetroComponents.set(compStack, TestMod.TEST_COUNT, 42);
 		ItemStack compCopy = compStack.copy();
-		boolean copyOk = com.periut.retroapi.component.RetroComponents.get(compCopy, TestMod.TEST_COUNT) == 42;
-		net.minecraft.nbt.NbtCompound compNbt = new net.minecraft.nbt.NbtCompound();
+		boolean copyOk = RetroComponents.get(compCopy, TestMod.TEST_COUNT) == 42;
+		NbtCompound compNbt = new NbtCompound();
 		compStack.writeNbt(compNbt);
 		ItemStack compRestored = new ItemStack(0, 0, 0);
 		compRestored.readNbt(compNbt);
-		boolean nbtOk = com.periut.retroapi.component.RetroComponents.get(compRestored, TestMod.TEST_COUNT) == 42;
+		boolean nbtOk = RetroComponents.get(compRestored, TestMod.TEST_COUNT) == 42;
 		// Sidecar-style round-trip: strip to a sidecar entry (id/count/damage + components),
 		// then rebuild and restore, the path the player inventory and dropped items use.
-		net.minecraft.nbt.NbtCompound sidecar = new net.minecraft.nbt.NbtCompound();
-		com.periut.retroapi.component.ComponentNbt.write(
-			(com.periut.retroapi.component.RetroComponentHolder) (Object) compStack, sidecar);
+		NbtCompound sidecar = new NbtCompound();
+		ComponentNbt.write(
+			(RetroComponentHolder) (Object) compStack, sidecar);
 		ItemStack sidecarStack = new ItemStack(Item.STICK.id, 1, 0);
-		com.periut.retroapi.component.ComponentNbt.read(
-			(com.periut.retroapi.component.RetroComponentHolder) (Object) sidecarStack, sidecar);
-		boolean sidecarOk = com.periut.retroapi.component.RetroComponents.get(sidecarStack, TestMod.TEST_COUNT) == 42;
+		ComponentNbt.read(
+			(RetroComponentHolder) (Object) sidecarStack, sidecar);
+		boolean sidecarOk = RetroComponents.get(sidecarStack, TestMod.TEST_COUNT) == 42;
 		// Richer types: a record (int pair) and a list, through the same nbt round-trip.
 		ItemStack rich = new ItemStack(Item.STICK);
-		com.periut.retroapi.component.RetroComponents.set(rich, TestMod.TEST_PAIR, new int[]{7, 9});
-		com.periut.retroapi.component.RetroComponents.set(rich, TestMod.TEST_LIST, java.util.Arrays.asList(1, 2, 3));
-		net.minecraft.nbt.NbtCompound richNbt = new net.minecraft.nbt.NbtCompound();
+		RetroComponents.set(rich, TestMod.TEST_PAIR, new int[]{7, 9});
+		RetroComponents.set(rich, TestMod.TEST_LIST, Arrays.asList(1, 2, 3));
+		NbtCompound richNbt = new NbtCompound();
 		rich.writeNbt(richNbt);
 		ItemStack richBack = new ItemStack(0, 0, 0);
 		richBack.readNbt(richNbt);
-		int[] pair = com.periut.retroapi.component.RetroComponents.get(richBack, TestMod.TEST_PAIR);
-		java.util.List<Integer> lst = com.periut.retroapi.component.RetroComponents.get(richBack, TestMod.TEST_LIST);
+		int[] pair = RetroComponents.get(richBack, TestMod.TEST_PAIR);
+		List<Integer> lst = RetroComponents.get(richBack, TestMod.TEST_LIST);
 		boolean richOk = pair[0] == 7 && pair[1] == 9 && lst.size() == 3 && lst.get(2) == 3;
 		TestMod.LOGGER.info("[asset-platform] components: copy={} nbt={} sidecar={} richTypes={} {}",
 			copyOk, nbtOk, sidecarOk, richOk, (copyOk && nbtOk && sidecarOk && richOk) ? "PASS" : "FAIL");
 
 		int lx = (int) self.x, ly = Math.min(125, (int) self.y + 3), lz = (int) self.z;
 		world.setBlock(lx, ly, lz, TestMod.LAMP.id);
-		com.periut.retroapi.state.RetroBlockState target =
-			com.periut.retroapi.state.RetroStates.fromIndex(TestMod.LAMP, 17);
-		com.periut.retroapi.state.RetroStates.set(world, lx, ly, lz, target);
-		com.periut.retroapi.state.RetroBlockState readBack =
-			com.periut.retroapi.state.RetroStates.get(world, lx, ly, lz);
+		RetroBlockState target =
+			RetroStates.fromIndex(TestMod.LAMP, 17);
+		RetroStates.set(world, lx, ly, lz, target);
+		RetroBlockState readBack =
+			RetroStates.get(world, lx, ly, lz);
 		TestMod.LOGGER.info("[asset-platform] state round-trip: wrote {} read {} {}",
 			target, readBack, (readBack == target) ? "PASS" : "FAIL");
 		world.setBlock(lx, ly, lz, 0);

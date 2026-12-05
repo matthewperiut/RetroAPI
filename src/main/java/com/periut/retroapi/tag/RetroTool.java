@@ -6,6 +6,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.PickaxeItem;
 import net.minecraft.item.ShovelItem;
 import net.minecraft.item.SwordItem;
+import com.periut.retroapi.register.item.RetroItemAccess;
+import java.util.Collections;
+import java.util.Set;
 
 /**
  * The five tool kinds the tag platform knows about, mirroring modern Minecraft's
@@ -49,7 +52,7 @@ public enum RetroTool {
 		if (item == null) {
 			return null;
 		}
-		java.util.Set<RetroTool> declared = ((com.periut.retroapi.register.item.RetroItemAccess) item).getToolKinds();
+		Set<RetroTool> declared = ((RetroItemAccess) item).getToolKinds();
 		if (declared != null && !declared.isEmpty()) {
 			return declared.iterator().next();
 		}
@@ -61,16 +64,16 @@ public enum RetroTool {
 	 * otherwise the single kind inferred from its vanilla tool class. Never null; empty for non-tools.
 	 * This is what lets one item be, say, both a pickaxe and an axe (a "paxel").
 	 */
-	public static java.util.Set<RetroTool> kindsOf(Item item) {
+	public static Set<RetroTool> kindsOf(Item item) {
 		if (item == null) {
-			return java.util.Collections.emptySet();
+			return Collections.emptySet();
 		}
-		java.util.Set<RetroTool> declared = ((com.periut.retroapi.register.item.RetroItemAccess) item).getToolKinds();
+		Set<RetroTool> declared = ((RetroItemAccess) item).getToolKinds();
 		if (declared != null && !declared.isEmpty()) {
 			return declared;
 		}
 		RetroTool vanilla = vanillaKind(item);
-		return vanilla != null ? java.util.Collections.singleton(vanilla) : java.util.Collections.emptySet();
+		return vanilla != null ? Collections.singleton(vanilla) : Collections.emptySet();
 	}
 
 	private static RetroTool vanillaKind(Item item) {

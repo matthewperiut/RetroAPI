@@ -2,6 +2,8 @@ package com.periut.retroapi.storage;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.periut.retroapi.world.height.RetroExtendedSections;
+import java.util.Iterator;
 
 public class ChunkExtendedBlocks {
 	private final Map<Integer, Integer> blockIds = new HashMap<>();
@@ -30,8 +32,8 @@ public class ChunkExtendedBlocks {
 	 * chunk in an unextended dimension carries only this empty holder. See
 	 * {@link com.periut.retroapi.world.height.RetroWorldHeight}.
 	 */
-	private final com.periut.retroapi.world.height.RetroExtendedSections extendedSections =
-		com.periut.retroapi.world.height.RetroExtendedSections.create();
+	private final RetroExtendedSections extendedSections =
+		RetroExtendedSections.create();
 	private boolean dirty = false;
 
 	public boolean hasEntry(int index) {
@@ -126,7 +128,7 @@ public class ChunkExtendedBlocks {
 		if (data.isEmpty()) {
 			return;
 		}
-		java.util.Iterator<Map.Entry<String, Map<Integer, Integer>>> it = data.entrySet().iterator();
+		Iterator<Map.Entry<String, Map<Integer, Integer>>> it = data.entrySet().iterator();
 		while (it.hasNext()) {
 			Map<Integer, Integer> byPosition = it.next().getValue();
 			if (byPosition.remove(index) != null) {
@@ -189,7 +191,7 @@ public class ChunkExtendedBlocks {
 	// --- extended (out-of-vanilla-column) blocks ------------------------------------------------
 
 	/** This chunk's blocks above y127 / below y0. Never null; empty unless the dimension is extended. */
-	public com.periut.retroapi.world.height.RetroExtendedSections getExtendedSections() {
+	public RetroExtendedSections getExtendedSections() {
 		return extendedSections;
 	}
 

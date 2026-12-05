@@ -10,6 +10,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.periut.retroapi.mixin.register.ToolItemAccessor;
+import com.periut.retroapi.register.item.RetroItemAccess;
+import net.minecraft.block.Block;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.BlockView;
 
 /**
  * Tool material tiers, mirroring modern Minecraft's {@code needs_<tier>_tool} tag family.
@@ -154,8 +159,8 @@ public final class RetroToolTier {
 	 */
 	@FunctionalInterface
 	public interface Contextual {
-		RetroToolTier tierFor(ItemStack stack, net.minecraft.block.Block block,
-			net.minecraft.entity.player.PlayerEntity player);
+		RetroToolTier tierFor(ItemStack stack, Block block,
+			PlayerEntity player);
 	}
 
 	/**
@@ -178,9 +183,9 @@ public final class RetroToolTier {
 	 */
 	@FunctionalInterface
 	public interface Positional {
-		RetroToolTier tierFor(ItemStack stack, net.minecraft.block.Block block,
-			net.minecraft.entity.player.PlayerEntity player,
-			net.minecraft.world.BlockView world, int x, int y, int z);
+		RetroToolTier tierFor(ItemStack stack, Block block,
+			PlayerEntity player,
+			BlockView world, int x, int y, int z);
 	}
 
 	/** Numeric mining level, comparable to {@link ToolMaterial#getMiningLevel()}. */
@@ -213,14 +218,14 @@ public final class RetroToolTier {
 		if (item == null) {
 			return WOOD;
 		}
-		com.periut.retroapi.register.item.RetroItemAccess access =
-			(com.periut.retroapi.register.item.RetroItemAccess) item;
+		RetroItemAccess access =
+			(RetroItemAccess) item;
 		RetroToolTier declared = access.getToolTier();
 		if (declared != null) {
 			return declared;
 		}
 		if (item instanceof ToolItem) {
-			return fromLevel(((com.periut.retroapi.mixin.register.ToolItemAccessor) item)
+			return fromLevel(((ToolItemAccessor) item)
 				.retroapi$getToolMaterial().getMiningLevel());
 		}
 		return WOOD;
@@ -239,7 +244,7 @@ public final class RetroToolTier {
 		if (item == null) {
 			return WOOD;
 		}
-		Dynamic dynamic = ((com.periut.retroapi.register.item.RetroItemAccess) item).getToolTierDynamic();
+		Dynamic dynamic = ((RetroItemAccess) item).getToolTierDynamic();
 		if (dynamic != null) {
 			RetroToolTier tier = dynamic.tierFor(stack);
 			if (tier != null) {
@@ -254,7 +259,7 @@ public final class RetroToolTier {
 	 * to {@code of(stack, block, null)}; use the three-argument form from anywhere that knows who is
 	 * mining, so contextual tiers can see the world they are being asked about.
 	 */
-	public static RetroToolTier of(ItemStack stack, net.minecraft.block.Block block) {
+	public static RetroToolTier of(ItemStack stack, Block block) {
 		return of(stack, block, null);
 	}
 
@@ -268,8 +273,8 @@ public final class RetroToolTier {
 	 * <p>The position comes from {@link com.periut.retroapi.tag.RetroBreakTarget}, which records the block
 	 * the player is currently breaking - beta's own harvest hooks carry no coordinates.
 	 */
-	public static RetroToolTier of(ItemStack stack, net.minecraft.block.Block block,
-			net.minecraft.entity.player.PlayerEntity player) {
+	public static RetroToolTier of(ItemStack stack, Block block,
+			PlayerEntity player) {
 		if (stack == null) {
 			return WOOD;
 		}
@@ -277,8 +282,8 @@ public final class RetroToolTier {
 		if (item == null) {
 			return WOOD;
 		}
-		com.periut.retroapi.register.item.RetroItemAccess access =
-			(com.periut.retroapi.register.item.RetroItemAccess) item;
+		RetroItemAccess access =
+			(RetroItemAccess) item;
 		Positional positional = access.getToolTierPositional();
 		if (positional != null) {
 			RetroBreakTarget target = RetroBreakTarget.current(player, block);

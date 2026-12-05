@@ -5,6 +5,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.world.BlockView;
+import com.periut.retroapi.client.model.RetroAtlas;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroStates;
 
 /**
  * Context passed to {@link CustomBlockRenderer} implementations.
@@ -85,9 +88,9 @@ public class BlockRenderContext {
 	 * Get the flattened block state at this position. Blocks with no declared properties
 	 * get the implicit {@code meta} property, so this never returns null for a valid block.
 	 */
-	public com.periut.retroapi.state.RetroBlockState getState() {
-		com.periut.retroapi.state.RetroBlockState state = com.periut.retroapi.state.RetroStates.get(world, x, y, z);
-		return state != null ? state : com.periut.retroapi.state.RetroStates.getDefault(block);
+	public RetroBlockState getState() {
+		RetroBlockState state = RetroStates.get(world, x, y, z);
+		return state != null ? state : RetroStates.getDefault(block);
 	}
 
 	/** Get brightness at this block's position. */
@@ -298,10 +301,10 @@ public class BlockRenderContext {
 	 * the lighting is the flat per-face shade (call {@link #renderLitFace} for the vanilla-lit variant).
 	 */
 	public void renderFaceUv(int face, int sprite, double u0, double v0, double u1, double v1, boolean flipU) {
-		double su0 = com.periut.retroapi.client.model.RetroAtlas.terrainU(sprite, flipU ? u1 : u0);
-		double su1 = com.periut.retroapi.client.model.RetroAtlas.terrainU(sprite, flipU ? u0 : u1);
-		double sv0 = com.periut.retroapi.client.model.RetroAtlas.terrainV(sprite, v0);
-		double sv1 = com.periut.retroapi.client.model.RetroAtlas.terrainV(sprite, v1);
+		double su0 = RetroAtlas.terrainU(sprite, flipU ? u1 : u0);
+		double su1 = RetroAtlas.terrainU(sprite, flipU ? u0 : u1);
+		double sv0 = RetroAtlas.terrainV(sprite, v0);
+		double sv1 = RetroAtlas.terrainV(sprite, v1);
 
 		double minX = x + block.minX, maxX = x + block.maxX;
 		double minY = y + block.minY, maxY = y + block.maxY;

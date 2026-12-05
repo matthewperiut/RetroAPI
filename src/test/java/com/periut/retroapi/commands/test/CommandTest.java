@@ -23,6 +23,27 @@ import net.ornithemc.osl.networking.api.PacketBuffers;
 
 import java.util.Arrays;
 import java.util.List;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.periut.retroapi.commands.Position;
+import com.periut.retroapi.commands.RegistrationEnvironment;
+import com.periut.retroapi.commands.SuggestionHelper;
+import com.periut.retroapi.commands.argument.EntityArgumentType;
+import com.periut.retroapi.commands.argument.ItemNames;
+import com.periut.retroapi.commands.argument.PosArgument;
+import com.periut.retroapi.commands.argument.Vec3ArgumentType;
+import com.periut.retroapi.commands.builtin.GameRuleCommand;
+import com.periut.retroapi.commands.selector.EntitySelector;
+import com.periut.retroapi.text.Translations;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 
 /**
  * Covers the parts of the command framework that stand on their own: identifier resolution,
@@ -60,8 +81,8 @@ public final class CommandTest {
 
         final CommandDispatcher<RetroCommandSource> dispatcher = new CommandDispatcher<>();
         dispatcher.register(LiteralArgumentBuilder.<RetroCommandSource>literal("tp")
-            .then(RequiredArgumentBuilder.<RetroCommandSource, com.periut.retroapi.commands.selector.EntitySelector>argument(
-                "targets", com.periut.retroapi.commands.argument.EntityArgumentType.players())
+            .then(RequiredArgumentBuilder.<RetroCommandSource, EntitySelector>argument(
+                "targets", EntityArgumentType.players())
                 .executes(context -> 1)));
 
         final RetroCommandSource source = sourceWithPlayers("Player", "Placeholder", "Steve");
@@ -89,8 +110,8 @@ public final class CommandTest {
         Tests.group("gamerule completions");
 
         final CommandDispatcher<RetroCommandSource> dispatcher = new CommandDispatcher<>();
-        com.periut.retroapi.commands.builtin.GameRuleCommand.register(dispatcher,
-            com.periut.retroapi.commands.RegistrationEnvironment.INTEGRATED);
+        GameRuleCommand.register(dispatcher,
+            RegistrationEnvironment.INTEGRATED);
 
         final RetroCommandSource source = sourceWithPlayers("Player");
 
@@ -111,24 +132,24 @@ public final class CommandTest {
     private static void displayNames() {
         Tests.group("display names");
 
-        Tests.eq("spelling out an identifier", "Iron Ingot", com.periut.retroapi.commands.argument.ItemNames.spellOut("iron_ingot"));
-        Tests.eq("a single word", "Apple", com.periut.retroapi.commands.argument.ItemNames.spellOut("apple"));
+        Tests.eq("spelling out an identifier", "Iron Ingot", ItemNames.spellOut("iron_ingot"));
+        Tests.eq("a single word", "Apple", ItemNames.spellOut("apple"));
 
         // These agree whether the name came from the lang file or from the identifier, so the
         // assertion holds on a server with no lang file at all.
-        Tests.eq("a block", "Stone", com.periut.retroapi.commands.argument.ItemNames.displayName(1, 0));
-        Tests.eq("an item", "Apple", com.periut.retroapi.commands.argument.ItemNames.displayName(260, 0));
-        Tests.eq("a two-word item", "Iron Ingot", com.periut.retroapi.commands.argument.ItemNames.displayName(265, 0));
+        Tests.eq("a block", "Stone", ItemNames.displayName(1, 0));
+        Tests.eq("an item", "Apple", ItemNames.displayName(260, 0));
+        Tests.eq("a two-word item", "Iron Ingot", ItemNames.displayName(265, 0));
 
         // Beta's lang file has one entry for all sixteen wools, so only the mod can name this.
-        Tests.eq("a subtype names itself", "Red Wool", com.periut.retroapi.commands.argument.ItemNames.displayName(35, 14));
-        Tests.eq("subtype zero uses the plain name", "Wool", com.periut.retroapi.commands.argument.ItemNames.displayName(35, 0));
-        Tests.eq("a dye subtype", "Bone Meal", com.periut.retroapi.commands.argument.ItemNames.displayName(351, 15));
+        Tests.eq("a subtype names itself", "Red Wool", ItemNames.displayName(35, 14));
+        Tests.eq("subtype zero uses the plain name", "Wool", ItemNames.displayName(35, 0));
+        Tests.eq("a dye subtype", "Bone Meal", ItemNames.displayName(351, 15));
 
         // Whatever the source, every vanilla id must produce something presentable.
         for (final String name : VanillaIds.names()) {
             final VanillaIds.VanillaItem entry = VanillaIds.byName(name);
-            final String display = com.periut.retroapi.commands.argument.ItemNames.displayName(entry.id(), 0);
+            final String display = ItemNames.displayName(entry.id(), 0);
             Tests.check("id " + entry.id() + " has a readable name",
                 display != null && !display.isEmpty() && display.indexOf('_') < 0 && display.indexOf(':') < 0);
         }
@@ -136,14 +157,14 @@ public final class CommandTest {
         // Step two of the chain: the lang file shipped in the client jar, read directly. It is on
         // this suite's classpath, so its absence here would mean the reader had broken.
         Tests.eq("a lang key resolves when the file is present", "Raw Porkchop",
-            com.periut.retroapi.text.Translations.find("item.porkchopRaw.name"));
+            Translations.find("item.porkchopRaw.name"));
         Tests.eq("the lang file has one name for every wool", "Wool",
-            com.periut.retroapi.text.Translations.find("tile.cloth.name"));
+            Translations.find("tile.cloth.name"));
 
         Tests.check("an unknown key is reported as unknown",
-            com.periut.retroapi.text.Translations.find("retroapi.no.such.key") == null);
+            Translations.find("retroapi.no.such.key") == null);
         Tests.eq("an unknown key falls back", "fallback",
-            com.periut.retroapi.text.Translations.get("retroapi.no.such.key", "fallback"));
+            Translations.get("retroapi.no.such.key", "fallback"));
     }
 
     /** Namespaces come first so one Tab gets past {@code minecraft:}. */
@@ -188,18 +209,18 @@ public final class CommandTest {
 
         // The premise the rule rests on: Brigadier really does drop the finished form, so asking the
         // suggestion list "is one of these what I typed" could only ever answer no.
-        final com.mojang.brigadier.suggestion.SuggestionsBuilder builder =
-            new com.mojang.brigadier.suggestion.SuggestionsBuilder("minecraft:stick", 0);
+        final SuggestionsBuilder builder =
+            new SuggestionsBuilder("minecraft:stick", 0);
         Tests.eq("brigadier drops the suggestion equal to what is typed",
             List.of("minecraft:sticky_piston"),
-            com.periut.retroapi.commands.SuggestionHelper.suggestIdentifiers(
+            SuggestionHelper.suggestIdentifiers(
                 List.of("minecraft:stick", "minecraft:sticky_piston"), builder).join()
-                .getList().stream().map(com.mojang.brigadier.suggestion.Suggestion::getText)
-                .collect(java.util.stream.Collectors.toList()));
+                .getList().stream().map(Suggestion::getText)
+                .collect(Collectors.toList()));
     }
 
     /** Accepts only the words it was given, so an unfinished id fails to parse the way a real one does. */
-    private record KnownWord(String... known) implements com.mojang.brigadier.arguments.ArgumentType<String> {
+    private record KnownWord(String... known) implements ArgumentType<String> {
         @Override
         public String parse(final StringReader reader) throws CommandSyntaxException {
             final String word = reader.readUnquotedString();
@@ -211,16 +232,16 @@ public final class CommandTest {
     }
 
     private static boolean isComplete(final CommandDispatcher<RetroCommandSource> dispatcher, final String command) {
-        return com.periut.retroapi.commands.SuggestionHelper.isComplete(
+        return SuggestionHelper.isComplete(
             dispatcher.parse(new StringReader(command), sourceWithPlayers("Player")));
     }
 
     private static List<String> suggestIdentifiers(final List<String> ids, final String typed) {
-        final com.mojang.brigadier.suggestion.SuggestionsBuilder builder =
-            new com.mojang.brigadier.suggestion.SuggestionsBuilder(typed, 0);
-        return com.periut.retroapi.commands.SuggestionHelper.suggestIdentifiers(ids, builder).join()
-            .getList().stream().map(com.mojang.brigadier.suggestion.Suggestion::getText).sorted()
-            .collect(java.util.stream.Collectors.toList());
+        final SuggestionsBuilder builder =
+            new SuggestionsBuilder(typed, 0);
+        return SuggestionHelper.suggestIdentifiers(ids, builder).join()
+            .getList().stream().map(Suggestion::getText).sorted()
+            .collect(Collectors.toList());
     }
 
     private static void positionSuggestions() {
@@ -228,8 +249,8 @@ public final class CommandTest {
 
         final CommandDispatcher<RetroCommandSource> dispatcher = new CommandDispatcher<>();
         dispatcher.register(LiteralArgumentBuilder.<RetroCommandSource>literal("tp")
-            .then(RequiredArgumentBuilder.<RetroCommandSource, com.periut.retroapi.commands.argument.PosArgument>argument(
-                "location", com.periut.retroapi.commands.argument.Vec3ArgumentType.vec3())
+            .then(RequiredArgumentBuilder.<RetroCommandSource, PosArgument>argument(
+                "location", Vec3ArgumentType.vec3())
                 .executes(context -> 1)));
 
         final RetroCommandSource source = sourceWithPlayers();
@@ -255,7 +276,7 @@ public final class CommandTest {
         // Looking at a block completes to that block instead, so teleporting somewhere you can see
         // costs no typing - the same swap modern's ClientCommandSource makes.
         final RetroCommandSource looking = source.withLookedAtBlock(
-            new com.periut.retroapi.commands.Position(10.0, 64.0, -30.0));
+            new Position(10.0, 64.0, -30.0));
 
         Tests.eq("looking at a block offers its coordinates",
             List.of("10", "10 64", "10 64 -30"), suggestionTexts(dispatcher, looking, "/tp "));
@@ -272,12 +293,12 @@ public final class CommandTest {
     private static List<String> suggestionTexts(final CommandDispatcher<RetroCommandSource> dispatcher,
                                                 final RetroCommandSource source, final String typed) {
         return suggestionsFor(dispatcher, source, typed).getList().stream()
-            .map(com.mojang.brigadier.suggestion.Suggestion::getText).sorted().collect(java.util.stream.Collectors.toList());
+            .map(Suggestion::getText).sorted().collect(Collectors.toList());
     }
 
     private static String applyFirstMatching(final CommandDispatcher<RetroCommandSource> dispatcher,
                                              final RetroCommandSource source, final String typed, final String wanted) {
-        for (final com.mojang.brigadier.suggestion.Suggestion suggestion : suggestionsFor(dispatcher, source, typed).getList()) {
+        for (final Suggestion suggestion : suggestionsFor(dispatcher, source, typed).getList()) {
             if (suggestion.getText().equals(wanted)) {
                 return suggestion.apply(typed);
             }
@@ -285,7 +306,7 @@ public final class CommandTest {
         return "<no suggestion named " + wanted + ">";
     }
 
-    private static com.mojang.brigadier.suggestion.Suggestions suggestionsFor(
+    private static Suggestions suggestionsFor(
         final CommandDispatcher<RetroCommandSource> dispatcher, final RetroCommandSource source, final String typed) {
         final StringReader reader = new StringReader(typed);
         reader.skip();
@@ -295,7 +316,7 @@ public final class CommandTest {
     /** A source with no world behind it; only the player names matter for completions. */
     private static RetroCommandSource sourceWithPlayers(final String... names) {
         return new RetroCommandSource(message -> {
-        }, null, null, com.periut.retroapi.commands.Position.ORIGIN, 0.0f, 0.0f, "test",
+        }, null, null, Position.ORIGIN, 0.0f, 0.0f, "test",
             RetroCommandSource.LEVEL_OWNER, null, true) {
             @Override
             public List<String> getPlayerNames() {
@@ -314,7 +335,7 @@ public final class CommandTest {
 
         final CommandDispatcher<RetroCommandSource> dispatcher = new CommandDispatcher<>();
         dispatcher.register(LiteralArgumentBuilder.<RetroCommandSource>literal("gamemode")
-            .then(RequiredArgumentBuilder.<RetroCommandSource, String>argument("mode", com.mojang.brigadier.arguments.StringArgumentType.word())
+            .then(RequiredArgumentBuilder.<RetroCommandSource, String>argument("mode", StringArgumentType.word())
                 .suggests((context, builder) -> {
                     for (final String mode : List.of("survival", "creative")) {
                         if (mode.startsWith(builder.getRemainingLowerCase())) {
@@ -458,8 +479,8 @@ public final class CommandTest {
             if (stream == null) {
                 return false;
             }
-            return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains(line);
-        } catch (final java.io.IOException ignored) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8).contains(line);
+        } catch (final IOException ignored) {
             return false;
         }
     }
@@ -520,7 +541,7 @@ public final class CommandTest {
     }
 
     /** For the cases that are expected to parse; a failure here is a test failure, not an outcome. */
-    private static net.minecraft.nbt.NbtCompound parse(final String text) {
+    private static NbtCompound parse(final String text) {
         try {
             return Snbt.parseCompound(new StringReader(text));
         } catch (final CommandSyntaxException thrown) {
@@ -530,7 +551,7 @@ public final class CommandTest {
 
     /** The tag type id stored under a key, which is the thing a suffix is there to decide. */
     private static byte typeOf(final String text, final String key) {
-        for (final net.minecraft.nbt.NbtElement value : parse(text).values()) {
+        for (final NbtElement value : parse(text).values()) {
             if (key.equals(value.getKey())) {
                 return value.getType();
             }
@@ -585,12 +606,12 @@ public final class CommandTest {
         final CommandDispatcher<RetroCommandSource> original = new CommandDispatcher<>();
         final LiteralCommandNode<RetroCommandSource> teleport = original.register(
             LiteralArgumentBuilder.<RetroCommandSource>literal("teleport")
-                .then(RequiredArgumentBuilder.<RetroCommandSource, Integer>argument("count", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64))
+                .then(RequiredArgumentBuilder.<RetroCommandSource, Integer>argument("count", IntegerArgumentType.integer(1, 64))
                     .executes(context -> 1)));
         original.register(LiteralArgumentBuilder.<RetroCommandSource>literal("tp").redirect(teleport));
         original.register(LiteralArgumentBuilder.<RetroCommandSource>literal("time")
             .then(LiteralArgumentBuilder.<RetroCommandSource>literal("set")
-                .then(RequiredArgumentBuilder.<RetroCommandSource, Integer>argument("value", com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                .then(RequiredArgumentBuilder.<RetroCommandSource, Integer>argument("value", IntegerArgumentType.integer())
                     .executes(context -> 1))));
 
         final PacketBuffer buffer = PacketBuffers.make();

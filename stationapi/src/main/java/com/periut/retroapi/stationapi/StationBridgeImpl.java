@@ -21,6 +21,9 @@ import net.modificationstation.stationapi.api.template.achievement.AchievementTe
 import net.modificationstation.stationapi.api.util.Identifier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntFunction;
 
 /**
  * The real {@link StationBridge}, living in the optional {@code retroapi-stationapi} mod. This is the single
@@ -33,7 +36,7 @@ public final class StationBridgeImpl implements StationBridge {
 
 	@Override
 	public void registerBlock(String namespace, String path, Block block,
-			java.util.function.IntFunction<BlockItem> itemFactory) {
+			IntFunction<BlockItem> itemFactory) {
 		Identifier id = Identifier.of(namespace + ":" + path);
 		Registry.register(BlockRegistry.INSTANCE, id, block);
 
@@ -119,7 +122,7 @@ public final class StationBridgeImpl implements StationBridge {
 	}
 
 	@Override
-	public java.util.List<String> dimensionIds() {
+	public List<String> dimensionIds() {
 		return StationDimensionBridge.ids();
 	}
 
@@ -134,8 +137,8 @@ public final class StationBridgeImpl implements StationBridge {
 	}
 
 	@Override
-	public java.util.List<String> itemIdentifiers() {
-		java.util.List<String> ids = new java.util.ArrayList<>();
+	public List<String> itemIdentifiers() {
+		List<String> ids = new ArrayList<>();
 		for (Identifier id : ItemRegistry.INSTANCE.getIds()) {
 			ids.add(id.namespace.toString() + ":" + id.path);
 		}

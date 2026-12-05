@@ -6,6 +6,54 @@ import java.io.File;
 import java.io.FileWriter;
 import java.util.ArrayList;
 import java.util.List;
+import com.periut.retroapi.client.particle.RetroParticleRegistry;
+import com.periut.retroapi.client.texture.LayeredItemDraw;
+import com.periut.retroapi.component.RetroTextureLayer;
+import com.periut.retroapi.gamemode.RetroFlight;
+import com.periut.retroapi.gamemode.RetroGameMode;
+import com.periut.retroapi.gamemode.RetroGameModes;
+import com.periut.retroapi.gamerule.RetroGameRules;
+import com.periut.retroapi.itemgroup.RetroItemGroup;
+import com.periut.retroapi.itemgroup.RetroItemGroups;
+import com.periut.retroapi.itemgroup.VanillaItemGroups;
+import com.periut.retroapi.register.block.RetroBlockAccess;
+import com.periut.retroapi.register.block.event.BlockUseCallback;
+import com.periut.retroapi.register.blockentity.BlockEntitySyncCodec;
+import com.periut.retroapi.register.blockentity.RetroSyncedBlockEntity;
+import com.periut.retroapi.register.item.RetroItemAccess;
+import com.periut.retroapi.registry.RetroRegistry;
+import com.periut.retroapi.storage.RetroData;
+import com.periut.retroapi.tag.RetroBreakTarget;
+import com.periut.retroapi.tag.RetroTags;
+import com.periut.retroapi.tag.RetroTool;
+import com.periut.retroapi.tag.RetroToolTier;
+import com.periut.retroapi.testmod.OslContent;
+import com.periut.retroapi.world.multiblock.RetroBlockRegion;
+import com.periut.retroapi.world.multiblock.RetroMultiblock;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.Block;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.SignBlockEntity;
+import net.minecraft.block.material.Material;
+import net.minecraft.client.InteractionManager;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.entity.player.ServerPlayerEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.recipe.CraftingRecipe;
+import net.minecraft.recipe.CraftingRecipeManager;
+import net.minecraft.recipe.SmeltingRecipeManager;
+import net.minecraft.server.network.ServerPlayerInteractionManager;
+import net.minecraft.world.BlockView;
+import net.minecraft.world.biome.source.BiomeSource;
+import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 
 /**
  * The launch smoke test: boot the game, apply every RetroAPI mixin, assert the hooks are live, write a
@@ -67,7 +115,7 @@ public final class SmokeTest {
 		ok &= check(log, "itemSprites", CreativeScreenSmoke::itemSprites);
 		ok &= shared(log);
 		ok &= check(log, "blockUseHookLive",
-			() -> hookApplied(net.minecraft.client.InteractionManager.class, "retroapi$blockUse"));
+			() -> hookApplied(InteractionManager.class, "retroapi$blockUse"));
 		finish("client", ok, log);
 		System.exit(ok ? 0 : 1);
 	}
@@ -78,9 +126,9 @@ public final class SmokeTest {
 		boolean ok = sweep(log, "server");
 		ok &= shared(log);
 		ok &= check(log, "blockUseHookLive", () -> hookApplied(
-			net.minecraft.server.network.ServerPlayerInteractionManager.class, "retroapi$blockUse"));
+			ServerPlayerInteractionManager.class, "retroapi$blockUse"));
 		ok &= check(log, "blockEntitySyncHookLive", () -> hookApplied(
-			net.minecraft.entity.player.ServerPlayerEntity.class, "retroapi$syncBlockEntity"));
+			ServerPlayerEntity.class, "retroapi$syncBlockEntity"));
 		ok &= check(log, "worldCommands", WorldCommandSmoke::commands);
 		ok &= check(log, "legacyCommands", WorldCommandSmoke::legacyCommands);
 		ok &= check(log, "giveResolution", WorldCommandSmoke::giveResolution);
@@ -113,39 +161,39 @@ public final class SmokeTest {
 	 */
 	/** Content registered through OSL's own block/item API ends up registered with RetroAPI. */
 	private static void oslRegistrationCheck() {
-		net.minecraft.block.Block block = com.periut.retroapi.testmod.OslContent.BLOCK;
-		net.minecraft.item.Item item = com.periut.retroapi.testmod.OslContent.ITEM;
+		Block block = OslContent.BLOCK;
+		Item item = OslContent.ITEM;
 		if (block == null || item == null) throw new IllegalStateException("OSL's register events never fired");
-		if (com.periut.retroapi.registry.RetroRegistry.getBlockById(net.ornithemc.osl.core.api.util.NamespacedIdentifiers.from("retroapi_test", "osl_block")) == null) {
+		if (RetroRegistry.getBlockById(NamespacedIdentifiers.from("retroapi_test", "osl_block")) == null) {
 			throw new IllegalStateException("the OSL block is not in RetroAPI's registry");
 		}
-		if (com.periut.retroapi.registry.RetroRegistry.getItemById(net.ornithemc.osl.core.api.util.NamespacedIdentifiers.from("retroapi_test", "osl_item")) == null) {
+		if (RetroRegistry.getItemById(NamespacedIdentifiers.from("retroapi_test", "osl_item")) == null) {
 			throw new IllegalStateException("the OSL item is not in RetroAPI's registry");
 		}
-		if (net.minecraft.block.Block.BLOCKS[block.id] != block) {
+		if (Block.BLOCKS[block.id] != block) {
 			throw new IllegalStateException("the OSL block is not at its own id " + block.id);
 		}
 		// StationAPI keeps block items on ids of their own.
-		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi")
-			&& !(net.minecraft.item.Item.ITEMS[block.id] instanceof net.minecraft.item.BlockItem)) {
+		if (!FabricLoader.getInstance().isModLoaded("stationapi")
+			&& !(Item.ITEMS[block.id] instanceof BlockItem)) {
 			throw new IllegalStateException("the OSL block has no block item at id " + block.id);
 		}
-		if (net.minecraft.item.Item.ITEMS[item.id] != item) {
+		if (Item.ITEMS[item.id] != item) {
 			throw new IllegalStateException("the OSL item is not at its own id " + item.id);
 		}
 	}
 
 	private static void modRecipesCheck() {
 		boolean crafting = false;
-		for (Object recipe : net.minecraft.recipe.CraftingRecipeManager.getInstance().getRecipes()) {
-			net.minecraft.item.ItemStack out = ((net.minecraft.recipe.CraftingRecipe) recipe).getOutput();
+		for (Object recipe : CraftingRecipeManager.getInstance().getRecipes()) {
+			ItemStack out = ((CraftingRecipe) recipe).getOutput();
 			crafting |= out != null && out.getItem() == TestMod.TEST_ITEM;
 		}
 		if (!crafting) {
 			throw new IllegalStateException("the test mod's TEST_ITEM crafting recipe is gone from "
-				+ net.minecraft.recipe.CraftingRecipeManager.getInstance().getRecipes().size() + " recipes");
+				+ CraftingRecipeManager.getInstance().getRecipes().size() + " recipes");
 		}
-		if (net.minecraft.recipe.SmeltingRecipeManager.getInstance().craft(TestMod.TEST_ITEM.id) == null) {
+		if (SmeltingRecipeManager.getInstance().craft(TestMod.TEST_ITEM.id) == null) {
 			throw new IllegalStateException("the test mod's TEST_ITEM smelting recipe is gone");
 		}
 	}
@@ -156,56 +204,56 @@ public final class SmokeTest {
 	private static void gameModesCheck() {
 		final String player = "SmokeModePlayer";
 
-		if (com.periut.retroapi.gamemode.RetroGameModes.get(player)
-			!= com.periut.retroapi.gamemode.RetroGameMode.SURVIVAL) {
+		if (RetroGameModes.get(player)
+			!= RetroGameMode.SURVIVAL) {
 			throw new IllegalStateException("a player nobody has touched must be in survival");
 		}
 
-		com.periut.retroapi.gamemode.RetroGameModes.set(player,
-			com.periut.retroapi.gamemode.RetroGameMode.CREATIVE);
-		if (com.periut.retroapi.gamemode.RetroGameModes.get(player)
-			!= com.periut.retroapi.gamemode.RetroGameMode.CREATIVE) {
+		RetroGameModes.set(player,
+			RetroGameMode.CREATIVE);
+		if (RetroGameModes.get(player)
+			!= RetroGameMode.CREATIVE) {
 			throw new IllegalStateException("the mode did not stick");
 		}
-		if (com.periut.retroapi.gamemode.RetroFlight.isFlying(player)) {
+		if (RetroFlight.isFlying(player)) {
 			throw new IllegalStateException("creative must not start airborne");
 		}
-		if (!com.periut.retroapi.gamemode.RetroGameModes.toggleFlying(player)
-			|| !com.periut.retroapi.gamemode.RetroFlight.isFlying(player)) {
+		if (!RetroGameModes.toggleFlying(player)
+			|| !RetroFlight.isFlying(player)) {
 			throw new IllegalStateException("creative flight would not turn on");
 		}
-		if (com.periut.retroapi.gamemode.RetroFlight.ignoresBlocks(player)) {
+		if (RetroFlight.ignoresBlocks(player)) {
 			throw new IllegalStateException("creative flight must still collide with the world");
 		}
 
-		com.periut.retroapi.gamemode.RetroGameModes.set(player,
-			com.periut.retroapi.gamemode.RetroGameMode.SPECTATOR);
-		if (!com.periut.retroapi.gamemode.RetroFlight.isFlying(player)
-			|| !com.periut.retroapi.gamemode.RetroFlight.ignoresBlocks(player)) {
+		RetroGameModes.set(player,
+			RetroGameMode.SPECTATOR);
+		if (!RetroFlight.isFlying(player)
+			|| !RetroFlight.ignoresBlocks(player)) {
 			throw new IllegalStateException("a spectator must fly and pass through blocks");
 		}
 
-		com.periut.retroapi.gamemode.RetroGameModes.set(player,
-			com.periut.retroapi.gamemode.RetroGameMode.SURVIVAL);
-		if (com.periut.retroapi.gamemode.RetroFlight.isFlying(player)) {
+		RetroGameModes.set(player,
+			RetroGameMode.SURVIVAL);
+		if (RetroFlight.isFlying(player)) {
 			throw new IllegalStateException("leaving a flying mode must put the player back on the ground");
 		}
-		if (!com.periut.retroapi.gamemode.RetroGameMode.ADVENTURE.isReadOnly()
-			|| com.periut.retroapi.gamemode.RetroGameMode.CREATIVE.isReadOnly()) {
+		if (!RetroGameMode.ADVENTURE.isReadOnly()
+			|| RetroGameMode.CREATIVE.isReadOnly()) {
 			throw new IllegalStateException("read-only is the wrong way round");
 		}
 	}
 
 	/** The vanilla tabs exist, have contents, and another mod can add to one. */
 	private static void itemGroupsCheck() {
-		java.util.List<com.periut.retroapi.itemgroup.RetroItemGroup> groups =
-			com.periut.retroapi.itemgroup.RetroItemGroups.all();
+		List<RetroItemGroup> groups =
+			RetroItemGroups.all();
 		if (groups.isEmpty()) {
 			throw new IllegalStateException("no creative tabs were registered at all");
 		}
 
-		com.periut.retroapi.itemgroup.RetroItemGroup building =
-			com.periut.retroapi.itemgroup.VanillaItemGroups.BUILDING_BLOCKS;
+		RetroItemGroup building =
+			VanillaItemGroups.BUILDING_BLOCKS;
 		if (building == null || building.collect().isEmpty()) {
 			throw new IllegalStateException("the building blocks tab is empty");
 		}
@@ -214,15 +262,15 @@ public final class SmokeTest {
 		}
 
 		// The test mod's own tab, registered through the public builder, must be in the list.
-		if (com.periut.retroapi.itemgroup.RetroItemGroups.get(TestMod.TEST_GROUP.getId()) == null) {
+		if (RetroItemGroups.get(TestMod.TEST_GROUP.getId()) == null) {
 			throw new IllegalStateException("a mod's own tab did not register");
 		}
 		if (TestMod.TEST_GROUP.collect().size() < 5) {
 			throw new IllegalStateException("the test mod's tab is missing its entries");
 		}
 		boolean addedElsewhere = false;
-		for (net.minecraft.item.ItemStack stack
-				: com.periut.retroapi.itemgroup.VanillaItemGroups.INGREDIENTS.collect()) {
+		for (ItemStack stack
+				: VanillaItemGroups.INGREDIENTS.collect()) {
 			if (TestMod.TEST_ITEM != null && stack.itemId == TestMod.TEST_ITEM.id) {
 				addedElsewhere = true;
 				break;
@@ -233,16 +281,16 @@ public final class SmokeTest {
 		}
 
 		int before = building.collect().size();
-		com.periut.retroapi.itemgroup.RetroItemGroups.modifyEntries(building,
-			entries -> entries.add(net.minecraft.block.Block.SPONGE));
+		RetroItemGroups.modifyEntries(building,
+			entries -> entries.add(Block.SPONGE));
 		if (building.collect().size() != before + 1) {
 			throw new IllegalStateException("modifyEntries did not add to the tab");
 		}
 
 		// The search tab is built from the registries, so a modded block has to appear in it.
 		boolean foundModded = false;
-		for (net.minecraft.item.ItemStack stack
-				: com.periut.retroapi.itemgroup.VanillaItemGroups.SEARCH.collect()) {
+		for (ItemStack stack
+				: VanillaItemGroups.SEARCH.collect()) {
 			if (TestMod.AUTO_ID_BLOCK != null && stack.itemId == TestMod.AUTO_ID_BLOCK.id) {
 				foundModded = true;
 				break;
@@ -255,38 +303,38 @@ public final class SmokeTest {
 
 	/** A rule reads back what was set, refuses nonsense, and the two new ones are off out of the box. */
 	private static void gameRulesCheck() {
-		if (com.periut.retroapi.gamerule.RetroGameRules.getBoolean(
-				com.periut.retroapi.gamerule.RetroGameRules.SPRINTING)
-			|| com.periut.retroapi.gamerule.RetroGameRules.getBoolean(
-				com.periut.retroapi.gamerule.RetroGameRules.SWIMMING)) {
+		if (RetroGameRules.getBoolean(
+				RetroGameRules.SPRINTING)
+			|| RetroGameRules.getBoolean(
+				RetroGameRules.SWIMMING)) {
 			throw new IllegalStateException("sprinting/swimming must be off in a world that never set them");
 		}
-		if (!com.periut.retroapi.gamerule.RetroGameRules.getBoolean(
-				com.periut.retroapi.gamerule.RetroGameRules.DO_FIRE_TICK)) {
+		if (!RetroGameRules.getBoolean(
+				RetroGameRules.DO_FIRE_TICK)) {
 			throw new IllegalStateException("doFireTick must default to on, as it does in vanilla");
 		}
 
-		if (!com.periut.retroapi.gamerule.RetroGameRules.set("keepInventory", "true")) {
+		if (!RetroGameRules.set("keepInventory", "true")) {
 			throw new IllegalStateException("setting a known boolean rule was refused");
 		}
-		if (!com.periut.retroapi.gamerule.RetroGameRules.getBoolean(
-				com.periut.retroapi.gamerule.RetroGameRules.KEEP_INVENTORY)) {
+		if (!RetroGameRules.getBoolean(
+				RetroGameRules.KEEP_INVENTORY)) {
 			throw new IllegalStateException("keepInventory did not read back as set");
 		}
 		// Normalised on the way in, so a query never reports what the player typed verbatim.
-		com.periut.retroapi.gamerule.RetroGameRules.set("keepInventory", "FALSE");
-		if (!"false".equals(com.periut.retroapi.gamerule.RetroGameRules.getString(
-				com.periut.retroapi.gamerule.RetroGameRules.KEEP_INVENTORY))) {
+		RetroGameRules.set("keepInventory", "FALSE");
+		if (!"false".equals(RetroGameRules.getString(
+				RetroGameRules.KEEP_INVENTORY))) {
 			throw new IllegalStateException("boolean values are not normalised");
 		}
 
-		if (com.periut.retroapi.gamerule.RetroGameRules.set("keepInventory", "yes")
-			|| com.periut.retroapi.gamerule.RetroGameRules.set("randomTickSpeed", "quickly")
-			|| com.periut.retroapi.gamerule.RetroGameRules.set("noSuchRule", "true")) {
+		if (RetroGameRules.set("keepInventory", "yes")
+			|| RetroGameRules.set("randomTickSpeed", "quickly")
+			|| RetroGameRules.set("noSuchRule", "true")) {
 			throw new IllegalStateException("a bad rule or value was accepted");
 		}
 
-		if (!com.periut.retroapi.gamerule.RetroGameRules.snapshot()
+		if (!RetroGameRules.snapshot()
 				.containsKey("doMobSpawning")) {
 			throw new IllegalStateException("the snapshot sent to clients is missing a registered rule");
 		}
@@ -299,27 +347,27 @@ public final class SmokeTest {
 	private static void retroDataCheck() {
 		final String player = "SmokeTestPlayer";
 
-		com.periut.retroapi.storage.RetroData.world().putInt("retroapi:smoke_world", 7);
-		com.periut.retroapi.storage.RetroData.player(player).putString("retroapi:smoke_kept", "yes");
-		com.periut.retroapi.storage.RetroData.life(player).putInt("retroapi:smoke_life", 3);
+		RetroData.world().putInt("retroapi:smoke_world", 7);
+		RetroData.player(player).putString("retroapi:smoke_kept", "yes");
+		RetroData.life(player).putInt("retroapi:smoke_life", 3);
 
-		if (com.periut.retroapi.storage.RetroData.world().getInt("retroapi:smoke_world") != 7) {
+		if (RetroData.world().getInt("retroapi:smoke_world") != 7) {
 			throw new IllegalStateException("world data did not survive being written");
 		}
-		if (com.periut.retroapi.storage.RetroData.life(player).getInt("retroapi:smoke_life") != 3) {
+		if (RetroData.life(player).getInt("retroapi:smoke_life") != 3) {
 			throw new IllegalStateException("life data did not survive being written");
 		}
 		// Different sections, so a key written into one must not be visible in the others.
-		if (com.periut.retroapi.storage.RetroData.player(player).contains("retroapi:smoke_life")
-			|| com.periut.retroapi.storage.RetroData.world().contains("retroapi:smoke_kept")) {
+		if (RetroData.player(player).contains("retroapi:smoke_life")
+			|| RetroData.world().contains("retroapi:smoke_kept")) {
 			throw new IllegalStateException("the three data sections are not separate");
 		}
 
-		com.periut.retroapi.storage.RetroData.clearLife(player);
-		if (com.periut.retroapi.storage.RetroData.life(player).contains("retroapi:smoke_life")) {
+		RetroData.clearLife(player);
+		if (RetroData.life(player).contains("retroapi:smoke_life")) {
 			throw new IllegalStateException("one-life data outlived the life it belongs to");
 		}
-		if (!"yes".equals(com.periut.retroapi.storage.RetroData.player(player).getString("retroapi:smoke_kept"))) {
+		if (!"yes".equals(RetroData.player(player).getString("retroapi:smoke_kept"))) {
 			throw new IllegalStateException("permanent player data was cleared along with the life data");
 		}
 	}
@@ -334,10 +382,10 @@ public final class SmokeTest {
 	/** The test mod's particle must be resolvable by the name the world renderer will look up. */
 	private static void particleRegistryCheck() {
 		String id = TestMod.SPARK_PARTICLE.toString();
-		if (!com.periut.retroapi.client.particle.RetroParticleRegistry.isRegistered(id)) {
+		if (!RetroParticleRegistry.isRegistered(id)) {
 			throw new IllegalStateException("particle '" + id + "' is not registered");
 		}
-		if (com.periut.retroapi.client.particle.RetroParticleRegistry.get("smoke") != null) {
+		if (RetroParticleRegistry.get("smoke") != null) {
 			throw new IllegalStateException("un-namespaced vanilla particle name must not resolve to a mod particle");
 		}
 	}
@@ -349,8 +397,8 @@ public final class SmokeTest {
 	 * broken when the mixin shadowed a field name that does not exist.
 	 */
 	private static void particleHookCheck() {
-		Class<?> wr = net.minecraft.client.render.WorldRenderer.class;
-		for (java.lang.reflect.Method m : wr.getDeclaredMethods()) {
+		Class<?> wr = WorldRenderer.class;
+		for (Method m : wr.getDeclaredMethods()) {
 			if (m.getName().contains("retroapi$customParticle")) {
 				return;
 			}
@@ -365,9 +413,9 @@ public final class SmokeTest {
 	 * screen fails here instead of looking fine in the builder and rendering untinted in game.
 	 */
 	private static void staticTintDrawCheck() {
-		java.util.List<com.periut.retroapi.component.RetroTextureLayer> layers =
-			com.periut.retroapi.client.texture.LayeredItemDraw.layersOf(
-				new net.minecraft.item.ItemStack(TestMod.TINT_ITEM));
+		List<RetroTextureLayer> layers =
+			LayeredItemDraw.layersOf(
+				new ItemStack(TestMod.TINT_ITEM));
 		if (layers == null || layers.size() != 2) {
 			throw new IllegalStateException("declared layers did not reach the draw path: " + layers);
 		}
@@ -379,8 +427,8 @@ public final class SmokeTest {
 				+ layers.get(1).resolvedSpriteId());
 		}
 		// A plain vanilla item must still take the ordinary single-sprite path.
-		if (com.periut.retroapi.client.texture.LayeredItemDraw.layersOf(
-				new net.minecraft.item.ItemStack(net.minecraft.item.Item.STICK)) != null) {
+		if (LayeredItemDraw.layersOf(
+				new ItemStack(Item.STICK)) != null) {
 			throw new IllegalStateException("a vanilla item was wrongly routed through the layered draw");
 		}
 	}
@@ -393,27 +441,27 @@ public final class SmokeTest {
 	 * real, free, modded slot.
 	 */
 	private static void blockAutoIdCheck() {
-		net.minecraft.block.Block block = TestMod.AUTO_ID_BLOCK;
+		Block block = TestMod.AUTO_ID_BLOCK;
 		if (block == null) {
 			throw new IllegalStateException("the AUTO_ID block was never registered");
 		}
-		if (block.id < 256 || block.id >= net.minecraft.block.Block.BLOCKS.length) {
+		if (block.id < 256 || block.id >= Block.BLOCKS.length) {
 			throw new IllegalStateException("AUTO_ID resolved to a bad slot: " + block.id);
 		}
-		if (net.minecraft.block.Block.BLOCKS[block.id] != block) {
+		if (Block.BLOCKS[block.id] != block) {
 			throw new IllegalStateException("AUTO_ID block is not the one stored at its own id");
 		}
 		// The reservation must hold: a fresh allocation cannot hand out a slot already in use.
-		int next = com.periut.retroapi.register.block.RetroBlockAccess.allocateId();
-		if (next == block.id || net.minecraft.block.Block.BLOCKS[next] != null) {
+		int next = RetroBlockAccess.allocateId();
+		if (next == block.id || Block.BLOCKS[next] != null) {
 			throw new IllegalStateException("allocateId handed out an occupied slot: " + next);
 		}
-		if (com.periut.retroapi.register.block.RetroBlockAccess.allocateId() == next) {
+		if (RetroBlockAccess.allocateId() == next) {
 			throw new IllegalStateException("allocateId handed out the same slot twice");
 		}
 		// A modded stone-material block still infers its tool, which is what the inference is for.
-		if (!com.periut.retroapi.tag.RetroTags.mineableTools(block)
-				.contains(com.periut.retroapi.tag.RetroTool.PICKAXE)) {
+		if (!RetroTags.mineableTools(block)
+				.contains(RetroTool.PICKAXE)) {
 			throw new IllegalStateException("a modded stone block lost its inferred mineable/pickaxe");
 		}
 	}
@@ -427,19 +475,19 @@ public final class SmokeTest {
 		// Material inference must not reach a vanilla block at all. Asked directly, so the check means
 		// the same thing under StationAPI, which ships its own real tags (leaves ARE mineable/shears
 		// there, and that is a declaration, not an inference).
-		java.util.Set<com.periut.retroapi.tag.RetroTool> inferred =
-			com.periut.retroapi.tag.RetroTags.defaultMineableTools(net.minecraft.block.Block.LEAVES);
+		Set<RetroTool> inferred =
+			RetroTags.defaultMineableTools(Block.LEAVES);
 		if (!inferred.isEmpty()) {
 			throw new IllegalStateException("vanilla leaves still infer tools from their material: " + inferred);
 		}
-		java.util.Set<com.periut.retroapi.tag.RetroTool> leaves =
-			com.periut.retroapi.tag.RetroTags.mineableTools(net.minecraft.block.Block.LEAVES);
-		if (leaves.contains(com.periut.retroapi.tag.RetroTool.HOE)) {
+		Set<RetroTool> leaves =
+			RetroTags.mineableTools(Block.LEAVES);
+		if (leaves.contains(RetroTool.HOE)) {
 			throw new IllegalStateException("vanilla leaves are tagged mineable/hoe: " + leaves);
 		}
 		// The explicit beta-accurate list is untouched: stone still wants a pickaxe.
-		if (!com.periut.retroapi.tag.RetroTags.mineableTools(net.minecraft.block.Block.STONE)
-				.contains(com.periut.retroapi.tag.RetroTool.PICKAXE)) {
+		if (!RetroTags.mineableTools(Block.STONE)
+				.contains(RetroTool.PICKAXE)) {
 			throw new IllegalStateException("vanilla stone lost mineable/pickaxe");
 		}
 	}
@@ -448,35 +496,35 @@ public final class SmokeTest {
 	private static void blockUseEventCheck() {
 		final int[] calls = {0};
 		// Only ever claims a y coordinate no real block can have, so registering these is inert in game.
-		com.periut.retroapi.register.block.event.BlockUseCallback.EVENT.register(
+		BlockUseCallback.EVENT.register(
 			(player, world, held, x, y, z, face) -> {
 				calls[0]++;
-				return com.periut.retroapi.register.block.event.BlockUseCallback.Result.PASS;
+				return BlockUseCallback.Result.PASS;
 			});
-		com.periut.retroapi.register.block.event.BlockUseCallback.EVENT.register(
+		BlockUseCallback.EVENT.register(
 			(player, world, held, x, y, z, face) -> {
 				calls[0]++;
 				return y == SENTINEL_Y
-					? com.periut.retroapi.register.block.event.BlockUseCallback.Result.SUCCESS
-					: com.periut.retroapi.register.block.event.BlockUseCallback.Result.PASS;
+					? BlockUseCallback.Result.SUCCESS
+					: BlockUseCallback.Result.PASS;
 			});
-		com.periut.retroapi.register.block.event.BlockUseCallback.EVENT.register(
+		BlockUseCallback.EVENT.register(
 			(player, world, held, x, y, z, face) -> {
 				calls[0]++;
-				return com.periut.retroapi.register.block.event.BlockUseCallback.Result.PASS;
+				return BlockUseCallback.Result.PASS;
 			});
 
-		var result = com.periut.retroapi.register.block.event.BlockUseCallback.EVENT.invoker()
+		var result = BlockUseCallback.EVENT.invoker()
 			.onUseBlock(null, null, null, 0, SENTINEL_Y, 0, 1);
-		if (result != com.periut.retroapi.register.block.event.BlockUseCallback.Result.SUCCESS) {
+		if (result != BlockUseCallback.Result.SUCCESS) {
 			throw new IllegalStateException("a SUCCESS listener did not claim the click: " + result);
 		}
 		if (calls[0] != 2) {
 			throw new IllegalStateException("listeners after the claim still ran: " + calls[0] + " calls");
 		}
-		var pass = com.periut.retroapi.register.block.event.BlockUseCallback.EVENT.invoker()
+		var pass = BlockUseCallback.EVENT.invoker()
 			.onUseBlock(null, null, null, 0, 64, 0, 1);
-		if (pass != com.periut.retroapi.register.block.event.BlockUseCallback.Result.PASS) {
+		if (pass != BlockUseCallback.Result.PASS) {
 			throw new IllegalStateException("an unclaimed click did not fall through: " + pass);
 		}
 	}
@@ -491,12 +539,12 @@ public final class SmokeTest {
 		source.y = 70;
 		source.z = -34;
 		source.counter = 4711;
-		byte[] data = com.periut.retroapi.register.blockentity.BlockEntitySyncCodec.encode(source);
+		byte[] data = BlockEntitySyncCodec.encode(source);
 		if (data == null || data.length == 0) {
 			throw new IllegalStateException("a synced block entity encoded to nothing");
 		}
 		SyncedTestBlockEntity target = new SyncedTestBlockEntity();
-		com.periut.retroapi.register.blockentity.BlockEntitySyncCodec.decode(target, data);
+		BlockEntitySyncCodec.decode(target, data);
 		if (target.counter != 4711 || target.x != 12 || target.y != 70 || target.z != -34) {
 			throw new IllegalStateException("sync round trip lost data: counter=" + target.counter
 				+ " at " + target.x + "," + target.y + "," + target.z);
@@ -505,21 +553,21 @@ public final class SmokeTest {
 			throw new IllegalStateException("onSynced was never called on the receiving side");
 		}
 		// A block entity that does not opt in must produce nothing at all.
-		if (com.periut.retroapi.register.blockentity.BlockEntitySyncCodec.encode(
-				new net.minecraft.block.entity.SignBlockEntity()) != null) {
+		if (BlockEntitySyncCodec.encode(
+				new SignBlockEntity()) != null) {
 			throw new IllegalStateException("a non-synced block entity was put on the wire anyway");
 		}
 	}
 
 	/** matchAnywhere has to find the structure from a cell that is NOT the anchor, in every rotation. */
 	private static void multiblockAnywhereCheck() {
-		com.periut.retroapi.world.multiblock.RetroMultiblock pattern =
-			com.periut.retroapi.world.multiblock.RetroMultiblock.builder()
+		RetroMultiblock pattern =
+			RetroMultiblock.builder()
 				.layer("BBB",
 					   "BCB",
 					   "BBB")
-				.where('B', net.minecraft.block.Block.BRICKS)
-				.where('C', net.minecraft.block.Block.GOLD_BLOCK)
+				.where('B', Block.BRICKS)
+				.where('C', Block.GOLD_BLOCK)
 				.anchor('C')
 				.build();
 
@@ -527,10 +575,10 @@ public final class SmokeTest {
 		StubBlockView world = new StubBlockView();
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {
-				world.set(100 + dx, 64, 100 + dz, net.minecraft.block.Block.BRICKS.id);
+				world.set(100 + dx, 64, 100 + dz, Block.BRICKS.id);
 			}
 		}
-		world.set(100, 64, 100, net.minecraft.block.Block.GOLD_BLOCK.id);
+		world.set(100, 64, 100, Block.GOLD_BLOCK.id);
 
 		if (pattern.matchAnyRotation(world, 100, 64, 100) == null) {
 			throw new IllegalStateException("matchAnyRotation missed the structure at its own anchor");
@@ -554,14 +602,14 @@ public final class SmokeTest {
 		}
 
 		// Freeform: the whole brick ring is one connected region, and the limit is honored.
-		var region = com.periut.retroapi.world.multiblock.RetroBlockRegion.flood(
-			world, 100, 64, 101, 64, net.minecraft.block.Block.BRICKS, net.minecraft.block.Block.GOLD_BLOCK);
+		var region = RetroBlockRegion.flood(
+			world, 100, 64, 101, 64, Block.BRICKS, Block.GOLD_BLOCK);
 		if (!region.complete() || region.size() != 9) {
 			throw new IllegalStateException("flood found " + region.size()
 				+ " blocks (complete=" + region.complete() + "), expected 9");
 		}
-		var capped = com.periut.retroapi.world.multiblock.RetroBlockRegion.flood(
-			world, 100, 64, 101, 4, net.minecraft.block.Block.BRICKS, net.minecraft.block.Block.GOLD_BLOCK);
+		var capped = RetroBlockRegion.flood(
+			world, 100, 64, 101, 4, Block.BRICKS, Block.GOLD_BLOCK);
 		if (capped.complete() || capped.size() != 4) {
 			throw new IllegalStateException("flood ignored its limit: " + capped.size()
 				+ " complete=" + capped.complete());
@@ -570,16 +618,16 @@ public final class SmokeTest {
 
 	/** A mod-registered tool tier must slot in between the built-ins and behave like one. */
 	private static void customToolTierCheck() {
-		com.periut.retroapi.tag.RetroToolTier bronze =
-			com.periut.retroapi.tag.RetroToolTier.register("bronze", 1, 5.0F);
-		if (com.periut.retroapi.tag.RetroToolTier.get("bronze") != bronze) {
+		RetroToolTier bronze =
+			RetroToolTier.register("bronze", 1, 5.0F);
+		if (RetroToolTier.get("bronze") != bronze) {
 			throw new IllegalStateException("a registered tier did not come back out of the registry");
 		}
-		if (com.periut.retroapi.tag.RetroToolTier.register("bronze", 9, 99.0F) != bronze) {
+		if (RetroToolTier.register("bronze", 9, 99.0F) != bronze) {
 			throw new IllegalStateException("registering the same name twice made a second tier");
 		}
-		if (!bronze.isAtLeast(com.periut.retroapi.tag.RetroToolTier.STONE)
-			|| bronze.isAtLeast(com.periut.retroapi.tag.RetroToolTier.IRON)) {
+		if (!bronze.isAtLeast(RetroToolTier.STONE)
+			|| bronze.isAtLeast(RetroToolTier.IRON)) {
 			throw new IllegalStateException("custom tier sits in the wrong place: level " + bronze.getLevel());
 		}
 		if (bronze.getMiningSpeed() != 5.0F) {
@@ -589,7 +637,7 @@ public final class SmokeTest {
 			throw new IllegalStateException("custom tier got the wrong tag name: " + bronze.getTagName());
 		}
 		boolean listed = false;
-		for (com.periut.retroapi.tag.RetroToolTier tier : com.periut.retroapi.tag.RetroToolTier.values()) {
+		for (RetroToolTier tier : RetroToolTier.values()) {
 			if (tier == bronze) listed = true;
 		}
 		if (!listed) {
@@ -597,29 +645,29 @@ public final class SmokeTest {
 		}
 		// The built-ins must be untouched: they are ordinary registry entries now, and if registration
 		// order or level lookup shifted, every vanilla harvest rule shifts with it.
-		if (com.periut.retroapi.tag.RetroToolTier.fromLevel(2) != com.periut.retroapi.tag.RetroToolTier.IRON
-			|| com.periut.retroapi.tag.RetroToolTier.fromLevel(-1) != com.periut.retroapi.tag.RetroToolTier.NONE
-			|| com.periut.retroapi.tag.RetroToolTier.DIAMOND.getMiningSpeed() != 8.0F) {
+		if (RetroToolTier.fromLevel(2) != RetroToolTier.IRON
+			|| RetroToolTier.fromLevel(-1) != RetroToolTier.NONE
+			|| RetroToolTier.DIAMOND.getMiningSpeed() != 8.0F) {
 			throw new IllegalStateException("the built-in tiers changed meaning");
 		}
 	}
 
 	/** A positional tier must be consulted, and must get "no context" rather than a stale position. */
 	private static void positionalToolTierCheck() {
-		net.minecraft.item.Item item = TestMod.STAT_TOOL;
-		com.periut.retroapi.register.item.RetroItemAccess access =
-			(com.periut.retroapi.register.item.RetroItemAccess) item;
-		com.periut.retroapi.tag.RetroToolTier.Positional previous = access.getToolTierPositional();
+		Item item = TestMod.STAT_TOOL;
+		RetroItemAccess access =
+			(RetroItemAccess) item;
+		RetroToolTier.Positional previous = access.getToolTierPositional();
 		final Object[] seen = new Object[1];
 		try {
-			access.tier((com.periut.retroapi.tag.RetroToolTier.Positional)
+			access.tier((RetroToolTier.Positional)
 				(stack, block, player, world, x, y, z) -> {
 					seen[0] = world;
-					return com.periut.retroapi.tag.RetroToolTier.DIAMOND;
+					return RetroToolTier.DIAMOND;
 				});
-			com.periut.retroapi.tag.RetroToolTier tier = com.periut.retroapi.tag.RetroToolTier.of(
-				new net.minecraft.item.ItemStack(item), net.minecraft.block.Block.STONE, null);
-			if (tier != com.periut.retroapi.tag.RetroToolTier.DIAMOND) {
+			RetroToolTier tier = RetroToolTier.of(
+				new ItemStack(item), Block.STONE, null);
+			if (tier != RetroToolTier.DIAMOND) {
 				throw new IllegalStateException("the positional tier was never consulted: " + tier);
 			}
 			if (seen[0] != null) {
@@ -628,7 +676,7 @@ public final class SmokeTest {
 		} finally {
 			access.tier(previous);
 		}
-		if (com.periut.retroapi.tag.RetroBreakTarget.current(null) != null) {
+		if (RetroBreakTarget.current(null) != null) {
 			throw new IllegalStateException("a null player produced a break target");
 		}
 	}
@@ -638,7 +686,7 @@ public final class SmokeTest {
 
 	/** Mixin names an {@code @Inject} handler after the method in the mixin source. */
 	private static void hookApplied(Class<?> target, String handler) {
-		for (java.lang.reflect.Method m : target.getDeclaredMethods()) {
+		for (Method m : target.getDeclaredMethods()) {
 			if (m.getName().contains(handler)) {
 				return;
 			}
@@ -648,8 +696,8 @@ public final class SmokeTest {
 	}
 
 	/** A block entity that opts into RetroAPI sync and carries one value across the wire. */
-	public static final class SyncedTestBlockEntity extends net.minecraft.block.entity.BlockEntity
-			implements com.periut.retroapi.register.blockentity.RetroSyncedBlockEntity {
+	public static final class SyncedTestBlockEntity extends BlockEntity
+			implements RetroSyncedBlockEntity {
 		int counter;
 		boolean synced;
 
@@ -657,13 +705,13 @@ public final class SmokeTest {
 		public SyncedTestBlockEntity() {}
 
 		@Override
-		public void writeNbt(net.minecraft.nbt.NbtCompound nbt) {
+		public void writeNbt(NbtCompound nbt) {
 			super.writeNbt(nbt);
 			nbt.putInt("counter", counter);
 		}
 
 		@Override
-		public void readNbt(net.minecraft.nbt.NbtCompound nbt) {
+		public void readNbt(NbtCompound nbt) {
 			super.readNbt(nbt);
 			counter = nbt.getInt("counter");
 		}
@@ -675,8 +723,8 @@ public final class SmokeTest {
 	}
 
 	/** A block-id map standing in for a world, so the multiblock checks need no loaded chunks. */
-	private static final class StubBlockView implements net.minecraft.world.BlockView {
-		private final java.util.Map<Long, Integer> ids = new java.util.HashMap<>();
+	private static final class StubBlockView implements BlockView {
+		private final Map<Long, Integer> ids = new HashMap<>();
 
 		void set(int x, int y, int z, int id) {
 			ids.put(key(x, y, z), id);
@@ -687,24 +735,24 @@ public final class SmokeTest {
 		}
 
 		@Override public int getBlockId(int x, int y, int z) { return ids.getOrDefault(key(x, y, z), 0); }
-		@Override public net.minecraft.block.entity.BlockEntity getBlockEntity(int x, int y, int z) { return null; }
+		@Override public BlockEntity getBlockEntity(int x, int y, int z) { return null; }
 		@Override public float getNaturalBrightness(int x, int y, int z, int min) { return 1.0F; }
 		@Override public float getLuminance(int x, int y, int z) { return 1.0F; }
 		@Override public int getBlockMeta(int x, int y, int z) { return 0; }
 		@Override public boolean isOpaque(int x, int y, int z) { return false; }
 		@Override public boolean shouldSuffocate(int x, int y, int z) { return false; }
-		@Override public net.minecraft.world.biome.source.BiomeSource getBiomeSource() { return null; }
+		@Override public BiomeSource getBiomeSource() { return null; }
 
 		@Override
-		public net.minecraft.block.material.Material getMaterial(int x, int y, int z) {
+		public Material getMaterial(int x, int y, int z) {
 			int id = getBlockId(x, y, z);
-			return id == 0 ? net.minecraft.block.material.Material.AIR : net.minecraft.block.Block.BLOCKS[id].material;
+			return id == 0 ? Material.AIR : Block.BLOCKS[id].material;
 		}
 	}
 
 	/** The test mob's renderer must have reached the dispatcher. */
 	private static void entityRendererCheck() {
-		Object renderer = net.minecraft.client.render.entity.EntityRenderDispatcher.INSTANCE
+		Object renderer = EntityRenderDispatcher.INSTANCE
 			.get(TestMod.ZEVE.getEntityClass());
 		if (renderer == null) {
 			throw new IllegalStateException("no renderer registered for the test entity");

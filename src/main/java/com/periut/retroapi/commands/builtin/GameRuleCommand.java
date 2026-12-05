@@ -16,6 +16,10 @@ import java.util.List;
 
 import static com.periut.retroapi.commands.RetroCommandManager.argument;
 import static com.periut.retroapi.commands.RetroCommandManager.literal;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.periut.retroapi.commands.RetroCommandManager;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * {@code /gamerule [rule] [value]}, in modern's three shapes: no arguments lists everything, a rule
@@ -91,8 +95,8 @@ public final class GameRuleCommand {
         return Command.SINGLE_SUCCESS;
     }
 
-    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestValues(
-            final CommandContext<RetroCommandSource> context, final com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+    private static CompletableFuture<Suggestions> suggestValues(
+            final CommandContext<RetroCommandSource> context, final SuggestionsBuilder builder) {
         final RetroGameRule rule = RetroGameRules.get(StringArgumentType.getString(context, "rule"));
         if (rule != null && rule.getType() == RetroGameRule.Type.BOOLEAN) {
             return SuggestionHelper.suggestMatching(List.of("true", "false"), builder);

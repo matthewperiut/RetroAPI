@@ -684,4 +684,4 @@ logged as `[new-features] ... PASS`.
 
 ### StationAPI compatibility
 - Reads StationAPI's exact tag layouts and matches its vanilla flattening names; clean hand-off of
-  vanilla harvesting when StationAPI is present. See `STATIONAPI_TAG_COMPAT.md`.
+  vanilla harvesting when StationAPI is present.

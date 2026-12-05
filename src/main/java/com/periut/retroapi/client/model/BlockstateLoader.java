@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
+import java.util.Locale;
 
 /**
  * Loads blockstate JSONs (vanilla {@code variants}/{@code multipart} format plus the retro
@@ -93,7 +95,7 @@ public final class BlockstateLoader {
 				index = 0;
 			}
 			List<WeightedList> units = byState[index];
-			return units != null ? units : java.util.Collections.emptyList();
+			return units != null ? units : Collections.emptyList();
 		}
 
 		/** The default state's first model, for the particle sprite. */
@@ -136,7 +138,7 @@ public final class BlockstateLoader {
 		}
 
 		if (json.has("render_layer")) {
-			String layer = json.get("render_layer").getAsString().toUpperCase(java.util.Locale.ROOT);
+			String layer = json.get("render_layer").getAsString().toUpperCase(Locale.ROOT);
 			try {
 				RetroRenderLayers.set(block, RetroRenderLayer.valueOf(layer));
 			} catch (IllegalArgumentException e) {
@@ -230,7 +232,7 @@ public final class BlockstateLoader {
 
 		DataEnumProperty(String name, List<String> values) {
 			super(name);
-			this.values = java.util.Collections.unmodifiableList(values);
+			this.values = Collections.unmodifiableList(values);
 		}
 
 		@Override

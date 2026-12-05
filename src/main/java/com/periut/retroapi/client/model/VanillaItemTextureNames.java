@@ -4,6 +4,8 @@ import net.minecraft.item.Item;
 
 import java.util.HashMap;
 import java.util.Map;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * Maps modern item texture ids ({@code minecraft:item/apple}, ...) to vanilla items.png
@@ -28,8 +30,8 @@ final class VanillaItemTextureNames {
 	 * the caller falls back to a normal extended slot).
 	 */
 	static Integer itemSprite(String path) {
-		if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType()
-				!= net.fabricmc.api.EnvType.CLIENT) {
+		if (FabricLoader.getInstance().getEnvironmentType()
+				!= EnvType.CLIENT) {
 			return null;
 		}
 		if (path.startsWith("item/")) {

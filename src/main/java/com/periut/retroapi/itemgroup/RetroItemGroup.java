@@ -7,6 +7,7 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
+import net.minecraft.block.Block;
 
 /**
  * One tab of the creative inventory.
@@ -65,7 +66,7 @@ public final class RetroItemGroup {
 
     public ItemStack getIcon() {
         final ItemStack stack = icon == null ? null : icon.get();
-        return stack == null ? new ItemStack(net.minecraft.block.Block.STONE) : stack;
+        return stack == null ? new ItemStack(Block.STONE) : stack;
     }
 
     /** Another mod's additions to this group; see {@link RetroItemGroups#modifyEntries}. */

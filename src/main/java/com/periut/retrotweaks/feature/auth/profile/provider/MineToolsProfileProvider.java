@@ -1,5 +1,6 @@
 package com.periut.retrotweaks.feature.auth.profile.provider;
 
+import com.periut.retrotweaks.RetroTweaks;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.periut.retrotweaks.feature.auth.profile.GameProfile;
@@ -24,12 +25,12 @@ public class MineToolsProfileProvider implements ProfileProvider {
                 String uuidUrl = UUID_ENDPOINT + username;
                 JsonObject basicProfileJson = ProfileProvider.readJsonFromUrl(uuidUrl, USER_AGENT);
                 if (basicProfileJson == null || !basicProfileJson.has("status")) {
-                    System.out.println("No valid response from " + uuidUrl);
+                    RetroTweaks.LOGGER.debug("No valid response from {}", uuidUrl);
                     return null;
                 }
                 String status = basicProfileJson.get("status").getAsString();
                 if (!"OK".equalsIgnoreCase(status)) {
-                    System.out.println("Status not OK for " + username + ": " + status);
+                    RetroTweaks.LOGGER.debug("Status not OK for {}: {}", username, status);
                     return null;
                 }
 
@@ -39,7 +40,7 @@ public class MineToolsProfileProvider implements ProfileProvider {
                 String textureUrl = PROFILE_ENDPOINT + uuid;
                 JsonObject detailJson = ProfileProvider.readJsonFromUrl(textureUrl, USER_AGENT);
                 if (detailJson == null || !detailJson.has("raw")) {
-                    System.out.println("No valid response from " + textureUrl);
+                    RetroTweaks.LOGGER.debug("No valid response from {}", textureUrl);
                     return new GameProfile(uuid, name, null, null, null);
                 }
 

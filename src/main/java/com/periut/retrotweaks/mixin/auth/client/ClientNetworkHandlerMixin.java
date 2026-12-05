@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
+import com.periut.retrotweaks.config.Config;
 
 @Mixin(ClientNetworkHandler.class)
 public abstract class ClientNetworkHandlerMixin {
@@ -32,7 +33,7 @@ public abstract class ClientNetworkHandlerMixin {
 
     @Redirect(method = "onHandshake", at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"))
     private boolean checkServerId(String serverId, Object offline) {
-        if (!com.periut.retrotweaks.config.Config.MULTIPLAYER.modernAuthentication) {
+        if (!Config.MULTIPLAYER.modernAuthentication) {
             return serverId.equals(offline);
         }
         return serverId.trim().isEmpty() || serverId.equals(offline) || this.minecraft.session.sessionId.trim().isEmpty() || this.minecraft.session.sessionId.equals(offline);
@@ -42,7 +43,7 @@ public abstract class ClientNetworkHandlerMixin {
     private void onJoinServer(HandshakePacket packet, CallbackInfo ci) {
         // With the option off, leave the handshake entirely alone: the session was never parsed
         // into a profile, so carrying on here would kick the player off every online-mode server.
-        if (!com.periut.retrotweaks.config.Config.MULTIPLAYER.modernAuthentication) return;
+        if (!Config.MULTIPLAYER.modernAuthentication) return;
 
         SessionData session = (SessionData) this.minecraft.session;
 

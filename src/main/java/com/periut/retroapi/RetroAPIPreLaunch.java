@@ -2,6 +2,7 @@ package com.periut.retroapi;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+import net.minecraft.block.Block;
 
 /**
  * Breaks the order-sensitive vanilla static-init cycle before <em>any</em> mod's {@code init} runs.
@@ -44,6 +45,6 @@ public class RetroAPIPreLaunch implements PreLaunchEntrypoint {
 
 	private static void forceBlockFirstStaticInit() {
 		RetroAPI.LOGGER.debug("RetroAPI preLaunch: forcing Block-first static init ({} block slots)",
-			net.minecraft.block.Block.BLOCKS.length);
+			Block.BLOCKS.length);
 	}
 }

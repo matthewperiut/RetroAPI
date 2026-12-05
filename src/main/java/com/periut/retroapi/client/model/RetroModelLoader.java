@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Arrays;
+import java.util.Collections;
 
 /**
  * Loads and resolves model JSONs (vanilla 1.8-era schema): parent chains, texture
@@ -277,7 +279,7 @@ public final class RetroModelLoader {
 
 	private static float[] floats(JsonObject json, String key, int size, float fallback) {
 		float[] result = new float[size];
-		java.util.Arrays.fill(result, fallback);
+		Arrays.fill(result, fallback);
 		if (json.has(key)) {
 			JsonArray array = json.getAsJsonArray(key);
 			for (int i = 0; i < Math.min(size, array.size()); i++) {
@@ -323,6 +325,6 @@ public final class RetroModelLoader {
 	}
 
 	/** All face indices in down/up/north/south/west/east order, shared with the renderer. */
-	public static final List<String> FACES = java.util.Collections.unmodifiableList(
-		new ArrayList<>(java.util.Arrays.asList(FACE_NAMES)));
+	public static final List<String> FACES = Collections.unmodifiableList(
+		new ArrayList<>(Arrays.asList(FACE_NAMES)));
 }

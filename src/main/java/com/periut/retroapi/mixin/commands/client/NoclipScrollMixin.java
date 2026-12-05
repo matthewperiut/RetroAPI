@@ -9,6 +9,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.client.gui.hud.InGameHud;
+import net.minecraft.entity.player.ClientPlayerEntity;
 
 /**
  * Makes the scroll wheel a throttle while noclip is on.
@@ -23,8 +25,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(Minecraft.class)
 public abstract class NoclipScrollMixin {
 
-    @Shadow public net.minecraft.entity.player.ClientPlayerEntity player;
-    @Shadow public net.minecraft.client.gui.hud.InGameHud inGameHud;
+    @Shadow public ClientPlayerEntity player;
+    @Shadow public InGameHud inGameHud;
 
     @Redirect(
             method = "tick",

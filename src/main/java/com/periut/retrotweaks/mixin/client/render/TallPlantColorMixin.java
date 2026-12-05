@@ -8,6 +8,7 @@ import net.minecraft.block.TallPlantBlock;
 import net.minecraft.client.color.world.GrassColors;
 
 import org.spongepowered.asm.mixin.Mixin;
+import com.periut.retrotweaks.config.ConfigManager;
 
 /**
  * Gives tall grass and ferns their green back when they are drawn outside the world.
@@ -41,7 +42,7 @@ public abstract class TallPlantColorMixin extends PlantBlock {
 		// UniTweaks is installed, but UniTweaks' grassblockitemfix never touches TallPlantBlock or
 		// getColor, and ItemTint funnels through this - so answering white here would leave short
 		// grass and ferns grey everywhere (icons, hand, dropped, pickup animation).
-		if (!com.periut.retrotweaks.config.ConfigManager.chosenBoolean("bugfixes.grassBlockItemFix", true)
+		if (!ConfigManager.chosenBoolean("bugfixes.grassBlockItemFix", true)
 				|| meta == 0) {
 			return super.getColor(meta);
 		}

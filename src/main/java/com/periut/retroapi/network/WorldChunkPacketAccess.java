@@ -1,6 +1,7 @@
 package com.periut.retroapi.network;
 
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
+import java.util.Map;
 
 public interface WorldChunkPacketAccess {
 	int retroapi$getExtCount();
@@ -14,6 +15,6 @@ public interface WorldChunkPacketAccess {
 	 * Auxiliary per-position data ({@link com.periut.retroapi.storage.RetroBlockData}), keyed by
 	 * data-type id then position. May be null when the chunk carries none.
 	 */
-	java.util.Map<String, java.util.Map<Integer, Integer>> retroapi$getBlockData();
+	Map<String, Map<Integer, Integer>> retroapi$getBlockData();
 	void retroapi$populateExtended(ChunkExtendedBlocks extended);
 }

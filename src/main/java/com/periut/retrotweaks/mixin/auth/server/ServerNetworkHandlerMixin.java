@@ -16,6 +16,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import com.periut.retrotweaks.RetroTweaks;
+import com.periut.retrotweaks.config.Config;
 
 /**
  * Replaces vanilla b1.7.3 online-mode verification (which hits the long-dead
@@ -40,7 +42,7 @@ public abstract class ServerNetworkHandlerMixin {
 
     @Inject(method = "onHello", at = @At("HEAD"), cancellable = true)
     private void retrotweaks$modernAuth(LoginHelloPacket packet, CallbackInfo ci) {
-        if (!com.periut.retrotweaks.config.Config.MULTIPLAYER.modernAuthentication) return;
+        if (!Config.MULTIPLAYER.modernAuthentication) return;
         // Offline servers keep vanilla behaviour (it just accepts the player).
         if (!this.server.onlineMode) {
             return;
@@ -71,7 +73,7 @@ public abstract class ServerNetworkHandlerMixin {
                 if (connection.getResponseCode() == 200) {
                     JsonObject json = JsonParser.parseReader(
                             new InputStreamReader(connection.getInputStream())).getAsJsonObject();
-                    com.periut.retrotweaks.RetroTweaks.LOGGER.info("Authenticated {} ({})",
+                    RetroTweaks.LOGGER.info("Authenticated {} ({})",
                             json.get("name").getAsString(), json.get("id").getAsString());
                     // tick() picks this up on the main thread and calls accept().
                     this.loginPacket = packet;

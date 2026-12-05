@@ -7,6 +7,18 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.item.Item;
+import com.periut.retroapi.client.render.RetroBlockColors;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroProperty;
+import com.periut.retroapi.tag.RetroTagKey;
+import com.periut.retroapi.tag.RetroTool;
+import com.periut.retroapi.tag.RetroToolTier;
+import java.util.List;
+import java.util.function.BiFunction;
+import java.util.function.IntFunction;
+import java.util.function.UnaryOperator;
+import net.minecraft.item.BlockItem;
+import net.minecraft.world.BlockView;
 
 /**
  * Duck interface injected onto all Blocks via mixin.
@@ -87,13 +99,13 @@ public interface RetroBlockAccess {
 	 * get an implicit {@code meta} property (0-15). The blockstate JSON can declare the
 	 * same definition with {@code "properties": {...}} (code wins on conflict).</p>
 	 */
-	default RetroBlockAccess states(com.periut.retroapi.state.RetroProperty<?>... properties) { throw RetroInjected.missing(); }
+	default RetroBlockAccess states(RetroProperty<?>... properties) { throw RetroInjected.missing(); }
 
 	/**
 	 * Overrides the default state, e.g. {@code .defaultState(s -> s.with(LIT, false))}.
 	 * Must come after {@link #states}.
 	 */
-	default RetroBlockAccess defaultState(java.util.function.UnaryOperator<com.periut.retroapi.state.RetroBlockState> transformer) { throw RetroInjected.missing(); }
+	default RetroBlockAccess defaultState(UnaryOperator<RetroBlockState> transformer) { throw RetroInjected.missing(); }
 
 	/**
 	 * Makes this block turn to face the placer, the furnace/chest behavior, with no {@code onPlaced} code
@@ -173,7 +185,7 @@ public interface RetroBlockAccess {
 	 * hand-breakable block in {@code mineable/axe} still drops by hand and just mines faster with an axe.
 	 * {@link #alwaysDrops()} forces it to always drop.</p>
 	 */
-	default RetroBlockAccess mineable(com.periut.retroapi.tag.RetroTool... tools) { throw RetroInjected.missing(); }
+	default RetroBlockAccess mineable(RetroTool... tools) { throw RetroInjected.missing(); }
 
 	/**
 	 * Declares the tool TIER needed to harvest this block, the code form of a
@@ -182,7 +194,7 @@ public interface RetroBlockAccess {
 	 * {@code RetroTags.addToTag(tier.needsTag(), block)}, so it composes with data files rather than
 	 * replacing them. {@code WOOD} is a no-op (everything mines wood tier).
 	 */
-	default RetroBlockAccess needsTool(com.periut.retroapi.tag.RetroToolTier tier) { throw RetroInjected.missing(); }
+	default RetroBlockAccess needsTool(RetroToolTier tier) { throw RetroInjected.missing(); }
 
 	/**
 	 * Adds this block to arbitrary tags at registration, in place of a separate
@@ -192,7 +204,7 @@ public interface RetroBlockAccess {
 	 * </pre>
 	 * Unions with any data-file membership.
 	 */
-	default RetroBlockAccess tag(com.periut.retroapi.tag.RetroTagKey... tags) { throw RetroInjected.missing(); }
+	default RetroBlockAccess tag(RetroTagKey... tags) { throw RetroInjected.missing(); }
 
 	/**
 	 * Makes this block indestructible in survival, the bedrock rule: infinite hardness and blast
@@ -212,7 +224,7 @@ public interface RetroBlockAccess {
 	 * form, so one lambda covers both. For a JSON model, the same provider drives faces with
 	 * {@code tintindex} - this call just makes it work on plain code-textured blocks too.
 	 */
-	default RetroBlockAccess tint(com.periut.retroapi.client.render.RetroBlockColors.Provider provider) { throw RetroInjected.missing(); }
+	default RetroBlockAccess tint(RetroBlockColors.Provider provider) { throw RetroInjected.missing(); }
 
 	/**
 	 * Draws another sprite on top of this block's faces, with no model JSON and no custom renderer - the
@@ -234,14 +246,14 @@ public interface RetroBlockAccess {
 	 * that depend on state or neighbors. Return {@code null} from the provider to skip the layer at that
 	 * position.
 	 */
-	default RetroBlockAccess overlay(com.periut.retroapi.register.block.RetroBlockLayer.Provider provider) { throw RetroInjected.missing(); }
+	default RetroBlockAccess overlay(RetroBlockLayer.Provider provider) { throw RetroInjected.missing(); }
 
 	/** The overlay layers as drawn with no world context (the inventory/hand form). Never null. */
-	default java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> getOverlayLayers() { throw RetroInjected.missing(); }
+	default List<RetroBlockLayer> getOverlayLayers() { throw RetroInjected.missing(); }
 
 	/** The overlay layers for one position, with each provider consulted. Never null. */
-	default java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> getOverlayLayers(
-			com.periut.retroapi.state.RetroBlockState state, net.minecraft.world.BlockView world,
+	default List<RetroBlockLayer> getOverlayLayers(
+			RetroBlockState state, BlockView world,
 			int x, int y, int z) {
 		throw RetroInjected.missing();
 	}
@@ -353,7 +365,7 @@ public interface RetroBlockAccess {
 	 * meta-named blocks). The factory receives the shifted item id expected by the
 	 * {@link net.minecraft.item.BlockItem} constructor (block id - 256).
 	 */
-	default Block register(NamespacedIdentifier id, java.util.function.IntFunction<net.minecraft.item.BlockItem> itemFactory) { throw RetroInjected.missing(); }
+	default Block register(NamespacedIdentifier id, IntFunction<BlockItem> itemFactory) { throw RetroInjected.missing(); }
 
 	/**
 	 * This same block as a plain {@link Block}, for reaching a vanilla method mid-chain.
@@ -402,7 +414,7 @@ public interface RetroBlockAccess {
 	 * RetroAPI allocates a free placeholder id and passes it to the constructor. Use this when your block
 	 * class takes only the id; if it also needs a {@link Material}, use {@link #of(java.util.function.BiFunction)}.
 	 */
-	static RetroBlockAccess of(java.util.function.IntFunction<? extends Block> factory) {
+	static RetroBlockAccess of(IntFunction<? extends Block> factory) {
 		return (RetroBlockAccess) factory.apply(allocateId());
 	}
 
@@ -412,7 +424,7 @@ public interface RetroBlockAccess {
 	 * RetroBlockAccess.of(MyBlock::new, Material.STONE).register(id("my_block"));
 	 * </pre>
 	 */
-	static RetroBlockAccess of(java.util.function.BiFunction<Integer, Material, ? extends Block> factory, Material material) {
+	static RetroBlockAccess of(BiFunction<Integer, Material, ? extends Block> factory, Material material) {
 		return (RetroBlockAccess) factory.apply(allocateId(), material);
 	}
 

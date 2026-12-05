@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import java.util.Map;
 
 @Mixin(ClientNetworkHandler.class)
 public class ClientNetworkHandlerMixin {
@@ -71,7 +72,7 @@ public class ClientNetworkHandlerMixin {
 	private void retroapi$afterHandleWorldChunk(ChunkDataS2CPacket packet, CallbackInfo ci) {
 		WorldChunkPacketAccess access = (WorldChunkPacketAccess) packet;
 		int[] xPositions = access.retroapi$getXmetaPositions();
-		java.util.Map<String, java.util.Map<Integer, Integer>> blockData = access.retroapi$getBlockData();
+		Map<String, Map<Integer, Integer>> blockData = access.retroapi$getBlockData();
 		if (access.retroapi$getExtCount() == 0 && xPositions == null && blockData == null) return;
 
 		int chunkX = packet.x >> 4;
@@ -98,9 +99,9 @@ public class ClientNetworkHandlerMixin {
 
 		// Auxiliary per-position data (RetroBlockData) rides the same packet.
 		if (blockData != null) {
-			for (java.util.Map.Entry<String, java.util.Map<Integer, Integer>> section : blockData.entrySet()) {
+			for (Map.Entry<String, Map<Integer, Integer>> section : blockData.entrySet()) {
 				String key = section.getKey();
-				for (java.util.Map.Entry<Integer, Integer> entry : section.getValue().entrySet()) {
+				for (Map.Entry<Integer, Integer> entry : section.getValue().entrySet()) {
 					extended.setData(key, entry.getKey(), entry.getValue());
 				}
 			}

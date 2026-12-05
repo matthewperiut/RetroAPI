@@ -38,6 +38,7 @@ import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.screen.slot.Slot;
 
 import static java.lang.Math.abs;
+import net.minecraft.screen.ScreenHandler;
 
 @Environment(EnvType.CLIENT)
 @Mixin(HandledScreen.class)
@@ -50,7 +51,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	protected int backgroundHeight;
 
 	@Shadow
-	public net.minecraft.screen.ScreenHandler handler;
+	public ScreenHandler handler;
 
 	@Shadow
 	protected abstract Slot getSlotAt(int x, int y);

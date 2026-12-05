@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.periut.retroapi.movement.api.EntitySprinting;
 
 /**
  * Flight: creative, spectator and {@code /noclip}, all three.
@@ -124,7 +125,7 @@ public abstract class NoclipMovementMixin {
      * the ground, and a world with it off should still get the faster flight from holding the key.
      */
     private static boolean isSprinting(PlayerEntity player) {
-        return player instanceof com.periut.retroapi.movement.api.EntitySprinting sprinting
+        return player instanceof EntitySprinting sprinting
             && sprinting.isSprinting();
     }
 }

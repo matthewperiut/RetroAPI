@@ -14,6 +14,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.periut.retroapi.gamemode.RetroGameMode;
+import com.periut.retroapi.gamemode.RetroGameModes;
 
 /**
  * How fast a disguised block gives way, through StationAPI's own hook for it.
@@ -44,8 +46,8 @@ public class AbstractBlockStateBreakingDeltaMixin {
 		// Creative is instant whatever it is wearing, and CreativeBreakingDeltaMixin says so at this same
 		// hook. Checked here as well so the answer does not depend on which of the two injectors mixin
 		// happens to run first.
-		if (com.periut.retroapi.gamemode.RetroGameModes.get(player)
-				== com.periut.retroapi.gamemode.RetroGameMode.CREATIVE) {
+		if (RetroGameModes.get(player)
+				== RetroGameMode.CREATIVE) {
 			return;
 		}
 		Block worn = RetroDisguises.at(world, pos.x, pos.y, pos.z);

@@ -6,7 +6,7 @@ plugins {
 	id 'net.fabricmc.fabric-loom-remap' version '1.17.13'
 	id 'ploceus' version '1.17.4'
 	// Emits retroapi-<version>-babric.jar: reverse-converted to babric and bundled with OSL + joptsimple.
-	id 'com.periut.retroconvert' version '1.0.0'
+	id 'com.periut.retroconvert' version '1.0.4'
 }
 
 def standalone = providers.gradleProperty('standalone').isPresent()

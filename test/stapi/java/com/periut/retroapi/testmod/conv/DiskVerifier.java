@@ -14,6 +14,11 @@ import java.io.FileInputStream;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import com.periut.retroapi.testmod.TestMod;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 
 /**
  * Reads a world straight off disk and asserts that every piece of manifest content survived a
@@ -299,7 +304,7 @@ public final class DiskVerifier {
 		return "minecraft:air";
 	}
 
-	private static void dbg(String s) { com.periut.retroapi.testmod.TestMod.LOGGER.info("[conv-dbg] {}", s); }
+	private static void dbg(String s) { TestMod.LOGGER.info("[conv-dbg] {}", s); }
 
 	private static NbtCompound flattenedTileEntity(File worldDir, String regionDir, int x, int y, int z) {
 		NbtCompound level = flattenedLevel(worldDir, regionDir, x >> 4, z >> 4);
@@ -430,7 +435,7 @@ public final class DiskVerifier {
 	private static boolean componentMatches(NbtCompound itemOrEntry, int expected) {
 		if (!itemOrEntry.contains("retroapi:components")) return false;
 		NbtCompound comps = itemOrEntry.getCompound("retroapi:components");
-		String key = com.periut.retroapi.testmod.TestMod.TEST_COUNT.getId().toString();
+		String key = TestMod.TEST_COUNT.getId().toString();
 		return comps.contains(key) && comps.getInt(key) == expected;
 	}
 
@@ -487,13 +492,13 @@ public final class DiskVerifier {
 	private static List<String> nbtKeys(NbtCompound compound) {
 		List<String> keys = new ArrayList<>();
 		try {
-			java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-			java.io.DataOutputStream dos = new java.io.DataOutputStream(baos);
+			ByteArrayOutputStream baos = new ByteArrayOutputStream();
+			DataOutputStream dos = new DataOutputStream(baos);
 			NbtCompound wrapper = new NbtCompound();
 			wrapper.put("d", compound);
 			NbtIo.write(wrapper, dos);
 			dos.flush();
-			DataInputStream dis = new DataInputStream(new java.io.ByteArrayInputStream(baos.toByteArray()));
+			DataInputStream dis = new DataInputStream(new ByteArrayInputStream(baos.toByteArray()));
 			dis.readByte(); dis.readUTF();          // root compound tag + name
 			dis.readByte(); dis.readUTF();          // inner "d" compound tag + name
 			while (true) {
@@ -507,7 +512,7 @@ public final class DiskVerifier {
 		return keys;
 	}
 
-	private static void skip(DataInputStream dis, byte type) throws java.io.IOException {
+	private static void skip(DataInputStream dis, byte type) throws IOException {
 		switch (type) {
 			case 1 -> dis.readByte();
 			case 2 -> dis.readShort();

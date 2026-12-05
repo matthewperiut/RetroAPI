@@ -4,6 +4,8 @@ import com.periut.retroapi.register.block.RetroTexture;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.periut.retroapi.RetroAPI;
+import com.periut.retroapi.client.texture.RetroFaceUv;
 
 /**
  * A model baked for one variant rotation: a list of quads with positions in block space
@@ -75,7 +77,7 @@ public final class RetroBakedModel {
 				}
 				RetroTexture texture = model.textures.get(modelFace.texture);
 				if (texture == null) {
-					com.periut.retroapi.RetroAPI.LOGGER.warn("Model face references unresolved texture variable #{}", modelFace.texture);
+					RetroAPI.LOGGER.warn("Model face references unresolved texture variable #{}", modelFace.texture);
 					continue;
 				}
 				BakedQuad quad = new BakedQuad(texture, modelFace.cullface, face, element.shade, modelFace.tintIndex);
@@ -166,7 +168,7 @@ public final class RetroBakedModel {
 	private static void relockUvs(BakedQuad quad) {
 		float[] uv = new float[2];
 		for (int v = 0; v < 4; v++) {
-			com.periut.retroapi.client.texture.RetroFaceUv.project(
+			RetroFaceUv.project(
 				quad.lightFace,
 				quad.positions[v * 3] * 16.0f,
 				quad.positions[v * 3 + 1] * 16.0f,

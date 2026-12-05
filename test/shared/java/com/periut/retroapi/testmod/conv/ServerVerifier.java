@@ -14,6 +14,12 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ServerWorld;
+import com.periut.retroapi.storage.SidecarManager;
+import com.periut.retroapi.testmod.TestCrateBlockEntity;
+import java.io.File;
+import java.util.HashSet;
+import java.util.Set;
+import net.minecraft.block.entity.BlockEntity;
 
 /**
  * Reads the manifest content straight back through a live RetroAPI world (no StationAPI). Run after a
@@ -27,7 +33,7 @@ public final class ServerVerifier {
 	public static boolean run(MinecraftServer server) {
 		ConvManifest m;
 		try {
-			java.io.File worldDir = com.periut.retroapi.storage.SidecarManager.getWorldDir();
+			File worldDir = SidecarManager.getWorldDir();
 			if (worldDir == null) worldDir = Scenario.worldDir();
 			m = ConvManifest.load(worldDir);
 		} catch (Exception e) {
@@ -70,8 +76,8 @@ public final class ServerVerifier {
 
 		// Modded block entity (crate) with its modded + component item
 		if (m.hasCrate) {
-			net.minecraft.block.entity.BlockEntity be = world.getBlockEntity(m.crateX, m.crateY, m.crateZ);
-			if (be instanceof com.periut.retroapi.testmod.TestCrateBlockEntity crate) {
+			BlockEntity be = world.getBlockEntity(m.crateX, m.crateY, m.crateZ);
+			if (be instanceof TestCrateBlockEntity crate) {
 				ItemStack s = crate.getStack(m.crateSlot);
 				boolean itemOk = s != null && m.crateItem.equals(itemName(s));
 				boolean compOk = m.crateComponent < 0
@@ -104,7 +110,7 @@ public final class ServerVerifier {
 				ok = false;
 				TestMod.LOGGER.error("[conv-verify] test dimension {} not loaded", m.dimId);
 			} else {
-				loadAround(dim, m.dimBlock.x, m.dimBlock.z, new java.util.HashSet<>());
+				loadAround(dim, m.dimBlock.x, m.dimBlock.z, new HashSet<>());
 				if (!checkBlock(dim, m.dimBlock)) ok = false;
 				if (m.dimEntity != null && countZeves(dim) < 1) {
 					ok = false;
@@ -119,12 +125,12 @@ public final class ServerVerifier {
 
 	/** Load every chunk the manifest content occupies (with a 1-chunk margin for entities). */
 	private static void forceLoadAround(ServerWorld world, ConvManifest m) {
-		java.util.Set<Long> done = new java.util.HashSet<>();
+		Set<Long> done = new HashSet<>();
 		for (ConvManifest.BlockEntry b : m.blocks) loadAround(world, b.x, b.z, done);
 		loadAround(world, m.chestX, m.chestZ, done);
 	}
 
-	private static void loadAround(ServerWorld world, int x, int z, java.util.Set<Long> done) {
+	private static void loadAround(ServerWorld world, int x, int z, Set<Long> done) {
 		int cx = x >> 4, cz = z >> 4;
 		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
 			int lx = cx + dx, lz = cz + dz;

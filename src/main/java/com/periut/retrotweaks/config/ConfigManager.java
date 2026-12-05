@@ -4,6 +4,10 @@ import com.periut.retroapi.config.ConfigTree;
 import com.periut.retroapi.config.RetroConfig;
 import com.periut.retroapi.config.RetroConfigs;
 import com.periut.retrotweaks.RetroTweaks;
+import com.periut.retrotweaks.compat.UniTweaksBridge;
+import com.periut.retrotweaks.feature.hud.HudLayout;
+import com.periut.retrotweaks.feature.recipe.RecipeTweaks;
+import com.periut.retrotweaks.feature.recipe.StackSizes;
 
 /**
  * The tweaks half's own config, registered through the same API any other mod uses: one call to
@@ -58,15 +62,15 @@ public final class ConfigManager {
 	public static void load() {
 		// The delegation hook the API asks for: an option UniTweaks owns is still editable here,
 		// because the bridge hands the player's value on to it. See ConfigTree.install.
-		ConfigTree.install(com.periut.retrotweaks.compat.UniTweaksBridge::isDelegated);
+		ConfigTree.install(UniTweaksBridge::isDelegated);
 
 		config = RetroConfigs.register(RetroTweaks.MOD_ID, "RetroTweaks", Config.ROOT)
 			// Hung off the save (not screen close) so a toggle takes effect the moment it is clicked.
 			.onSaved(() -> {
-				com.periut.retrotweaks.feature.hud.HudLayout.configUpdated = true;
-				com.periut.retrotweaks.feature.recipe.RecipeTweaks.apply();
-				com.periut.retrotweaks.feature.recipe.StackSizes.apply();
-				com.periut.retrotweaks.compat.UniTweaksBridge.push(ConfigManager.tree());
+				HudLayout.configUpdated = true;
+				RecipeTweaks.apply();
+				StackSizes.apply();
+				UniTweaksBridge.push(ConfigManager.tree());
 			});
 
 		// Registration already saved the file, but before the hook was attached; save once more so the

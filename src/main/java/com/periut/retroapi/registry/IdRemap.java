@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
 
 /**
  * The old-id -&gt; new-id table produced by an id assignment pass, and the sweep that repairs everything
@@ -75,7 +76,7 @@ public final class IdRemap {
 
 	/** An unmodifiable view of the old -&gt; new table. */
 	public Map<Integer, Integer> asMap() {
-		return java.util.Collections.unmodifiableMap(changes);
+		return Collections.unmodifiableMap(changes);
 	}
 
 	/**

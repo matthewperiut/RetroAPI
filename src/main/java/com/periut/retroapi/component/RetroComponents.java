@@ -5,6 +5,7 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * The data-component registry and the ergonomic get/set API, the beta port of the modern
@@ -61,7 +62,7 @@ public final class RetroComponents {
 	 * </pre>
 	 */
 	public static <T> RetroComponentType<T> registerSupplied(NamespacedIdentifier id,
-			java.util.function.Supplier<T> defaultSupplier, RetroComponentType.Serializer<T> serializer) {
+			Supplier<T> defaultSupplier, RetroComponentType.Serializer<T> serializer) {
 		RetroComponentType<T> type = new RetroComponentType<>(id, defaultSupplier, serializer);
 		REGISTRY.put(id.toString(), type);
 		return type;

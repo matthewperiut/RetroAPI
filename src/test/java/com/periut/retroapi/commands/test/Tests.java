@@ -2,6 +2,7 @@ package com.periut.retroapi.commands.test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A three-method test framework.
@@ -31,7 +32,7 @@ public final class Tests {
 
     public static void eq(final String name, final Object expected, final Object actual) {
         checks++;
-        if (!java.util.Objects.equals(expected, actual)) {
+        if (!Objects.equals(expected, actual)) {
             FAILURES.add(group + " / " + name + "\n    expected: " + expected + "\n    actual:   " + actual);
         }
     }

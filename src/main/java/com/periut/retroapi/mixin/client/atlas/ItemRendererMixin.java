@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.texture.TextureManager;
 
 /**
  * Draws items off the expanded atlases: which one to bind, and the divisor to normalise against.
@@ -81,8 +83,8 @@ public class ItemRendererMixin {
 		at = @At("HEAD")
 	)
 	private void retroapi$captureItemIdForGui(
-		net.minecraft.client.font.TextRenderer textRenderer,
-		net.minecraft.client.texture.TextureManager textureManager,
+		TextRenderer textRenderer,
+		TextureManager textureManager,
 		int item, int metadata, int sprite, int x, int y,
 		CallbackInfo ci
 	) {
@@ -95,8 +97,8 @@ public class ItemRendererMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/item/ItemRenderer;drawTexture(IIIIII)V")
 	)
 	private void retroapi$setAtlasSizeForGui(
-		net.minecraft.client.font.TextRenderer textRenderer,
-		net.minecraft.client.texture.TextureManager textureManager,
+		TextRenderer textRenderer,
+		TextureManager textureManager,
 		int item, int metadata, int sprite, int x, int y,
 		CallbackInfo ci
 	) {

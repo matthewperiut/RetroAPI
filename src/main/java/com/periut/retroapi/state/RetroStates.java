@@ -14,6 +14,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import com.periut.retroapi.world.RetroWorlds;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 
 /**
  * The flattened block state platform. Blocks declare properties in code
@@ -134,7 +137,7 @@ public final class RetroStates {
 		world.notifyNeighbors(x, y, z, state.getBlock().id);
 
 		if (!world.isRemote
-			&& net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
+			&& FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
 			StateSyncServer.send(world, x, y, z, index);
 		}
 	}
@@ -159,7 +162,7 @@ public final class RetroStates {
 		world.setBlockDirty(x, y, z);
 
 		if (!world.isRemote
-			&& net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
+			&& FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
 			StateSyncServer.send(world, x, y, z, index);
 		}
 	}
@@ -192,7 +195,7 @@ public final class RetroStates {
 	private static ChunkExtendedBlocks extendedAt(BlockView view, int x, int z) {
 		// Chunk rendering passes a WorldRegion wrapper, not the World; unwrap so xmeta reads keep
 		// working at render time (else states past index 15 pick the wrong variant).
-		World world = com.periut.retroapi.world.RetroWorlds.unwrap(view);
+		World world = RetroWorlds.unwrap(view);
 		if (world == null) {
 			return null;
 		}

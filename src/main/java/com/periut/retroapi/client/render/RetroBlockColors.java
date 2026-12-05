@@ -6,6 +6,9 @@ import net.minecraft.world.BlockView;
 
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.color.world.FoliageColors;
+import net.minecraft.client.color.world.GrassColors;
+import net.minecraft.world.biome.source.BiomeSource;
 
 /**
  * Tint providers for model faces with {@code tintindex >= 0}: the model renderer
@@ -48,12 +51,12 @@ public final class RetroBlockColors {
 		if (world == null) {
 			return 0x48B518;
 		}
-		net.minecraft.world.biome.source.BiomeSource source = world.getBiomeSource();
+		BiomeSource source = world.getBiomeSource();
 		source.getBiomesInArea(x, z, 1, 1);
 		double temperature = source.temperatureMap[0];
 		double downfall = source.downfallMap[0];
 		return grass
-			? net.minecraft.client.color.world.GrassColors.getColor(temperature, downfall)
-			: net.minecraft.client.color.world.FoliageColors.getColor(temperature, downfall);
+			? GrassColors.getColor(temperature, downfall)
+			: FoliageColors.getColor(temperature, downfall);
 	}
 }

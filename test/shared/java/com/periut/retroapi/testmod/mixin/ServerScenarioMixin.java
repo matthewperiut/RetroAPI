@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.io.File;
+import com.periut.retroapi.testmod.TestMod;
+import com.periut.retroapi.testmod.smoke.SmokeTest;
 
 /**
  * Drives the dedicated-server side of the conversion round-trip test. Runs the selected scenario once,
@@ -47,14 +49,14 @@ public abstract class ServerScenarioMixin {
 		if (smoke) {
 			boolean ok;
 			try {
-				ok = com.periut.retroapi.testmod.smoke.SmokeTest.runServer();
+				ok = SmokeTest.runServer();
 			} catch (Throwable t) {
 				// A throw out here is a check that could not even be reached - a class that refuses to
 				// load on this side, most often. Record it as the failure it is rather than letting it
 				// escape into the tick loop, where it leaves a half-dead server sitting there until the
 				// build times out.
-				com.periut.retroapi.testmod.TestMod.LOGGER.error("[smoke] the server scenario threw", t);
-				com.periut.retroapi.testmod.smoke.SmokeTest.writeCrashResult("server", t);
+				TestMod.LOGGER.error("[smoke] the server scenario threw", t);
+				SmokeTest.writeCrashResult("server", t);
 				ok = false;
 			}
 
@@ -75,7 +77,7 @@ public abstract class ServerScenarioMixin {
 			ok = populate ? WorldPopulator.run(server) : ServerVerifier.run(server);
 		} catch (Throwable t) {
 			ok = false;
-			com.periut.retroapi.testmod.TestMod.LOGGER.error("[conv] scenario '{}' threw", Scenario.name(), t);
+			TestMod.LOGGER.error("[conv] scenario '{}' threw", Scenario.name(), t);
 		}
 		ConvResult.write(worldDir, populate ? "populate" : "verify(mcregion)", ok, null);
 

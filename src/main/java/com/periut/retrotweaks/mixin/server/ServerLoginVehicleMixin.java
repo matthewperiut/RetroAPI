@@ -14,6 +14,7 @@ import net.minecraft.server.network.ServerLoginNetworkHandler;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import com.periut.retrotweaks.RetroTweaks;
 
 /**
  * Spawns a joining player's saved vehicle back in and remounts them, for real multiplayer/hosted
@@ -44,7 +45,7 @@ public abstract class ServerLoginVehicleMixin {
 							vehicle.read(vehicleTag);
 						} catch (Exception ex) {
 							vehicle.setPositionAndAnglesKeepPrevAngles(instance.x, instance.y, instance.z, instance.yaw, instance.pitch);
-							System.out.println("Failed to read vehicle data");
+							RetroTweaks.LOGGER.warn("Failed to read vehicle data", ex);
 						}
 						instance.world.spawnEntity(vehicle);
 						instance.setVehicle(vehicle);

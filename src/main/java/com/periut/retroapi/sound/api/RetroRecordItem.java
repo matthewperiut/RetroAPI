@@ -6,6 +6,8 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.MusicDiscItem;
 import net.minecraft.world.World;
+import net.minecraft.client.resource.language.TranslationStorage;
+import net.ornithemc.osl.lifecycle.api.client.MinecraftInstance;
 
 /**
  * A jukebox record (music disc) backed by a streamed ogg. The audio lives in the
@@ -69,9 +71,9 @@ public class RetroRecordItem extends MusicDiscItem {
 	/** Loaded only on the client, so the server never resolves InGameHud / TranslationStorage. */
 	private static final class ClientOverlay {
 		static void set(String key) {
-			String text = net.minecraft.client.resource.language.TranslationStorage.getInstance().get(key);
+			String text = TranslationStorage.getInstance().get(key);
 			// get() returns the key unchanged when there is no translation; fall back then.
-			net.ornithemc.osl.lifecycle.api.client.MinecraftInstance.get()
+			MinecraftInstance.get()
 				.inGameHud.setRecordPlayingOverlay(text);
 		}
 	}

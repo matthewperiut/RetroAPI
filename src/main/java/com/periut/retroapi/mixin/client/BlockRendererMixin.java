@@ -17,6 +17,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.periut.retroapi.client.model.BlockstateLoader;
+import com.periut.retroapi.client.model.ModelBlockRenderer;
+import com.periut.retroapi.register.block.RetroBlockAccess;
+import com.periut.retroapi.register.block.RetroBlockLayer;
+import com.periut.retroapi.register.block.RetroBlockLayerDraw;
+import com.periut.retroapi.state.RetroStates;
+import java.util.List;
 
 @Mixin(BlockRenderManager.class)
 @Environment(EnvType.CLIENT)
@@ -108,9 +115,9 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 		int type = block.getRenderType();
 		if (RenderType.isCustom(type)) {
 			// Model blocks render their baked model in inventory/hand instead of a plain cube.
-			if (com.periut.retroapi.client.model.BlockstateLoader.tableFor(block) != null) {
+			if (BlockstateLoader.tableFor(block) != null) {
 				GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
-				com.periut.retroapi.client.model.ModelBlockRenderer.renderInventory(block, metadata);
+				ModelBlockRenderer.renderInventory(block, metadata);
 				GL11.glTranslatef(0.5F, 0.5F, 0.5F);
 				ci.cancel();
 				return;
@@ -181,35 +188,35 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 	 */
 	@Inject(method = "render(Lnet/minecraft/block/Block;III)Z", at = @At("RETURN"), require = 0)
 	private void retroapi$renderOverlayLayers(Block block, int x, int y, int z, CallbackInfoReturnable<Boolean> cir) {
-		if (com.periut.retroapi.register.block.RetroBlockLayerDraw.drawing) {
+		if (RetroBlockLayerDraw.drawing) {
 			return; // we are inside an overlay pass ourselves
 		}
 		if (!Boolean.TRUE.equals(cir.getReturnValue())) {
 			return; // nothing was drawn (fully occluded): nothing to overlay
 		}
-		com.periut.retroapi.register.block.RetroBlockAccess access =
-			(com.periut.retroapi.register.block.RetroBlockAccess) block;
+		RetroBlockAccess access =
+			(RetroBlockAccess) block;
 		if (!access.hasOverlayLayers()) {
 			return;
 		}
-		java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> layers = access.getOverlayLayers(
-			com.periut.retroapi.state.RetroStates.get(this.blockView, x, y, z), this.blockView, x, y, z);
+		List<RetroBlockLayer> layers = access.getOverlayLayers(
+			RetroStates.get(this.blockView, x, y, z), this.blockView, x, y, z);
 		if (layers.isEmpty()) {
 			return;
 		}
 		BlockRenderManager self = (BlockRenderManager) (Object) this;
 		int saved = this.textureOverride;
 		try {
-			for (com.periut.retroapi.register.block.RetroBlockLayer layer : layers) {
+			for (RetroBlockLayer layer : layers) {
 				int sprite = layer.spriteId();
 				if (sprite < 0) continue;
 				this.textureOverride = sprite;
-				com.periut.retroapi.register.block.RetroBlockLayerDraw.begin(layer);
+				RetroBlockLayerDraw.begin(layer);
 				self.render(block, x, y, z);
-				com.periut.retroapi.register.block.RetroBlockLayerDraw.end();
+				RetroBlockLayerDraw.end();
 			}
 		} finally {
-			com.periut.retroapi.register.block.RetroBlockLayerDraw.end();
+			RetroBlockLayerDraw.end();
 			this.textureOverride = saved;
 		}
 	}
@@ -217,32 +224,32 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 	/** The same overlay passes for the inventory/hand form, so a layered block looks right as an item. */
 	@Inject(method = "render(Lnet/minecraft/block/Block;IF)V", at = @At("RETURN"), require = 0)
 	private void retroapi$renderOverlayLayersAsItem(Block block, int metadata, float brightness, CallbackInfo ci) {
-		if (com.periut.retroapi.register.block.RetroBlockLayerDraw.drawing) {
+		if (RetroBlockLayerDraw.drawing) {
 			return;
 		}
-		com.periut.retroapi.register.block.RetroBlockAccess access =
-			(com.periut.retroapi.register.block.RetroBlockAccess) block;
+		RetroBlockAccess access =
+			(RetroBlockAccess) block;
 		if (!access.hasOverlayLayers()) {
 			return;
 		}
-		java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> layers = access.getOverlayLayers(
-			com.periut.retroapi.state.RetroStates.fromIndex(block, metadata), null, 0, 0, 0);
+		List<RetroBlockLayer> layers = access.getOverlayLayers(
+			RetroStates.fromIndex(block, metadata), null, 0, 0, 0);
 		if (layers.isEmpty()) {
 			return;
 		}
 		BlockRenderManager self = (BlockRenderManager) (Object) this;
 		int saved = this.textureOverride;
 		try {
-			for (com.periut.retroapi.register.block.RetroBlockLayer layer : layers) {
+			for (RetroBlockLayer layer : layers) {
 				int sprite = layer.spriteId();
 				if (sprite < 0) continue;
 				this.textureOverride = sprite;
-				com.periut.retroapi.register.block.RetroBlockLayerDraw.begin(layer);
+				RetroBlockLayerDraw.begin(layer);
 				self.render(block, metadata, brightness);
-				com.periut.retroapi.register.block.RetroBlockLayerDraw.end();
+				RetroBlockLayerDraw.end();
 			}
 		} finally {
-			com.periut.retroapi.register.block.RetroBlockLayerDraw.end();
+			RetroBlockLayerDraw.end();
 			this.textureOverride = saved;
 		}
 	}

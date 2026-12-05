@@ -15,6 +15,11 @@ import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.ServerWorld;
 
 import java.io.File;
+import com.periut.retroapi.registry.RetroRegistry;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroStates;
+import com.periut.retroapi.testmod.TestCrateBlockEntity;
+import com.periut.retroapi.world.feature.RetroFeatures;
 
 /**
  * Places a fixed, content-rich set of modded data into a fresh world so the conversion round-trip
@@ -83,7 +88,7 @@ public final class WorldPopulator {
 		int crx = bx, cry = py, crz = bz + 3;
 		Block.BLOCKS_WITH_ENTITY[TestMod.CRATE.id] = true;
 		world.setBlock(crx, cry, crz, TestMod.CRATE.id);
-		com.periut.retroapi.testmod.TestCrateBlockEntity crate = new com.periut.retroapi.testmod.TestCrateBlockEntity();
+		TestCrateBlockEntity crate = new TestCrateBlockEntity();
 		crate.x = crx; crate.y = cry; crate.z = crz;
 		world.setBlockEntity(crx, cry, crz, crate);
 		ItemStack crateStack = new ItemStack(TestMod.TEST_ITEM, 5);
@@ -170,14 +175,14 @@ public final class WorldPopulator {
 	 * wrapped value), and that a feature has a way to place such a block at all.
 	 */
 	private static boolean noNotifyStateCheck(ServerWorld world, int x, int y, int z) {
-		com.periut.retroapi.state.RetroBlockState wanted =
-			com.periut.retroapi.state.RetroStates.getDefault(TestMod.LAMP)
+		RetroBlockState wanted =
+			RetroStates.getDefault(TestMod.LAMP)
 				.with(TestLampBlock.LIT, true)
 				.with(TestLampBlock.AGE, 9);
-		com.periut.retroapi.world.feature.RetroFeatures.setBlock(world, x, y, z, wanted);
+		RetroFeatures.setBlock(world, x, y, z, wanted);
 
-		com.periut.retroapi.state.RetroBlockState got =
-			com.periut.retroapi.state.RetroStates.get(world, x, y, z);
+		RetroBlockState got =
+			RetroStates.get(world, x, y, z);
 		boolean sameBlock = world.getBlockId(x, y, z) == TestMod.LAMP.id;
 		boolean sameState = got != null && got.getIndex() == wanted.getIndex();
 		TestMod.LOGGER.info("[conv-populate] no-notify state (index {} > 15) block={} readBack={} {}",
@@ -197,8 +202,8 @@ public final class WorldPopulator {
 	private static void placeStateBlock(ServerWorld world, ConvManifest m, int x, int y, int z, Block block, String name, int stateIndex) {
 		if (block == null) { TestMod.LOGGER.error("[conv-populate] null state block {}", name); return; }
 		world.setBlock(x, y, z, block.id);
-		com.periut.retroapi.state.RetroStates.set(world, x, y, z,
-			com.periut.retroapi.state.RetroStates.fromIndex(block, stateIndex));
+		RetroStates.set(world, x, y, z,
+			RetroStates.fromIndex(block, stateIndex));
 		int meta = world.getBlockMeta(x, y, z);
 		m.blocks.add(new ConvManifest.BlockEntry(x, y, z, rid(name), meta, stateIndex));
 	}
@@ -252,7 +257,7 @@ public final class WorldPopulator {
 	private static String nameOfBlock(int id) {
 		if (id <= 0 || id >= Block.BLOCKS.length || Block.BLOCKS[id] == null) return "minecraft:air";
 		Block block = Block.BLOCKS[id];
-		var reg = com.periut.retroapi.registry.RetroRegistry.getBlockRegistration(block);
+		var reg = RetroRegistry.getBlockRegistration(block);
 		return reg != null ? reg.getId().toString() : "minecraft:" + id;
 	}
 }

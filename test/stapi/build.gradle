@@ -22,7 +22,7 @@ dependencies {
 	implementation project(path: ':stationapi', configuration: 'namedElements')
 
 	// The whole point of this variant: StationAPI present at RUNTIME (not just compile).
-	modImplementation "net.modificationstation:StationAPI:${rootProject.stapi_version}"
+	modImplementation retroconvert.localize("net.modificationstation:StationAPI:${rootProject.stapi_version}")
 
 	// DFU is JIJ'd inside StationAPI at runtime, so it is only a compile-time dependency here.
 	compileOnly "com.mojang:datafixerupper:9.1.20"

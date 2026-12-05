@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.objectweb.asm.Opcodes;
 
 /**
  * Applies the render distance, fog density and frame limit sliders. From UniTweaks.
@@ -29,7 +30,7 @@ public abstract class VideoSettingsRendererMixin {
 
 	@Shadow @Mutable private float viewDistance;
 
-	@Inject(method = "renderWorld", at = @At(value = "FIELD", opcode = org.objectweb.asm.Opcodes.PUTFIELD,
+	@Inject(method = "renderWorld", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
 		target = "Lnet/minecraft/client/render/GameRenderer;viewDistance:F", shift = At.Shift.AFTER), require = 1)
 	private void retrotweaks$applyRenderDistance(float tickDelta, int eye, CallbackInfo ci) {
 		if (ModOptions.enabled(ModOptions.renderDistanceOption)) {

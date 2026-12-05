@@ -1,5 +1,6 @@
 package com.periut.retrotweaks.feature.auth.profile;
 
+import com.periut.retrotweaks.RetroTweaks;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -74,12 +75,14 @@ public class GameProfile {
 
     /** The "textures" object of the Base64-encoded texture value, or null if it does not parse. */
     private JsonObject parseTextureData() {
+        // A name with no account behind it comes back as a profile with no texture value.
+        if (textureValue == null) return null;
         try {
             String decodedData = new String(Base64.getDecoder().decode(textureValue));
             JsonObject json = JsonParser.parseString(decodedData).getAsJsonObject();
             return json.getAsJsonObject("textures");
         } catch (Exception e) {
-            e.printStackTrace();
+            RetroTweaks.LOGGER.debug("Unreadable texture data for {}: {}", name, e.toString());
             return null;
         }
     }

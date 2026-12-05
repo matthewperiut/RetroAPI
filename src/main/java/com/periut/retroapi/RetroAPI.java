@@ -24,6 +24,7 @@ import net.minecraft.block.Block;
 import net.ornithemc.osl.entrypoints.api.ModInitializer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.periut.retroapi.compat.OslRegistration;
 
 public class RetroAPI implements ModInitializer {
 	public static final Logger LOGGER = LogManager.getLogger("RetroAPI");
@@ -99,7 +100,7 @@ public class RetroAPI implements ModInitializer {
 		// StationAPI; only the spawn/render backend differs (handled by entity mixins + delegation), so
 		// this fires unconditionally. Modded entity ids are stored as id.toString() per the flattening contract.
 		if (FabricLoader.getInstance().isModLoaded("osl-blocks")) {
-			com.periut.retroapi.compat.OslRegistration.init();
+			OslRegistration.init();
 		}
 
 		EntityRegistrationCallback.EVENT.invoker().run();

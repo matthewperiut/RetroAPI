@@ -5,6 +5,7 @@ import net.minecraft.block.Block;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * A block's ordered property list and the interned Cartesian product of its states.
@@ -21,7 +22,7 @@ final class RetroStateDefinition {
 	final RetroBlockState[] states;
 	final RetroBlockState defaultState;
 
-	RetroStateDefinition(Block block, List<RetroProperty<?>> properties, java.util.function.UnaryOperator<RetroBlockState> defaultOp) {
+	RetroStateDefinition(Block block, List<RetroProperty<?>> properties, UnaryOperator<RetroBlockState> defaultOp) {
 		this.block = block;
 		this.properties = Collections.unmodifiableList(properties);
 

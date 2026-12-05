@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.periut.retrotweaks.RetroTweaks;
 
 /**
  * Saves the player's vehicle (boat/minecart) to their own NBT on logout/save, instead of just
@@ -120,7 +121,7 @@ public abstract class PlayerVehicleMixin extends LivingEntity implements Vehicle
 				vehicle.read(retrotweaks$vehicleTag);
 			} catch (Exception ex) {
 				vehicle.setPositionAndAnglesKeepPrevAngles(x, y, z, yaw, pitch);
-				System.out.println("Failed to read vehicle data");
+				RetroTweaks.LOGGER.warn("Failed to read vehicle data", ex);
 			}
 
 			VehicleState.savedVehicleClass = vehicle.getClass();

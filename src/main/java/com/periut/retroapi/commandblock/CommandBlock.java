@@ -7,6 +7,10 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.world.World;
+import com.periut.retroapi.gamemode.RetroGameMode;
+import com.periut.retroapi.gamemode.RetroGameModes;
+import java.util.Random;
+import net.minecraft.entity.LivingEntity;
 
 /**
  * The command block itself.
@@ -36,8 +40,8 @@ public class CommandBlock extends BlockWithEntity {
         // Modern gates this on canUseGameMasterBlocks(): creative only, which is also the only way to
         // get one of these in the first place.
         if (player == null
-            || com.periut.retroapi.gamemode.RetroGameModes.get(player)
-                != com.periut.retroapi.gamemode.RetroGameMode.CREATIVE) {
+            || RetroGameModes.get(player)
+                != RetroGameMode.CREATIVE) {
             return false;
         }
         // Not gated on world.isRemote: a beta singleplayer world is not remote. Gated on the
@@ -51,7 +55,7 @@ public class CommandBlock extends BlockWithEntity {
 
     @Override
     public void onPlaced(final World world, final int x, final int y, final int z,
-            final net.minecraft.entity.LivingEntity placer) {
+            final LivingEntity placer) {
         super.onPlaced(world, x, y, z, placer);
         CommandBlockExecutor.onPlaced(world, x, y, z);
     }
@@ -72,7 +76,7 @@ public class CommandBlock extends BlockWithEntity {
 
     /** Repeat blocks need a tick of their own; the executor decides whether this one does anything. */
     @Override
-    public void onTick(final World world, final int x, final int y, final int z, final java.util.Random random) {
+    public void onTick(final World world, final int x, final int y, final int z, final Random random) {
         CommandBlockExecutor.onScheduledTick(world, x, y, z);
     }
 

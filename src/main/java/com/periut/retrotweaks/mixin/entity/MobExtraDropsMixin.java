@@ -11,6 +11,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
 import org.spongepowered.asm.mixin.Mixin;
+import net.minecraft.world.World;
 /**
  * Chosen drops for zombies and zombie pigmen. From MiscTweaks.
  *
@@ -24,7 +25,7 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(ZombieEntity.class)
 public abstract class MobExtraDropsMixin extends LivingEntity {
 
-	protected MobExtraDropsMixin(net.minecraft.world.World world) {
+	protected MobExtraDropsMixin(World world) {
 		super(world);
 	}
 

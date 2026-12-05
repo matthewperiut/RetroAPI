@@ -8,6 +8,12 @@ import net.minecraft.item.Item;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.periut.retroapi.RetroAPI;
+import com.periut.retroapi.client.texture.AnimationMetadata;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Texture registration API for RetroAPI.
@@ -98,7 +104,7 @@ public class RetroTextures {
 	 */
 	public static RetroTexture addAnimatedBlockTexture(NamespacedIdentifier id, int frameCount, int ticksPerFrame) {
 		RetroTexture tex = addBlockTexture(id);
-		codeAnimations.put(tex, com.periut.retroapi.client.texture.AnimationMetadata.uniform(ticksPerFrame));
+		codeAnimations.put(tex, AnimationMetadata.uniform(ticksPerFrame));
 		return tex;
 	}
 
@@ -108,7 +114,7 @@ public class RetroTextures {
 	 */
 	public static RetroTexture addAnimatedItemTexture(NamespacedIdentifier id, int frameCount, int ticksPerFrame) {
 		RetroTexture tex = addItemTexture(id);
-		codeAnimations.put(tex, com.periut.retroapi.client.texture.AnimationMetadata.uniform(ticksPerFrame));
+		codeAnimations.put(tex, AnimationMetadata.uniform(ticksPerFrame));
 		return tex;
 	}
 
@@ -121,11 +127,11 @@ public class RetroTextures {
 		return new RetroTexture(id, sprite);
 	}
 
-	private static final java.util.Map<RetroTexture, com.periut.retroapi.client.texture.AnimationMetadata>
-		codeAnimations = new java.util.HashMap<>();
+	private static final Map<RetroTexture, AnimationMetadata>
+		codeAnimations = new HashMap<>();
 
 	/** Internal: the code-driven animation for a texture, or null. Read by AtlasExpander. */
-	public static com.periut.retroapi.client.texture.AnimationMetadata getCodeAnimation(RetroTexture tex) {
+	public static AnimationMetadata getCodeAnimation(RetroTexture tex) {
 		return codeAnimations.get(tex);
 	}
 
@@ -157,7 +163,7 @@ public class RetroTextures {
 
 	// --- which atlas a block's flat icon comes from ---------------------------------------------
 
-	private static final java.util.Set<Integer> itemAtlasSprites = new java.util.HashSet<>();
+	private static final Set<Integer> itemAtlasSprites = new HashSet<>();
 
 	/**
 	 * Gives a BLOCK's item a flat icon drawn from the item atlas, and registers it there.
@@ -186,7 +192,7 @@ public class RetroTextures {
 	 * <p>Read by the renderers on every icon drawn, so it is a set lookup and not a scan.
 	 */
 	public static boolean drawsFromTerrainAtlas(int itemId) {
-		return com.periut.retroapi.RetroAPI.isBlock(itemId) && !itemAtlasSprites.contains(itemId);
+		return RetroAPI.isBlock(itemId) && !itemAtlasSprites.contains(itemId);
 	}
 
 	/**

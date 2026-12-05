@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.item.BlockItem;
 
 /**
  * Adventure and spectator may not place blocks.
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * <p>Hung on the item's own use rather than on either interaction manager: there is one of those per
  * side with differing method names, while every placement funnels through here.
  */
-@Mixin(net.minecraft.item.BlockItem.class)
+@Mixin(BlockItem.class)
 public class ReadOnlyInteractionMixin {
 
 	@Inject(method = "useOnBlock", at = @At("HEAD"), cancellable = true, require = 0)

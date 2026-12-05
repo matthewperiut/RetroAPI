@@ -2,6 +2,8 @@ package com.periut.retroapi.world;
 
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import com.periut.retroapi.mixin.client.WorldRegionAccessor;
+import net.minecraft.world.WorldRegion;
 
 /**
  * BlockView helpers. The one everybody needs: {@link #unwrap}, because chunk rendering
@@ -32,8 +34,8 @@ public final class RetroWorlds {
 
 	private static final class RegionUnwrap {
 		static World tryUnwrap(BlockView view) {
-			if (view instanceof net.minecraft.world.WorldRegion) {
-				return ((com.periut.retroapi.mixin.client.WorldRegionAccessor) view).retroapi$getWorld();
+			if (view instanceof WorldRegion) {
+				return ((WorldRegionAccessor) view).retroapi$getWorld();
 			}
 			return null;
 		}

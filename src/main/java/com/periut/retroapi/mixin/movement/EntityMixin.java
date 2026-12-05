@@ -76,15 +76,17 @@ public abstract class EntityMixin implements EntitySprinting, EntitySwimming {
     private float retroapi$prevSwimAmount;
 
     /**
-     * Sprinting is off unless the world's {@code sprinting} game rule says otherwise. Gating the
+     * Sprinting is off unless the world's {@code sprinting} game rule says otherwise (in water, the
+     * {@code swimming} rule). Gating the
      * flag itself means speed, FOV, particles, the model and the network flag all fall back to
      * plain beta behaviour together.
      */
     @Override
     public void setSprinting(boolean sprinting) {
-        setFlag(SPRINT_FLAG, sprinting
-            && RetroGameRules.getBoolean(RetroGameRules.SPRINTING)
-            && (RetroGameRules.getBoolean(RetroGameRules.SWIMMING) || !retroapi$inWater()));
+        // A swim is a sprint that started under water, so in water the flag answers to the swimming
+        // rule alone: swimming on with sprinting off must still swim.
+        setFlag(SPRINT_FLAG, sprinting && RetroGameRules.getBoolean(
+            retroapi$inWater() ? RetroGameRules.SWIMMING : RetroGameRules.SPRINTING));
     }
 
     /**

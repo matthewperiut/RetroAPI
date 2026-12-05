@@ -20,6 +20,35 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.periut.retroapi.client.model.BlockstateLoader;
+import com.periut.retroapi.client.model.RetroModel;
+import com.periut.retroapi.client.render.RetroBlockColors;
+import com.periut.retroapi.client.render.RetroRenderLayer;
+import com.periut.retroapi.client.render.RetroRenderLayers;
+import com.periut.retroapi.register.block.RetroBlockIds;
+import com.periut.retroapi.register.block.RetroBlockLayer;
+import com.periut.retroapi.register.block.RetroBlockLayerDraw;
+import com.periut.retroapi.register.block.RetroFaceTextures;
+import com.periut.retroapi.register.rendertype.RenderTypes;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroFacing;
+import com.periut.retroapi.state.RetroProperty;
+import com.periut.retroapi.state.RetroStates;
+import com.periut.retroapi.tag.RetroTagKey;
+import com.periut.retroapi.tag.RetroTags;
+import com.periut.retroapi.tag.RetroTool;
+import com.periut.retroapi.tag.RetroToolTier;
+import com.periut.retroapi.util.RetroDirection;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.IntFunction;
+import java.util.function.UnaryOperator;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
+import net.minecraft.world.World;
+import net.ornithemc.osl.blocks.api.block.BlockExtension;
 
 @Mixin(Block.class)
 public abstract class BlockMixin implements RetroBlockAccess {
@@ -46,14 +75,14 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		method = "<init>(ILnet/minecraft/block/material/Material;)V",
 		at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static int retroapi$resolveAutoId(int id) {
-		return id == RetroBlockAccess.AUTO_ID || id == net.ornithemc.osl.blocks.api.block.BlockExtension.AUTO_ASSIGN_ID ? com.periut.retroapi.register.block.RetroBlockIds.allocate() : id;
+		return id == RetroBlockAccess.AUTO_ID || id == BlockExtension.AUTO_ASSIGN_ID ? RetroBlockIds.allocate() : id;
 	}
 
 	@org.spongepowered.asm.mixin.injection.ModifyVariable(
 		method = "<init>(IILnet/minecraft/block/material/Material;)V",
 		at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static int retroapi$resolveAutoIdTextured(int id) {
-		return id == RetroBlockAccess.AUTO_ID || id == net.ornithemc.osl.blocks.api.block.BlockExtension.AUTO_ASSIGN_ID ? com.periut.retroapi.register.block.RetroBlockIds.allocate() : id;
+		return id == RetroBlockAccess.AUTO_ID || id == BlockExtension.AUTO_ASSIGN_ID ? RetroBlockIds.allocate() : id;
 	}
 
 	@Unique private int retroapi$renderType = -1;
@@ -64,14 +93,14 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	@Unique private boolean retroapi$alwaysDrops = false;
 	@Unique private boolean retroapi$alwaysEffectiveTool = false;
 	@Unique private Class<?> retroapi$effectiveTool = null;
-	@Unique private java.util.List<com.periut.retroapi.state.RetroProperty<?>> retroapi$pendingStates = null;
-	@Unique private java.util.function.UnaryOperator<com.periut.retroapi.state.RetroBlockState> retroapi$pendingDefault = null;
+	@Unique private List<RetroProperty<?>> retroapi$pendingStates = null;
+	@Unique private UnaryOperator<RetroBlockState> retroapi$pendingDefault = null;
 	@Unique private boolean retroapi$autoFacing = false;
 	@Unique private boolean retroapi$autoFacingVertical = false;
-	@Unique private com.periut.retroapi.register.block.RetroFaceTextures retroapi$faceTextures = null;
+	@Unique private RetroFaceTextures retroapi$faceTextures = null;
 	@Unique private float retroapi$droppedItemScale = -1.0F;
-	@Unique private com.periut.retroapi.client.render.RetroBlockColors.Provider retroapi$tint = null;
-	@Unique private java.util.List<com.periut.retroapi.register.block.RetroBlockLayer.Provider> retroapi$layers = null;
+	@Unique private RetroBlockColors.Provider retroapi$tint = null;
+	@Unique private List<RetroBlockLayer.Provider> retroapi$layers = null;
 
 	// --- Block property wrappers ---
 
@@ -128,8 +157,8 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public RetroBlockAccess states(com.periut.retroapi.state.RetroProperty<?>... properties) {
-		this.retroapi$pendingStates = new java.util.ArrayList<>(java.util.Arrays.asList(properties));
+	public RetroBlockAccess states(RetroProperty<?>... properties) {
+		this.retroapi$pendingStates = new ArrayList<>(Arrays.asList(properties));
 		// A facing declared by .facing()/.facingAll() must survive a later .states(...) call, whatever
 		// the chaining order.
 		retroapi$addFacingProperty();
@@ -142,11 +171,11 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		if (!this.retroapi$autoFacing) {
 			return;
 		}
-		com.periut.retroapi.state.RetroProperty<?> property = this.retroapi$autoFacingVertical
-			? com.periut.retroapi.util.RetroDirection.PROPERTY
-			: com.periut.retroapi.state.RetroFacing.PROPERTY;
+		RetroProperty<?> property = this.retroapi$autoFacingVertical
+			? RetroDirection.PROPERTY
+			: RetroFacing.PROPERTY;
 		if (this.retroapi$pendingStates == null) {
-			this.retroapi$pendingStates = new java.util.ArrayList<>();
+			this.retroapi$pendingStates = new ArrayList<>();
 		}
 		if (!this.retroapi$pendingStates.contains(property)) {
 			this.retroapi$pendingStates.add(property);
@@ -154,7 +183,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public RetroBlockAccess defaultState(java.util.function.UnaryOperator<com.periut.retroapi.state.RetroBlockState> transformer) {
+	public RetroBlockAccess defaultState(UnaryOperator<RetroBlockState> transformer) {
 		this.retroapi$pendingDefault = transformer;
 		return this;
 	}
@@ -167,7 +196,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		// Aim the inventory icon's default south (front on a visible iso face), unless the caller set one.
 		if (this.retroapi$pendingDefault == null) {
 			this.retroapi$pendingDefault = s -> s.with(
-				com.periut.retroapi.state.RetroFacing.PROPERTY, com.periut.retroapi.state.RetroFacing.SOUTH);
+				RetroFacing.PROPERTY, RetroFacing.SOUTH);
 		}
 		return this;
 	}
@@ -179,7 +208,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		retroapi$addFacingProperty();
 		if (this.retroapi$pendingDefault == null) {
 			this.retroapi$pendingDefault = s -> s.with(
-				com.periut.retroapi.util.RetroDirection.PROPERTY, com.periut.retroapi.util.RetroDirection.SOUTH);
+				RetroDirection.PROPERTY, RetroDirection.SOUTH);
 		}
 		return this;
 	}
@@ -190,9 +219,9 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public RetroBlockAccess mineable(com.periut.retroapi.tag.RetroTool... tools) {
-		for (com.periut.retroapi.tag.RetroTool tool : tools) {
-			com.periut.retroapi.tag.RetroTags.addToTag(tool.mineableTag(), (Block) (Object) this);
+	public RetroBlockAccess mineable(RetroTool... tools) {
+		for (RetroTool tool : tools) {
+			RetroTags.addToTag(tool.mineableTag(), (Block) (Object) this);
 		}
 		return this;
 	}
@@ -208,15 +237,15 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public RetroBlockAccess effectiveTool(Class<? extends net.minecraft.item.Item> toolClass) {
+	public RetroBlockAccess effectiveTool(Class<? extends Item> toolClass) {
 		this.retroapi$effectiveTool = toolClass;
 		return this;
 	}
 
 	@Override
 	@SuppressWarnings("unchecked")
-	public Class<? extends net.minecraft.item.Item> getEffectiveTool() {
-		return (Class<? extends net.minecraft.item.Item>) this.retroapi$effectiveTool;
+	public Class<? extends Item> getEffectiveTool() {
+		return (Class<? extends Item>) this.retroapi$effectiveTool;
 	}
 
 	@Override
@@ -285,7 +314,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	@Override
 	public RetroBlockAccess sided(NamespacedIdentifier top, NamespacedIdentifier side, NamespacedIdentifier front,
 			NamespacedIdentifier bottom) {
-		this.retroapi$faceTextures = com.periut.retroapi.register.block.RetroFaceTextures.oriented(
+		this.retroapi$faceTextures = RetroFaceTextures.oriented(
 			retroapi$face(top), retroapi$face(side), retroapi$face(front), retroapi$face(bottom));
 		retroapi$applyPrimarySprite();
 		return this;
@@ -300,7 +329,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	public RetroBlockAccess textures(NamespacedIdentifier bottom, NamespacedIdentifier top,
 			NamespacedIdentifier north, NamespacedIdentifier south,
 			NamespacedIdentifier west, NamespacedIdentifier east) {
-		this.retroapi$faceTextures = com.periut.retroapi.register.block.RetroFaceTextures.absolute(
+		this.retroapi$faceTextures = RetroFaceTextures.absolute(
 			new RetroTexture[]{
 				retroapi$face(bottom), retroapi$face(top), retroapi$face(north),
 				retroapi$face(south), retroapi$face(west), retroapi$face(east)
@@ -329,18 +358,18 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public RetroBlockAccess needsTool(com.periut.retroapi.tag.RetroToolTier tier) {
-		com.periut.retroapi.tag.RetroTagKey tag = tier == null ? null : tier.needsTag();
+	public RetroBlockAccess needsTool(RetroToolTier tier) {
+		RetroTagKey tag = tier == null ? null : tier.needsTag();
 		if (tag != null) {
-			com.periut.retroapi.tag.RetroTags.addToTag(tag, (Block) (Object) this);
+			RetroTags.addToTag(tag, (Block) (Object) this);
 		}
 		return this;
 	}
 
 	@Override
-	public RetroBlockAccess tag(com.periut.retroapi.tag.RetroTagKey... tags) {
-		for (com.periut.retroapi.tag.RetroTagKey tag : tags) {
-			com.periut.retroapi.tag.RetroTags.addToTag(tag, (Block) (Object) this);
+	public RetroBlockAccess tag(RetroTagKey... tags) {
+		for (RetroTagKey tag : tags) {
+			RetroTags.addToTag(tag, (Block) (Object) this);
 		}
 		return this;
 	}
@@ -352,49 +381,49 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public RetroBlockAccess tint(com.periut.retroapi.client.render.RetroBlockColors.Provider provider) {
+	public RetroBlockAccess tint(RetroBlockColors.Provider provider) {
 		this.retroapi$tint = provider;
-		com.periut.retroapi.client.render.RetroBlockColors.register((Block) (Object) this, provider);
+		RetroBlockColors.register((Block) (Object) this, provider);
 		return this;
 	}
 
 	@Override
 	public RetroBlockAccess overlay(NamespacedIdentifier textureId) {
-		return overlay(textureId, com.periut.retroapi.register.block.RetroBlockLayer.NO_TINT);
+		return overlay(textureId, RetroBlockLayer.NO_TINT);
 	}
 
 	@Override
 	public RetroBlockAccess overlay(NamespacedIdentifier textureId, int tint) {
-		com.periut.retroapi.register.block.RetroBlockLayer layer =
-			com.periut.retroapi.register.block.RetroBlockLayer.of(RetroTextures.addBlockTexture(textureId), tint);
+		RetroBlockLayer layer =
+			RetroBlockLayer.of(RetroTextures.addBlockTexture(textureId), tint);
 		return overlay((state, world, x, y, z) -> layer);
 	}
 
 	@Override
-	public RetroBlockAccess overlay(com.periut.retroapi.register.block.RetroBlockLayer.Provider provider) {
+	public RetroBlockAccess overlay(RetroBlockLayer.Provider provider) {
 		if (this.retroapi$layers == null) {
-			this.retroapi$layers = new java.util.ArrayList<>(2);
+			this.retroapi$layers = new ArrayList<>(2);
 		}
 		this.retroapi$layers.add(provider);
 		return this;
 	}
 
 	@Override
-	public java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> getOverlayLayers() {
+	public List<RetroBlockLayer> getOverlayLayers() {
 		return getOverlayLayers(
-			com.periut.retroapi.state.RetroStates.getDefault((Block) (Object) this), null, 0, 0, 0);
+			RetroStates.getDefault((Block) (Object) this), null, 0, 0, 0);
 	}
 
 	@Override
-	public java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> getOverlayLayers(
-			com.periut.retroapi.state.RetroBlockState state, BlockView world, int x, int y, int z) {
+	public List<RetroBlockLayer> getOverlayLayers(
+			RetroBlockState state, BlockView world, int x, int y, int z) {
 		if (this.retroapi$layers == null) {
-			return java.util.Collections.emptyList();
+			return Collections.emptyList();
 		}
-		java.util.List<com.periut.retroapi.register.block.RetroBlockLayer> resolved =
-			new java.util.ArrayList<>(this.retroapi$layers.size());
-		for (com.periut.retroapi.register.block.RetroBlockLayer.Provider provider : this.retroapi$layers) {
-			com.periut.retroapi.register.block.RetroBlockLayer layer = provider.layerFor(state, world, x, y, z);
+		List<RetroBlockLayer> resolved =
+			new ArrayList<>(this.retroapi$layers.size());
+		for (RetroBlockLayer.Provider provider : this.retroapi$layers) {
+			RetroBlockLayer layer = provider.layerFor(state, world, x, y, z);
 			if (layer != null) {
 				resolved.add(layer);
 			}
@@ -413,12 +442,12 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	}
 
 	@Override
-	public Block register(NamespacedIdentifier id, java.util.function.IntFunction<BlockItem> itemFactory) {
+	public Block register(NamespacedIdentifier id, IntFunction<BlockItem> itemFactory) {
 		Block self = (Block) (Object) this;
 		self.setTranslationKey(id.namespace() + "." + id.identifier());
 
 		if (this.retroapi$pendingStates != null) {
-			com.periut.retroapi.state.RetroStates.define(self, this.retroapi$pendingStates, this.retroapi$pendingDefault);
+			RetroStates.define(self, this.retroapi$pendingStates, this.retroapi$pendingDefault);
 			this.retroapi$pendingStates = null;
 			this.retroapi$pendingDefault = null;
 		}
@@ -426,13 +455,13 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		// Blockstate JSON auto-wiring: data-declared properties, render layer, the model
 		// table, the MODEL render type (unless one was set explicitly) and the particle
 		// sprite from the model's particle texture.
-		com.periut.retroapi.client.model.BlockstateLoader.BlockModelTable table =
-			com.periut.retroapi.client.model.BlockstateLoader.tryLoad(self, id);
+		BlockstateLoader.BlockModelTable table =
+			BlockstateLoader.tryLoad(self, id);
 		if (table != null) {
 			if (this.retroapi$renderType == -1) {
-				this.retroapi$renderType = RenderType.resolve(com.periut.retroapi.register.rendertype.RenderTypes.MODEL);
+				this.retroapi$renderType = RenderType.resolve(RenderTypes.MODEL);
 			}
-			com.periut.retroapi.client.model.RetroModel firstModel = table.firstModel();
+			RetroModel firstModel = table.firstModel();
 			RetroTexture particle = firstModel != null ? firstModel.particle() : null;
 			if (particle != null) {
 				this.textureId = particle.id;
@@ -496,26 +525,26 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	 */
 	@Inject(method = "onPlaced(Lnet/minecraft/world/World;IIILnet/minecraft/entity/LivingEntity;)V",
 		at = @At("TAIL"), require = 0)
-	private void retroapi$autoFace(net.minecraft.world.World world, int x, int y, int z,
-			net.minecraft.entity.LivingEntity placer, CallbackInfo ci) {
+	private void retroapi$autoFace(World world, int x, int y, int z,
+			LivingEntity placer, CallbackInfo ci) {
 		if (!this.retroapi$autoFacing) {
 			return;
 		}
 		Block self = (Block) (Object) this;
 		// Preserve whatever else placement already wrote into state: change only the facing.
-		com.periut.retroapi.state.RetroBlockState current =
-			com.periut.retroapi.state.RetroStates.get(world, x, y, z);
+		RetroBlockState current =
+			RetroStates.get(world, x, y, z);
 		if (current == null || current.getBlock() != self) {
-			current = com.periut.retroapi.state.RetroStates.getDefault(self);
+			current = RetroStates.getDefault(self);
 		}
 		if (this.retroapi$autoFacingVertical) {
-			com.periut.retroapi.state.RetroStates.set(world, x, y, z, current.with(
-				com.periut.retroapi.util.RetroDirection.PROPERTY,
-				com.periut.retroapi.util.RetroDirection.fromPlacer(placer)));
+			RetroStates.set(world, x, y, z, current.with(
+				RetroDirection.PROPERTY,
+				RetroDirection.fromPlacer(placer)));
 		} else {
-			com.periut.retroapi.state.RetroStates.set(world, x, y, z, current.with(
-				com.periut.retroapi.state.RetroFacing.PROPERTY,
-				com.periut.retroapi.state.RetroFacing.fromYaw(placer.yaw)));
+			RetroStates.set(world, x, y, z, current.with(
+				RetroFacing.PROPERTY,
+				RetroFacing.fromYaw(placer.yaw)));
 		}
 	}
 
@@ -531,7 +560,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 			return;
 		}
 		int sprite = this.retroapi$faceTextures.spriteFor(side,
-			com.periut.retroapi.state.RetroStates.get(world, x, y, z));
+			RetroStates.get(world, x, y, z));
 		if (sprite >= 0) {
 			cir.setReturnValue(sprite);
 		}
@@ -544,7 +573,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 			return;
 		}
 		int sprite = this.retroapi$faceTextures.spriteFor(side,
-			com.periut.retroapi.state.RetroStates.fromIndex((Block) (Object) this, meta));
+			RetroStates.fromIndex((Block) (Object) this, meta));
 		if (sprite >= 0) {
 			cir.setReturnValue(sprite);
 		}
@@ -557,34 +586,34 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	@Inject(method = "getColorMultiplier", at = @At("HEAD"), cancellable = true, require = 0)
 	private void retroapi$tintInWorld(BlockView world, int x, int y, int z, CallbackInfoReturnable<Integer> cir) {
 		// An overlay pass paints in ITS color, not the block's.
-		if (com.periut.retroapi.register.block.RetroBlockLayerDraw.hasForcedTint()) {
-			cir.setReturnValue(com.periut.retroapi.register.block.RetroBlockLayerDraw.forcedTint);
+		if (RetroBlockLayerDraw.hasForcedTint()) {
+			cir.setReturnValue(RetroBlockLayerDraw.forcedTint);
 			return;
 		}
 		if (this.retroapi$tint == null) {
 			return;
 		}
 		cir.setReturnValue(this.retroapi$tint.getColor(
-			com.periut.retroapi.state.RetroStates.get(world, x, y, z), world, x, y, z, 0));
+			RetroStates.get(world, x, y, z), world, x, y, z, 0));
 	}
 
 	@Inject(method = "getColor", at = @At("HEAD"), cancellable = true, require = 0)
 	private void retroapi$tintInInventory(int meta, CallbackInfoReturnable<Integer> cir) {
-		if (com.periut.retroapi.register.block.RetroBlockLayerDraw.hasForcedTint()) {
-			cir.setReturnValue(com.periut.retroapi.register.block.RetroBlockLayerDraw.forcedTint);
+		if (RetroBlockLayerDraw.hasForcedTint()) {
+			cir.setReturnValue(RetroBlockLayerDraw.forcedTint);
 			return;
 		}
 		if (this.retroapi$tint == null) {
 			return;
 		}
 		cir.setReturnValue(this.retroapi$tint.getColor(
-			com.periut.retroapi.state.RetroStates.fromIndex((Block) (Object) this, meta), null, 0, 0, 0, 0));
+			RetroStates.fromIndex((Block) (Object) this, meta), null, 0, 0, 0, 0));
 	}
 
 	@Inject(method = "getRenderLayer", at = @At("HEAD"), cancellable = true, require = 0)
 	private void retroapi$getRenderLayer(CallbackInfoReturnable<Integer> cir) {
-		com.periut.retroapi.client.render.RetroRenderLayer layer =
-			com.periut.retroapi.client.render.RetroRenderLayers.get((Block) (Object) this);
+		RetroRenderLayer layer =
+			RetroRenderLayers.get((Block) (Object) this);
 		if (layer != null) {
 			cir.setReturnValue(layer.getPass());
 		}

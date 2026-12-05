@@ -6,6 +6,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
+import java.util.function.BooleanSupplier;
 
 /**
  * The size a dropped item is drawn at, in one place because two renderers ask (beta's own
@@ -26,7 +27,7 @@ public final class DroppedItemScale {
 	 * it (RetroTweaks wires its "dropped item size fix" option here), so RetroAPI never references
 	 * RetroTweaks and can ship without it.
 	 */
-	public static java.util.function.BooleanSupplier modernByDefault = () -> false;
+	public static BooleanSupplier modernByDefault = () -> false;
 
 	/**
 	 * @param stack   the dropped stack, which may be null

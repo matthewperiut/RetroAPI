@@ -9,6 +9,8 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import com.periut.retrotweaks.config.Enums;
+import java.lang.reflect.Method;
 
 /**
  * Drives a co-installed UniTweaks from RetroTweaks' own config: the RetroTweaks option is the control
@@ -264,7 +266,7 @@ public final class UniTweaksBridge {
 			return;
 		}
 		boolean value = Boolean.TRUE.equals(toggle.get())
-			|| bedBehavior.get() == com.periut.retrotweaks.config.Enums.BedBehavior.DISABLE_NIGHTMARES;
+			|| bedBehavior.get() == Enums.BedBehavior.DISABLE_NIGHTMARES;
 		write(new Binding(SLEEP_SPAWNING_KEY, "tweaks", "disableSleepSpawning"), value, changed);
 	}
 
@@ -396,7 +398,7 @@ public final class UniTweaksBridge {
 			if (entry == null) return;
 			Object modContainer = entry.getClass().getMethod("modContainer").invoke(entry);
 			Object handler = entry.getClass().getMethod("configCategoryHandler").invoke(entry);
-			for (java.lang.reflect.Method method : core.getMethods()) {
+			for (Method method : core.getMethods()) {
 				if (!method.getName().equals("saveConfig") || method.getParameterCount() != 3) continue;
 				// 32 is the width GCAPI's own Back button passes; matching it keeps the file's comment
 				// wrapping identical to one saved from its screen.

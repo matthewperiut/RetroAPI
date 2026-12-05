@@ -3,6 +3,7 @@ package com.periut.retrotweaks.feature.auth.skin;
 import com.periut.retrotweaks.feature.auth.skin.data.ModelPartData;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
+import com.periut.retrotweaks.config.Config;
 
 public class ModernPlayerEntityModel extends BipedEntityModel {
     public final ModelPart leftSleeve;
@@ -15,7 +16,7 @@ public class ModernPlayerEntityModel extends BipedEntityModel {
         super(scale);
         // Pivot y grows downwards, so the RAISED shoulder is the smaller number. 2.5 is where a
         // slim model's arms hang by default; 2.0 lifts them, which is what the option's name says.
-        float slimShoulderHeight = com.periut.retrotweaks.config.Config.MULTIPLAYER.raiseSlimSkinShoulders ? 2.0F : 2.5F;
+        float slimShoulderHeight = Config.MULTIPLAYER.raiseSlimSkinShoulders ? 2.0F : 2.5F;
 
         if (thinArms) {
             this.leftArm = this.createModelPart(32, 48);

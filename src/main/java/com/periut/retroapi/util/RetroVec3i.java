@@ -3,6 +3,11 @@ package com.periut.retroapi.util;
 import net.minecraft.block.Block;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroFacing;
+import com.periut.retroapi.state.RetroStates;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.Entity;
 
 /**
  * An immutable integer vector - the block position type b1.7.3 never had.
@@ -52,7 +57,7 @@ public final class RetroVec3i {
 	}
 
 	/** The block position an entity is standing in. */
-	public static RetroVec3i of(net.minecraft.entity.Entity entity) {
+	public static RetroVec3i of(Entity entity) {
 		return of(entity.x, entity.y, entity.z);
 	}
 
@@ -117,11 +122,11 @@ public final class RetroVec3i {
 	}
 
 	/** One block along a horizontal facing. */
-	public RetroVec3i offset(com.periut.retroapi.state.RetroFacing facing) {
+	public RetroVec3i offset(RetroFacing facing) {
 		return offset(facing.toDirection(), 1);
 	}
 
-	public RetroVec3i offset(com.periut.retroapi.state.RetroFacing facing, int distance) {
+	public RetroVec3i offset(RetroFacing facing, int distance) {
 		return offset(facing.toDirection(), distance);
 	}
 
@@ -130,7 +135,7 @@ public final class RetroVec3i {
 	 * becomes {@code facing} - the move that turns one hand-authored multiblock pattern into all four
 	 * orientations. {@code (0,0,-1)} (north) rotated to EAST is {@code (1,0,0)}.
 	 */
-	public RetroVec3i rotateTo(com.periut.retroapi.state.RetroFacing facing) {
+	public RetroVec3i rotateTo(RetroFacing facing) {
 		switch (facing) {
 			case NORTH: return this;
 			case SOUTH: return new RetroVec3i(-x, y, -z);
@@ -182,8 +187,8 @@ public final class RetroVec3i {
 	}
 
 	/** The flattened RetroAPI state at this position (null for air). */
-	public com.periut.retroapi.state.RetroBlockState state(BlockView world) {
-		return com.periut.retroapi.state.RetroStates.get(world, x, y, z);
+	public RetroBlockState state(BlockView world) {
+		return RetroStates.get(world, x, y, z);
 	}
 
 	/** True when this position holds the given block. */
@@ -208,12 +213,12 @@ public final class RetroVec3i {
 	}
 
 	/** Writes a full flattened state (nibble + sidecar bits) here. */
-	public void setState(World world, com.periut.retroapi.state.RetroBlockState state) {
-		com.periut.retroapi.state.RetroStates.set(world, x, y, z, state);
+	public void setState(World world, RetroBlockState state) {
+		RetroStates.set(world, x, y, z, state);
 	}
 
 	/** The block entity here, or null. */
-	public net.minecraft.block.entity.BlockEntity blockEntity(BlockView world) {
+	public BlockEntity blockEntity(BlockView world) {
 		return world.getBlockEntity(x, y, z);
 	}
 

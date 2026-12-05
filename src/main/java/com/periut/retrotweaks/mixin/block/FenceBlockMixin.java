@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.block.material.Material;
 
 /**
  * Fence placement and shape, from AnnoyanceFix and UniTweaks.
@@ -23,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FenceBlock.class)
 public abstract class FenceBlockMixin extends Block {
 
-	protected FenceBlockMixin(int id, net.minecraft.block.material.Material material) {
+	protected FenceBlockMixin(int id, Material material) {
 		super(id, material);
 	}
 

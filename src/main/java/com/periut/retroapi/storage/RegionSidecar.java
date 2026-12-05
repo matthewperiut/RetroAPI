@@ -16,6 +16,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.periut.retroapi.biome.cubic.RetroCubicBiome;
+import com.periut.retroapi.biome.cubic.RetroCubicBiomes;
+import com.periut.retroapi.world.height.RetroExtendedSections;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import net.minecraft.block.Block;
+import net.minecraft.nbt.NbtElement;
 
 public class RegionSidecar {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/RegionSidecar");
@@ -250,7 +260,7 @@ public class RegionSidecar {
 			return;
 		}
 		NbtCompound data = chunkNbt.getCompound("data");
-		for (net.minecraft.nbt.NbtElement element : data.values()) {
+		for (NbtElement element : data.values()) {
 			if (!(element instanceof NbtCompound section)) {
 				continue;
 			}
@@ -303,7 +313,7 @@ public class RegionSidecar {
 		}
 
 		// One section per data key, over the union of live keys and parked keys.
-		java.util.Set<String> keys = new java.util.LinkedHashSet<>(live.keySet());
+		Set<String> keys = new LinkedHashSet<>(live.keySet());
 		if (parked != null) {
 			for (DeferredData d : parked) {
 				keys.add(d.dataKey);
@@ -312,7 +322,7 @@ public class RegionSidecar {
 
 		NbtCompound data = new NbtCompound();
 		for (String dataKey : keys) {
-			Map<Integer, Integer> byPosition = live.getOrDefault(dataKey, java.util.Collections.emptyMap());
+			Map<Integer, Integer> byPosition = live.getOrDefault(dataKey, Collections.emptyMap());
 			List<DeferredData> kept = new ArrayList<>();
 			if (parked != null) {
 				for (DeferredData d : parked) {
@@ -339,7 +349,7 @@ public class RegionSidecar {
 			if (blockRef) {
 				byte[] metas = new byte[total];
 				byte[] paletteIdx = new byte[total];
-				Map<String, Integer> palette = new java.util.LinkedHashMap<>();
+				Map<String, Integer> palette = new LinkedHashMap<>();
 				for (Map.Entry<Integer, Integer> entry : byPosition.entrySet()) {
 					positions[i] = entry.getKey();
 					int value = entry.getValue();
@@ -400,8 +410,8 @@ public class RegionSidecar {
 		for (int i = 0; i < cells.length; i++) {
 			int pi = paletteIdx[i] & 0xFF;
 			String biomeId = pi < palette.length ? palette[pi] : "";
-			com.periut.retroapi.biome.cubic.RetroCubicBiome biome =
-				com.periut.retroapi.biome.cubic.RetroCubicBiomes.byId(biomeId);
+			RetroCubicBiome biome =
+				RetroCubicBiomes.byId(biomeId);
 			if (biome == null) {
 				// Biome's mod missing: park the cell so the next save carries it forward.
 				deferredCells.computeIfAbsent(chunkKey, k -> new ArrayList<>())
@@ -440,11 +450,11 @@ public class RegionSidecar {
 		}
 		int[] cells = new int[total];
 		byte[] paletteIdx = new byte[total];
-		Map<String, Integer> palette = new java.util.LinkedHashMap<>();
+		Map<String, Integer> palette = new LinkedHashMap<>();
 		int i = 0;
 		for (Map.Entry<Integer, Integer> entry : live.entrySet()) {
-			com.periut.retroapi.biome.cubic.RetroCubicBiome biome =
-				com.periut.retroapi.biome.cubic.RetroCubicBiomes.byRuntimeId(entry.getValue());
+			RetroCubicBiome biome =
+				RetroCubicBiomes.byRuntimeId(entry.getValue());
 			if (biome == null) {
 				continue;
 			}
@@ -463,9 +473,9 @@ public class RegionSidecar {
 
 		NbtCompound section = new NbtCompound();
 		// i may be below total if a live runtime id went stale mid-session; trim so the arrays agree.
-		section.putByteArray("cells", intsToBytes(java.util.Arrays.copyOf(cells, i)));
+		section.putByteArray("cells", intsToBytes(Arrays.copyOf(cells, i)));
 		section.putString("palette", String.join("\0", palette.keySet()));
-		section.putByteArray("idx", java.util.Arrays.copyOf(paletteIdx, i));
+		section.putByteArray("idx", Arrays.copyOf(paletteIdx, i));
 		chunkNbt.put("cbio", section);
 	}
 
@@ -484,8 +494,8 @@ public class RegionSidecar {
 			return;
 		}
 		NbtCompound vext = chunkNbt.getCompound("vext");
-		com.periut.retroapi.world.height.RetroExtendedSections sections = extended.getExtendedSections();
-		for (net.minecraft.nbt.NbtElement element : vext.values()) {
+		RetroExtendedSections sections = extended.getExtendedSections();
+		for (NbtElement element : vext.values()) {
 			if (!(element instanceof NbtCompound sectionNbt)) {
 				continue;
 			}
@@ -498,7 +508,7 @@ public class RegionSidecar {
 			}
 			byte[] raw = sectionNbt.getByteArray("ids");
 			byte[] meta = sectionNbt.getByteArray("meta");
-			int cells = com.periut.retroapi.world.height.RetroExtendedSections.SECTION_SIZE;
+			int cells = RetroExtendedSections.SECTION_SIZE;
 			if (raw.length != cells * 2) {
 				LOGGER.warn("Bad vext ids length {} in section {}", raw.length, sectionIndex);
 				continue;
@@ -535,19 +545,19 @@ public class RegionSidecar {
 	 * unextended world keeps writing v4-identical files.
 	 */
 	private void writeExtendedSections(NbtCompound chunkNbt, ChunkExtendedBlocks extended) {
-		com.periut.retroapi.world.height.RetroExtendedSections sections = extended.getExtendedSections();
+		RetroExtendedSections sections = extended.getExtendedSections();
 		sections.prune();
 		if (sections.isEmpty()) {
 			return;
 		}
 		NbtCompound vext = new NbtCompound();
-		for (Map.Entry<Integer, com.periut.retroapi.world.height.RetroExtendedSections.Section> entry
+		for (Map.Entry<Integer, RetroExtendedSections.Section> entry
 				: sections.getSections().entrySet()) {
 			short[] ids = entry.getValue().ids();
 			byte[] meta = entry.getValue().meta();
 			int cells = ids.length;
 			byte[] raw = new byte[cells * 2];
-			Map<String, Integer> palette = new java.util.LinkedHashMap<>();
+			Map<String, Integer> palette = new LinkedHashMap<>();
 			for (int i = 0; i < cells; i++) {
 				int id = ids[i] & 0xFFFF;
 				int stored;
@@ -583,8 +593,8 @@ public class RegionSidecar {
 		if (blockId < 256) {
 			return "#" + blockId;
 		}
-		if (blockId < net.minecraft.block.Block.BLOCKS.length) {
-			net.minecraft.block.Block block = net.minecraft.block.Block.BLOCKS[blockId];
+		if (blockId < Block.BLOCKS.length) {
+			Block block = Block.BLOCKS[blockId];
 			if (block != null) {
 				BlockRegistration reg = RetroRegistry.getBlockRegistration(block);
 				if (reg != null) {
@@ -669,7 +679,7 @@ public class RegionSidecar {
 		int[] positions = new int[total];
 		byte[] paletteIdx = new byte[total];
 		byte[] metadata = new byte[total];
-		java.util.Map<String, Integer> palette = new java.util.LinkedHashMap<>();
+		Map<String, Integer> palette = new LinkedHashMap<>();
 
 		int i = 0;
 		for (Map.Entry<Integer, Integer> entry : blockIds.entrySet()) {
@@ -721,7 +731,7 @@ public class RegionSidecar {
 		chunkNbt.putByteArray("xval", xValues);
 	}
 
-	private static int paletteIndex(java.util.Map<String, Integer> palette, String stringId, int chunkX, int chunkZ) {
+	private static int paletteIndex(Map<String, Integer> palette, String stringId, int chunkX, int chunkZ) {
 		Integer pi = palette.get(stringId);
 		if (pi == null) {
 			pi = palette.size();
@@ -735,8 +745,8 @@ public class RegionSidecar {
 	}
 
 	private String resolveStringId(int blockId) {
-		if (blockId > 0 && blockId < net.minecraft.block.Block.BLOCKS.length) {
-			net.minecraft.block.Block block = net.minecraft.block.Block.BLOCKS[blockId];
+		if (blockId > 0 && blockId < Block.BLOCKS.length) {
+			Block block = Block.BLOCKS[blockId];
 			if (block != null) {
 				BlockRegistration reg = RetroRegistry.getBlockRegistration(block);
 				if (reg != null) {

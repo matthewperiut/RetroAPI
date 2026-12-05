@@ -5,6 +5,8 @@ import net.minecraft.nbt.NbtElement;
 
 import java.util.HashSet;
 import java.util.Set;
+import com.periut.retroapi.RetroAPI;
+import java.util.Map;
 
 /** Small nbt helper for the component system: the {@code retroapi:components} sub-tag. */
 public final class ComponentNbt {
@@ -15,18 +17,18 @@ public final class ComponentNbt {
 	/** Writes a stack's components into {@code retroapi:components} (no-op if it has none). */
 	@SuppressWarnings("unchecked")
 	public static void write(RetroComponentHolder holder, NbtCompound nbt) {
-		java.util.Map<RetroComponentType<?>, Object> map = holder.retroapi$components();
+		Map<RetroComponentType<?>, Object> map = holder.retroapi$components();
 		if (map.isEmpty()) {
 			return;
 		}
 		NbtCompound components = new NbtCompound();
-		for (java.util.Map.Entry<RetroComponentType<?>, Object> entry : map.entrySet()) {
+		for (Map.Entry<RetroComponentType<?>, Object> entry : map.entrySet()) {
 			RetroComponentType<Object> type = (RetroComponentType<Object>) entry.getKey();
 			// A null key means RetroComponents.set was called with a still-unassigned type field. The
 			// caller's bug, but it must not be fatal: this runs from ItemStack.writeNbt, where an NPE
 			// takes down the save of an entire inventory. Skip it loudly instead.
 			if (type == null) {
-				com.periut.retroapi.RetroAPI.LOGGER.error(
+				RetroAPI.LOGGER.error(
 					"Skipping a null component type while writing components - a mod called "
 						+ "RetroComponents.set(..) with an unregistered/null type", new Throwable("trace"));
 				continue;
@@ -45,7 +47,7 @@ public final class ComponentNbt {
 			return;
 		}
 		NbtCompound components = nbt.getCompound("retroapi:components");
-		java.util.Map<RetroComponentType<?>, Object> map = holder.retroapi$components();
+		Map<RetroComponentType<?>, Object> map = holder.retroapi$components();
 		map.clear();
 		for (String key : keys(components)) {
 			RetroComponentType<?> type = RetroComponents.byId(key);

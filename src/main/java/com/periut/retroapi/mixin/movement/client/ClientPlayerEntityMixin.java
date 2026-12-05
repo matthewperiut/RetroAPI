@@ -73,6 +73,12 @@ abstract public class ClientPlayerEntityMixin extends PlayerEntity {
             }
         }
 
+        // Re-ask the rules: a swim carried out of the water must not become a run the sprinting rule
+        // forbids, and a rule switched off mid-sprint takes effect at once.
+        if (this.retroapi$isSprinting()) {
+            this.retroapi$setSprinting(true);
+        }
+
         if (this.retroapi$isSprinting()) {
             if (this.retroapi$isSwimming()) {
                 if (this.retroapi$shouldStopSwimSprinting(hasForwardImpulse)) {

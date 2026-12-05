@@ -2,6 +2,18 @@ package com.periut.retroapi.component;
 
 import net.minecraft.nbt.NbtCompound;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtList;
 
 /**
  * A typed, persistent piece of data that can live on an ItemStack, the beta port of
@@ -25,14 +37,14 @@ public final class RetroComponentType<T> {
 	}
 
 	private final NamespacedIdentifier id;
-	private final java.util.function.Supplier<T> defaultSupplier;
+	private final Supplier<T> defaultSupplier;
 	private final Serializer<T> serializer;
 
 	RetroComponentType(NamespacedIdentifier id, T defaultValue, Serializer<T> serializer) {
 		this(id, defaultSupplierFor(defaultValue), serializer);
 	}
 
-	RetroComponentType(NamespacedIdentifier id, java.util.function.Supplier<T> defaultSupplier,
+	RetroComponentType(NamespacedIdentifier id, Supplier<T> defaultSupplier,
 			Serializer<T> serializer) {
 		this.id = id;
 		this.defaultSupplier = defaultSupplier;
@@ -47,15 +59,15 @@ public final class RetroComponentType<T> {
 	 * of your own.
 	 */
 	@SuppressWarnings("unchecked")
-	private static <T> java.util.function.Supplier<T> defaultSupplierFor(T value) {
-		if (value instanceof java.util.List<?> list) {
-			return () -> (T) new java.util.ArrayList<>(list);
+	private static <T> Supplier<T> defaultSupplierFor(T value) {
+		if (value instanceof List<?> list) {
+			return () -> (T) new ArrayList<>(list);
 		}
-		if (value instanceof java.util.Set<?> set) {
-			return () -> (T) new java.util.LinkedHashSet<>(set);
+		if (value instanceof Set<?> set) {
+			return () -> (T) new LinkedHashSet<>(set);
 		}
-		if (value instanceof java.util.Map<?, ?> map) {
-			return () -> (T) new java.util.LinkedHashMap<>(map);
+		if (value instanceof Map<?, ?> map) {
+			return () -> (T) new LinkedHashMap<>(map);
 		}
 		return () -> value;
 	}
@@ -144,14 +156,14 @@ public final class RetroComponentType<T> {
 	};
 
 	/** An item reference (the id string), the beta stand-in for modern's item-holder components. */
-	public static final Serializer<net.minecraft.item.Item> ITEM = new Serializer<net.minecraft.item.Item>() {
-		public void write(NbtCompound nbt, String key, net.minecraft.item.Item value) {
+	public static final Serializer<Item> ITEM = new Serializer<Item>() {
+		public void write(NbtCompound nbt, String key, Item value) {
 			nbt.putInt(key, value == null ? -1 : value.id);
 		}
 
-		public net.minecraft.item.Item read(NbtCompound nbt, String key) {
+		public Item read(NbtCompound nbt, String key) {
 			int id = nbt.getInt(key);
-			return id >= 0 && id < net.minecraft.item.Item.ITEMS.length ? net.minecraft.item.Item.ITEMS[id] : null;
+			return id >= 0 && id < Item.ITEMS.length ? Item.ITEMS[id] : null;
 		}
 	};
 
@@ -176,8 +188,8 @@ public final class RetroComponentType<T> {
 	 * {@link #listOf} to keep a full INVENTORY in one component:
 	 * {@code RetroComponentType.listOf(RetroComponentType.ITEM_STACK)} is a {@code List<ItemStack>}.
 	 */
-	public static final Serializer<net.minecraft.item.ItemStack> ITEM_STACK = new Serializer<net.minecraft.item.ItemStack>() {
-		public void write(NbtCompound nbt, String key, net.minecraft.item.ItemStack value) {
+	public static final Serializer<ItemStack> ITEM_STACK = new Serializer<ItemStack>() {
+		public void write(NbtCompound nbt, String key, ItemStack value) {
 			NbtCompound sub = new NbtCompound();
 			if (value != null) {
 				sub.putInt("id", value.itemId);
@@ -188,12 +200,12 @@ public final class RetroComponentType<T> {
 			nbt.put(key, sub);
 		}
 
-		public net.minecraft.item.ItemStack read(NbtCompound nbt, String key) {
+		public ItemStack read(NbtCompound nbt, String key) {
 			NbtCompound sub = nbt.getCompound(key);
 			if (sub == null || !sub.contains("id")) {
 				return null;
 			}
-			net.minecraft.item.ItemStack stack = new net.minecraft.item.ItemStack(
+			ItemStack stack = new ItemStack(
 				sub.getInt("id"), sub.getInt("count"), sub.getInt("damage"));
 			ComponentNbt.read((RetroComponentHolder) (Object) stack, sub);
 			return stack;
@@ -206,8 +218,8 @@ public final class RetroComponentType<T> {
 	 * {@code RecordCodecBuilder}. This is how you store multi-field component data, the
 	 * fabric-docs "advanced" component (temperature + burnt) is exactly this shape.
 	 */
-	public static <T> Serializer<T> compound(java.util.function.BiConsumer<NbtCompound, T> writer,
-			java.util.function.Function<NbtCompound, T> reader) {
+	public static <T> Serializer<T> compound(BiConsumer<NbtCompound, T> writer,
+			Function<NbtCompound, T> reader) {
 		return new Serializer<T>() {
 			public void write(NbtCompound nbt, String key, T value) {
 				NbtCompound sub = new NbtCompound();
@@ -226,10 +238,10 @@ public final class RetroComponentType<T> {
 	 * equivalent of {@code Codec.list(...)}. The list rides as an nbt list of compounds,
 	 * each element written under the fixed key {@code "v"}.
 	 */
-	public static <E> Serializer<java.util.List<E>> listOf(Serializer<E> element) {
-		return new Serializer<java.util.List<E>>() {
-			public void write(NbtCompound nbt, String key, java.util.List<E> value) {
-				net.minecraft.nbt.NbtList list = new net.minecraft.nbt.NbtList();
+	public static <E> Serializer<List<E>> listOf(Serializer<E> element) {
+		return new Serializer<List<E>>() {
+			public void write(NbtCompound nbt, String key, List<E> value) {
+				NbtList list = new NbtList();
 				for (E item : value) {
 					NbtCompound entry = new NbtCompound();
 					element.write(entry, "v", item);
@@ -238,9 +250,9 @@ public final class RetroComponentType<T> {
 				nbt.put(key, list);
 			}
 
-			public java.util.List<E> read(NbtCompound nbt, String key) {
-				java.util.List<E> result = new java.util.ArrayList<>();
-				net.minecraft.nbt.NbtList list = nbt.getList(key);
+			public List<E> read(NbtCompound nbt, String key) {
+				List<E> result = new ArrayList<>();
+				NbtList list = nbt.getList(key);
 				if (list != null) {
 					for (int i = 0; i < list.size(); i++) {
 						result.add(element.read((NbtCompound) list.get(i), "v"));

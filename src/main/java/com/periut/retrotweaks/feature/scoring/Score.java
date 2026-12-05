@@ -3,6 +3,8 @@ package com.periut.retrotweaks.feature.scoring;
 import com.periut.retrotweaks.config.Config;
 
 import net.minecraft.world.World;
+import com.periut.retrotweaks.util.Players;
+import net.minecraft.entity.player.PlayerEntity;
 
 /**
  * Score tracking and the sums that turn it into a number. Ported from WhatAreYouScoring.
@@ -19,13 +21,13 @@ public final class Score {
 	 * That player's counters. Never null for a real player; the cast is safe because the mixin
 	 * that supplies the interface targets {@code PlayerEntity} itself.
 	 */
-	public static Fields of(net.minecraft.entity.player.PlayerEntity player) {
+	public static Fields of(PlayerEntity player) {
 		return ((ScoreHolder) player).retrotweaks$score();
 	}
 
 	/** The local player's counters, or a throwaway empty set on a dedicated server. */
 	public static Fields ofLocalPlayer() {
-		net.minecraft.entity.player.PlayerEntity player = com.periut.retrotweaks.util.Players.local();
+		PlayerEntity player = Players.local();
 		return player == null ? EMPTY : of(player);
 	}
 

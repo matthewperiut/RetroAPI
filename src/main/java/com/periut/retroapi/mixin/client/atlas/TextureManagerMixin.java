@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
+import com.periut.retroapi.RetroAPI;
 
 @Mixin(TextureManager.class)
 public abstract class TextureManagerMixin {
@@ -90,7 +91,7 @@ public abstract class TextureManagerMixin {
 				load(modified, textureId);
 			}
 		} catch (Exception e) {
-			e.printStackTrace();
+			RetroAPI.LOGGER.error("Could not expand the texture atlas", e);
 		}
 	}
 }

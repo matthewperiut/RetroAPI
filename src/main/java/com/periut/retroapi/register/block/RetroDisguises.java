@@ -3,6 +3,8 @@ package com.periut.retroapi.register.block;
 import net.minecraft.block.Block;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.world.BlockView;
+import com.periut.retroapi.tag.RetroBreakTarget;
+import net.minecraft.entity.player.PlayerEntity;
 
 /**
  * Resolves {@link RetroBlockDisguise} for the hooks that need it, and remembers the last few disguises to
@@ -57,7 +59,7 @@ public final class RetroDisguises {
 	 * {@link com.periut.retroapi.tag.RetroTags#mineableTools} merges the worn block's into (asking the
 	 * worn block would throw the frame's own tool away).
 	 */
-	public static float breakingDelta(net.minecraft.entity.player.PlayerEntity player, Block frame, Block worn) {
+	public static float breakingDelta(PlayerEntity player, Block frame, Block worn) {
 		float hardness = worn.getHardness();
 		if (hardness < 0.0F) {
 			return 0.0F;
@@ -80,8 +82,8 @@ public final class RetroDisguises {
 	 * block that is genuinely still standing where it was recorded.
 	 */
 	public static Block atCurrentBreak(Block block) {
-		com.periut.retroapi.tag.RetroBreakTarget target =
-			com.periut.retroapi.tag.RetroBreakTarget.currentAny(block);
+		RetroBreakTarget target =
+			RetroBreakTarget.currentAny(block);
 		if (target == null) {
 			return null;
 		}
@@ -93,8 +95,8 @@ public final class RetroDisguises {
 	 * coordinates but no world, which beta's break sound and progress hooks are.
 	 */
 	public static Block atBreakPosition(int x, int y, int z) {
-		com.periut.retroapi.tag.RetroBreakTarget target =
-			com.periut.retroapi.tag.RetroBreakTarget.currentAt(x, y, z);
+		RetroBreakTarget target =
+			RetroBreakTarget.currentAt(x, y, z);
 		return target == null ? null : at(target.world(), x, y, z);
 	}
 

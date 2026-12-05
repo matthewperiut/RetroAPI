@@ -20,6 +20,14 @@ import net.minecraft.client.option.Option;
 import org.lwjgl.input.Keyboard;
 
 import java.util.List;
+import com.periut.retroapi.achievement.AchievementPage;
+import com.periut.retrotweaks.feature.scoring.achievement.ScoreAchievements;
+import java.lang.reflect.Array;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.client.gui.screen.AchievementsScreen;
 
 /**
  * The RetroTweaks config screen: one screen class for the whole tree.
@@ -197,17 +205,17 @@ public class ConfigScreen extends ListScreen {
 	private void addWaysViewerRow(List<Row> out) {
 		// Visibility follows the setting right above this row, so re-apply it before asking what is
 		// hidden - otherwise toggling the setting would not show/hide this row until the next launch.
-		com.periut.retrotweaks.feature.scoring.achievement.ScoreAchievements.applyPageVisibility();
-		if (!com.periut.retroapi.achievement.AchievementPage.hasHiddenPages()) return;
+		ScoreAchievements.applyPageVisibility();
+		if (!AchievementPage.hasHiddenPages()) return;
 		boolean inWorld = this.minecraft != null && this.minecraft.world != null;
 		out.add(new LinkRow("WAYS Achievements", "The score pages, kept off the achievements screen",
 			inWorld ? "" : "only in a world",
 			screen -> {
 				// Built first, armed second: the screen's own constructor resets the mode, so every
 				// ordinary way in starts on the vanilla page. See AchievementsScreenMixin.
-				net.minecraft.client.gui.screen.AchievementsScreen achievements =
-					new net.minecraft.client.gui.screen.AchievementsScreen(this.minecraft.stats);
-				com.periut.retroapi.achievement.AchievementPage.setViewingHidden(true);
+				AchievementsScreen achievements =
+					new AchievementsScreen(this.minecraft.stats);
+				AchievementPage.setViewingHidden(true);
 				this.minecraft.setScreen(achievements);
 			}));
 	}
@@ -391,9 +399,9 @@ public class ConfigScreen extends ListScreen {
 		private String valueText() {
 			Object value = option.effective();
 			return switch (option.kind) {
-				case FLOAT -> String.format(java.util.Locale.ROOT, "%.2f", ((Number) value).floatValue());
+				case FLOAT -> String.format(Locale.ROOT, "%.2f", ((Number) value).floatValue());
 				// Arrays have no sensible gesture in a twelve-pixel row: read-only here, edited in the JSON.
-				case LIST -> java.lang.reflect.Array.getLength(value) + " entries";
+				case LIST -> Array.getLength(value) + " entries";
 				default -> String.valueOf(value);
 			};
 		}
@@ -505,12 +513,12 @@ public class ConfigScreen extends ListScreen {
 	 */
 	private static final class NumberModel implements SliderPopup.Model {
 		private final ConfigTree.Option option;
-		private final java.util.function.Consumer<Object> apply;
+		private final Consumer<Object> apply;
 		private final boolean deferred;
 		/** The in-progress value of a deferred drag, or null when there is none. */
 		private Object pending;
 
-		NumberModel(ConfigTree.Option option, java.util.function.Consumer<Object> apply) {
+		NumberModel(ConfigTree.Option option, Consumer<Object> apply) {
 			this.option = option;
 			this.apply = apply;
 			this.deferred = ConfigSync.isServerScoped(option);
@@ -543,7 +551,7 @@ public class ConfigScreen extends ListScreen {
 		public String display() {
 			Object value = shown();
 			return option.kind == ConfigTree.Kind.FLOAT
-				? String.format(java.util.Locale.ROOT, "%.2f", ((Number) value).floatValue())
+				? String.format(Locale.ROOT, "%.2f", ((Number) value).floatValue())
 				: String.valueOf(value);
 		}
 
@@ -573,10 +581,10 @@ public class ConfigScreen extends ListScreen {
 		private final String name;
 		private final String description;
 		private final String reason;
-		private final java.util.function.Consumer<ListScreen> action;
+		private final Consumer<ListScreen> action;
 
 		LinkRow(String name, String description, String reason,
-				java.util.function.Consumer<ListScreen> action) {
+				Consumer<ListScreen> action) {
 			this.name = name;
 			this.description = description;
 			this.reason = reason;
@@ -619,11 +627,11 @@ public class ConfigScreen extends ListScreen {
 	private static final class ToggleRow extends Row {
 		private final String name;
 		private final String description;
-		private final java.util.function.BooleanSupplier state;
+		private final BooleanSupplier state;
 		private final Runnable toggle;
 		private final String reason;
 
-		ToggleRow(String name, String description, java.util.function.BooleanSupplier state, Runnable toggle, String reason) {
+		ToggleRow(String name, String description, BooleanSupplier state, Runnable toggle, String reason) {
 			this.name = name;
 			this.description = description;
 			this.state = state;
@@ -671,14 +679,14 @@ public class ConfigScreen extends ListScreen {
 	private static final class ActionRow extends Row {
 		private final String name;
 		private final String description;
-		private final java.util.function.Supplier<String> value;
-		private final java.util.function.Consumer<ListScreen> action;
-		private final java.util.function.BooleanSupplier available;
+		private final Supplier<String> value;
+		private final Consumer<ListScreen> action;
+		private final BooleanSupplier available;
 		private final String reason;
 
-		ActionRow(String name, String description, java.util.function.Supplier<String> value,
-				java.util.function.BooleanSupplier available, String reason,
-				java.util.function.Consumer<ListScreen> action) {
+		ActionRow(String name, String description, Supplier<String> value,
+				BooleanSupplier available, String reason,
+				Consumer<ListScreen> action) {
 			this.name = name;
 			this.description = description;
 			this.value = value;
@@ -728,7 +736,7 @@ public class ConfigScreen extends ListScreen {
 			// pixels-per-point (2.0 on an untouched HiDPI window).
 			graphicsRenderScale = ApiBridge.getRenderScale();
 			out.add(new ActionRow("Render Scale", "Renders the world above or below the window's own resolution",
-				() -> String.format(java.util.Locale.ROOT, "%.2fx", graphicsRenderScale),
+				() -> String.format(Locale.ROOT, "%.2fx", graphicsRenderScale),
 				() -> true, "",
 				screen -> screen.openPopup(new SliderPopup("Render Scale", new RenderScaleModel(), null))));
 			out.add(new ActionRow("Scale Filter", "How the render is resampled to the window",
@@ -866,7 +874,7 @@ public class ConfigScreen extends ListScreen {
 
 		@Override
 		public String display() {
-			return String.format(java.util.Locale.ROOT, "%.2fx", graphicsRenderScale);
+			return String.format(Locale.ROOT, "%.2fx", graphicsRenderScale);
 		}
 
 		@Override

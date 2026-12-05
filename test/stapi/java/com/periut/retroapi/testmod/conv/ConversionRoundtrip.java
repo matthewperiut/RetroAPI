@@ -8,6 +8,12 @@ import java.io.File;
 import java.io.FileWriter;
 import java.util.ArrayList;
 import java.util.List;
+import com.periut.retroapi.client.model.RetroAtlas;
+import com.periut.retroapi.component.RetroComponents;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
+import net.modificationstation.stationapi.api.client.texture.atlas.Atlases;
 
 /**
  * The client side of the conversion round-trip, run once at the title screen (no world entered, no GUI
@@ -111,15 +117,15 @@ public final class ConversionRoundtrip {
 	/** Set a component, deep-copy, and NBT round-trip a stack - all through the live (StationAPI) holder. */
 	private static boolean runtimeComponentCheck() {
 		try {
-			net.minecraft.item.ItemStack s = new net.minecraft.item.ItemStack(net.minecraft.item.Item.STICK);
-			com.periut.retroapi.component.RetroComponents.set(s, TestMod.TEST_COUNT, 42);
-			net.minecraft.item.ItemStack copy = s.copy();
-			net.minecraft.nbt.NbtCompound nbt = new net.minecraft.nbt.NbtCompound();
+			ItemStack s = new ItemStack(Item.STICK);
+			RetroComponents.set(s, TestMod.TEST_COUNT, 42);
+			ItemStack copy = s.copy();
+			NbtCompound nbt = new NbtCompound();
 			s.writeNbt(nbt);
-			net.minecraft.item.ItemStack restored = new net.minecraft.item.ItemStack(0, 0, 0);
+			ItemStack restored = new ItemStack(0, 0, 0);
 			restored.readNbt(nbt);
-			Integer c = com.periut.retroapi.component.RetroComponents.get(copy, TestMod.TEST_COUNT);
-			Integer r = com.periut.retroapi.component.RetroComponents.get(restored, TestMod.TEST_COUNT);
+			Integer c = RetroComponents.get(copy, TestMod.TEST_COUNT);
+			Integer r = RetroComponents.get(restored, TestMod.TEST_COUNT);
 			return c != null && c == 42 && r != null && r == 42;
 		} catch (Throwable t) {
 			TestMod.LOGGER.error("[conv-roundtrip] runtime component check threw (holder not active under StationAPI?)", t);
@@ -131,8 +137,8 @@ public final class ConversionRoundtrip {
 	private static boolean modelRenderUvCheck() {
 		try {
 			int slot = TestMod.TEST_BLOCK.getTexture(0, 0);
-			double got = com.periut.retroapi.client.model.RetroAtlas.terrainU(slot, 0);
-			double expected = net.modificationstation.stationapi.api.client.texture.atlas.Atlases
+			double got = RetroAtlas.terrainU(slot, 0);
+			double expected = Atlases
 				.getTerrain().getTexture(slot).getStartU();
 			boolean ok = expected >= 0 && expected <= 1 && Math.abs(got - expected) < 1e-9;
 			if (!ok) {

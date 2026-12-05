@@ -22,6 +22,10 @@ import org.lwjgl.opengl.GL12;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import com.periut.retroapi.RetroAPI;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * The creative inventory, ported from modern's {@code CreativeModeInventoryScreen}.
@@ -390,13 +394,13 @@ public class RetroCreativeScreen extends HandledScreen {
             minecraft.textureManager.bindTexture(minecraft.textureManager.getTextureId(texture));
         } catch (final RuntimeException | LinkageError failed) {
             if (missingTextures.add(texture)) {
-                com.periut.retroapi.RetroAPI.LOGGER.error("Creative screen texture {} could not be loaded", texture, failed);
+                RetroAPI.LOGGER.error("Creative screen texture {} could not be loaded", texture, failed);
             }
         }
     }
 
     /** Reported once each, because this runs every frame. */
-    private static final java.util.Set<String> missingTextures = new java.util.HashSet<>();
+    private static final Set<String> missingTextures = new HashSet<>();
 
     /** Everything behind the slots; {@code HandledScreen} draws the slots, items and tooltips on top. */
     @Override
@@ -623,7 +627,7 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /** Set by whoever applies the early-foreground fix (RetroTweaks); RetroAPI alone never does. */
-    public static java.util.function.BooleanSupplier drawnLit = () -> false;
+    public static BooleanSupplier drawnLit = () -> false;
 
     @Override
     public void tick() {

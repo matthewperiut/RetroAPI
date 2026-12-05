@@ -1,5 +1,6 @@
 package com.periut.retrotweaks.feature.auth.profile.provider;
 
+import com.periut.retrotweaks.RetroTweaks;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.periut.retrotweaks.feature.auth.profile.GameProfile;
@@ -36,7 +37,7 @@ public interface ProfileProvider {
                 return JsonParser.parseString(response.toString()).getAsJsonObject();
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            RetroTweaks.LOGGER.debug("Request to {} failed: {}", urlString, ex.toString());
             return null;
         } finally {
             if (conn != null) {

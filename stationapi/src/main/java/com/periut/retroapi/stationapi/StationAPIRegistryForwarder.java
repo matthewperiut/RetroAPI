@@ -22,6 +22,7 @@ import net.modificationstation.stationapi.api.mod.entrypoint.EventBusPolicy;
 import net.modificationstation.stationapi.api.util.Namespace;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.periut.retroapi.achievement.event.AchievementRegistrationCallback;
 
 /**
  * StationAPI event bus entrypoint - handles texture registration and block tool/harvest overrides.
@@ -54,7 +55,7 @@ public class StationAPIRegistryForwarder {
 	public void registerAchievements(AchievementRegisterEvent event) {
 		if (achievementsForwarded) return;
 		achievementsForwarded = true;
-		com.periut.retroapi.achievement.event.AchievementRegistrationCallback.fire();
+		AchievementRegistrationCallback.fire();
 	}
 
 	@EventListener

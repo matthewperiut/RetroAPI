@@ -7,6 +7,12 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
+import com.periut.retroapi.commandblock.CommandBlocks;
+import com.periut.retroapi.entity.spawnegg.SpawnEggs;
+import com.periut.retroapi.gamerule.RetroGameRules;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Beta's own content, sorted into modern Minecraft's creative tabs.
@@ -335,14 +341,14 @@ public final class VanillaItemGroups {
         SPAWN_EGGS = RetroItemGroup.builder(id("spawn_eggs"))
             .displayName(Text.literal("Spawn Eggs"))
             .icon(() -> {
-                final Item creeperEgg = com.periut.retroapi.entity.spawnegg.SpawnEggs.icon();
+                final Item creeperEgg = SpawnEggs.icon();
                 return creeperEgg == null ? new ItemStack(Block.SPAWNER) : new ItemStack(creeperEgg);
             })
             .entries(entries -> {
                 // Modern's own contents: the spawner first, then an egg per mob. Registered late
                 // (RetroAPI's init), so this reads them when the tab is opened, never at build time.
                 entries.add(Block.SPAWNER);
-                for (final Item egg : com.periut.retroapi.entity.spawnegg.SpawnEggs.all()) {
+                for (final Item egg : SpawnEggs.all()) {
                     entries.add(egg);
                 }
             })
@@ -350,14 +356,14 @@ public final class VanillaItemGroups {
 
         OPERATOR = RetroItemGroup.builder(id("op_blocks"))
             .displayName(Text.literal("Operator Utilities"))
-            .icon(() -> new ItemStack(com.periut.retroapi.commandblock.CommandBlocks.IMPULSE == null
-                ? Block.DISPENSER : com.periut.retroapi.commandblock.CommandBlocks.IMPULSE))
+            .icon(() -> new ItemStack(CommandBlocks.IMPULSE == null
+                ? Block.DISPENSER : CommandBlocks.IMPULSE))
             .entries(entries -> {
                 // Registered late (RetroAPI's own init) so guard the nulls: a tab that throws would
                 // take the whole screen with it.
-                entries.add(com.periut.retroapi.commandblock.CommandBlocks.IMPULSE);
-                entries.add(com.periut.retroapi.commandblock.CommandBlocks.CHAIN);
-                entries.add(com.periut.retroapi.commandblock.CommandBlocks.REPEATING);
+                entries.add(CommandBlocks.IMPULSE);
+                entries.add(CommandBlocks.CHAIN);
+                entries.add(CommandBlocks.REPEATING);
                 // The spawner is modern's, but it lives on the Spawn Eggs tab there, not this one.
                 entries.add(Block.BEDROCK);
             })
@@ -382,13 +388,13 @@ public final class VanillaItemGroups {
                 // subtypes are known (beta cannot ask a block how many kinds it has); a registry walk
                 // lists each block once at metadata zero, so birch or blue wool would be unsearchable.
                 // Mods' own tabs are included on the same terms; anything in no tab is swept up below.
-                final java.util.Set<Long> listed = new java.util.LinkedHashSet<>();
+                final Set<Long> listed = new LinkedHashSet<>();
 
                 // A hidden tab is walked but not listed: its ids still go into `listed`, so the sweep
                 // below skips them too instead of moving them to the end of the search tab.
                 final boolean operatorHidden =
-                    !com.periut.retroapi.gamerule.RetroGameRules.getBoolean(
-                        com.periut.retroapi.gamerule.RetroGameRules.OPERATOR_ITEMS_TAB);
+                    !RetroGameRules.getBoolean(
+                        RetroGameRules.OPERATOR_ITEMS_TAB);
 
                 for (final RetroItemGroup group : RetroItemGroups.all()) {
                     if (group == SEARCH || group == INVENTORY) {
@@ -406,7 +412,7 @@ public final class VanillaItemGroups {
                 //
                 // "At all" matters: checking only metadata zero would re-add entries a tab deliberately
                 // omits, e.g. tall grass 0 (the unobtainable dead shrub; Natural lists 1..2).
-                final java.util.Set<Integer> anyMeta = new java.util.HashSet<>();
+                final Set<Integer> anyMeta = new HashSet<>();
                 for (final long entry : listed) {
                     anyMeta.add((int) (entry >> 32));
                 }

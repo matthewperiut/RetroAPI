@@ -10,6 +10,8 @@ import net.minecraft.client.MultiplayerInteractionManager;
 import net.minecraft.client.sound.SoundManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import com.periut.retroapi.mixin.client.InteractionManagerAccessor;
+import net.minecraft.client.Minecraft;
 
 /**
  * The tapping sound while a block is being mined (played every four ticks, separately from the
@@ -31,8 +33,8 @@ public class DisguisedMiningSoundMpMixin {
 			float volume, float pitch, Operation<Void> original, int x, int y, int z, int side) {
 		// The world comes through the accessor, not from a break record: that record is written by
 		// a different mixin on a different class and must not be relied on to have run first.
-		net.minecraft.client.Minecraft minecraft =
-			((com.periut.retroapi.mixin.client.InteractionManagerAccessor) this).retroapi$minecraft();
+		Minecraft minecraft =
+			((InteractionManagerAccessor) this).retroapi$minecraft();
 		Block worn = minecraft == null || minecraft.world == null
 			? null
 			: RetroDisguises.at(minecraft.world, x, y, z);

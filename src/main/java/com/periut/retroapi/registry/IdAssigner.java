@@ -17,6 +17,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.List;
 
 public class IdAssigner {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/IdAssigner");
@@ -71,7 +72,7 @@ public class IdAssigner {
 	 * exists on disk for datafixer world conversions.
 	 */
 	private static void assignDimensionIds(IdMap idMap) {
-		java.util.List<DimensionRegistration> dimensions = RetroDimensionRegistry.getAll();
+		List<DimensionRegistration> dimensions = RetroDimensionRegistry.getAll();
 		if (dimensions.isEmpty()) return;
 
 		Set<NamespacedIdentifier> active = new HashSet<>();

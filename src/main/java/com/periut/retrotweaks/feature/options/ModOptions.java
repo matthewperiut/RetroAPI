@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.option.Option;
 
 import org.lwjgl.input.Keyboard;
+import net.minecraft.client.util.ScreenScaler;
 
 /**
  * The video settings b1.7.3 never had, added as real entries in vanilla's {@code Option} enum.
@@ -381,8 +382,8 @@ public final class ModOptions {
 	/** Redraws the current screen after a GUI scale change so it does not sit at the old size. */
 	public static void refreshScreen(Minecraft minecraft) {
 		if (minecraft == null || minecraft.currentScreen == null) return;
-		net.minecraft.client.util.ScreenScaler scaler =
-			new net.minecraft.client.util.ScreenScaler(minecraft.options, minecraft.displayWidth, minecraft.displayHeight);
+		ScreenScaler scaler =
+			new ScreenScaler(minecraft.options, minecraft.displayWidth, minecraft.displayHeight);
 		minecraft.currentScreen.init(minecraft, scaler.getScaledWidth(), scaler.getScaledHeight());
 	}
 }

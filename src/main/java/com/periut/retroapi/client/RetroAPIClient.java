@@ -15,6 +15,30 @@ import com.periut.retroapi.client.sound.ClientSoundDedup;
 import net.ornithemc.osl.entrypoints.api.client.ClientModInitializer;
 import net.ornithemc.osl.lifecycle.api.client.MinecraftClientEvents;
 import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
+import com.periut.retroapi.biome.cubic.RetroCubicBiomes;
+import com.periut.retroapi.client.model.ModelBlockRenderer;
+import com.periut.retroapi.commands.util.NetworkingUtil;
+import com.periut.retroapi.config.ConfigNetworking;
+import com.periut.retroapi.entrypoint.RetroEntrypoints;
+import com.periut.retroapi.gamemode.CreativeSync;
+import com.periut.retroapi.gamemode.GameModeNetworking;
+import com.periut.retroapi.gamerule.RetroGameRules;
+import com.periut.retroapi.gui.RetroGuis;
+import com.periut.retroapi.gui.client.ClientGuiOpener;
+import com.periut.retroapi.gui.client.RetroGuiHandler;
+import com.periut.retroapi.gui.client.RetroGuiRegistry;
+import com.periut.retroapi.register.blockentity.BlockEntitySyncCodec;
+import com.periut.retroapi.register.blockentity.PendingBlockEntitySync;
+import com.periut.retroapi.register.rendertype.RenderType;
+import com.periut.retroapi.register.rendertype.RenderTypes;
+import com.periut.retroapi.state.RetroStates;
+import com.periut.retroapi.storage.RetroBlockData;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 
 public class RetroAPIClient implements ClientModInitializer {
 	@Override
@@ -27,52 +51,52 @@ public class RetroAPIClient implements ClientModInitializer {
 		DimensionHelper.setClientTeleporter(new ClientTeleporter());
 
 		// The client's container-GUI opener (singleplayer direct-open). Referenced only here.
-		com.periut.retroapi.gui.RetroGuis.setClientOpener(new com.periut.retroapi.gui.client.ClientGuiOpener());
+		RetroGuis.setClientOpener(new ClientGuiOpener());
 
 		// The JSON-model renderer behind the built-in retroapi:model render type. The id is
 		// registered on both sides (RenderType's static table); the renderer is client-only.
-		com.periut.retroapi.register.rendertype.RenderType.attach(
-			com.periut.retroapi.register.rendertype.RenderTypes.MODEL,
-			new com.periut.retroapi.client.model.ModelBlockRenderer());
+		RenderType.attach(
+			RenderTypes.MODEL,
+			new ModelBlockRenderer());
 
 		MinecraftClientEvents.READY.register(minecraft -> LangLoader.loadTranslations());
 
 		// The commands API's client half: the translation resolver, and the listeners for the tree,
 		// completions and rich messages a server sends.
-		com.periut.retroapi.commands.util.NetworkingUtil.registerClient();
+		NetworkingUtil.registerClient();
 
 		// Game modes as the server has them (every player's, not just this client's).
-		com.periut.retroapi.gamemode.GameModeNetworking.registerClient();
+		GameModeNetworking.registerClient();
 
 		// A server's world-scoped config values, and whether this player is allowed to change them.
-		com.periut.retroapi.config.ConfigNetworking.registerClient();
+		ConfigNetworking.registerClient();
 
 		// The creative screen's way back to the server. Registered here so the container (common
 		// code a dedicated server loads) never names a client-only class itself.
-		com.periut.retroapi.gamemode.CreativeSync.Holder.set(new com.periut.retroapi.gamemode.CreativeSync() {
+		CreativeSync.Holder.set(new CreativeSync() {
 			@Override
-			public void give(net.minecraft.item.ItemStack stack) {
-				com.periut.retroapi.gamemode.GameModeNetworking.requestCreativeItem(stack);
+			public void give(ItemStack stack) {
+				GameModeNetworking.requestCreativeItem(stack);
 			}
 
 			@Override
-			public void setSlot(int slot, net.minecraft.item.ItemStack stack) {
-				com.periut.retroapi.gamemode.GameModeNetworking.setCreativeSlot(slot, stack);
+			public void setSlot(int slot, ItemStack stack) {
+				GameModeNetworking.setCreativeSlot(slot, stack);
 			}
 		});
 
 		// Game rules as the server has them: a full set on join, single changes after that.
 		ClientPlayNetworking.registerListener(RetroAPINetworking.GAMERULE_CHANNEL, (ctx, buffer) -> {
 			int count = buffer.readVarInt();
-			java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+			Map<String, String> values = new LinkedHashMap<>();
 			for (int i = 0; i < count; i++) {
 				values.put(buffer.readString(), buffer.readString());
 			}
 			ctx.ensureOnMainThread();
 			if (count == 1) {
-				values.forEach(com.periut.retroapi.gamerule.RetroGameRules::applyFromServer);
+				values.forEach(RetroGameRules::applyFromServer);
 			} else {
-				com.periut.retroapi.gamerule.RetroGameRules.applyFromServer(values);
+				RetroGameRules.applyFromServer(values);
 			}
 		});
 
@@ -110,9 +134,9 @@ public class RetroAPIClient implements ClientModInitializer {
 			String idStr = buffer.readString();
 			int syncId = buffer.readVarInt();
 			ctx.ensureOnMainThread();
-			com.periut.retroapi.gui.client.RetroGuiHandler handler = com.periut.retroapi.gui.client.RetroGuiRegistry.get(idStr);
+			RetroGuiHandler handler = RetroGuiRegistry.get(idStr);
 			if (handler != null) {
-				net.minecraft.entity.player.PlayerEntity player = ctx.minecraft().player;
+				PlayerEntity player = ctx.minecraft().player;
 				ctx.minecraft().setScreen(handler.screenFactory().create(player, handler.inventoryFactory().create()));
 				player.currentScreenHandler.syncId = syncId;
 			}
@@ -129,7 +153,7 @@ public class RetroAPIClient implements ClientModInitializer {
 			double vy = buffer.readDouble();
 			double vz = buffer.readDouble();
 			ctx.ensureOnMainThread();
-			net.minecraft.world.World world = ctx.minecraft().world;
+			World world = ctx.minecraft().world;
 			if (world != null) {
 				world.addParticle(name, x, y, z, vx, vy, vz);
 			}
@@ -151,9 +175,9 @@ public class RetroAPIClient implements ClientModInitializer {
 			int z = buffer.readInt();
 			int index = buffer.readVarInt();
 			ctx.ensureOnMainThread();
-			net.minecraft.world.World world = ctx.minecraft().world;
+			World world = ctx.minecraft().world;
 			if (world != null) {
-				com.periut.retroapi.state.RetroStates.applySynced(world, x, y, z, index);
+				RetroStates.applySynced(world, x, y, z, index);
 			}
 		});
 
@@ -166,9 +190,9 @@ public class RetroAPIClient implements ClientModInitializer {
 			String key = buffer.readString();
 			int value = buffer.readInt();
 			ctx.ensureOnMainThread();
-			net.minecraft.world.World world = ctx.minecraft().world;
+			World world = ctx.minecraft().world;
 			if (world != null) {
-				com.periut.retroapi.storage.RetroBlockData.applySynced(world, x, y, z, key, value);
+				RetroBlockData.applySynced(world, x, y, z, key, value);
 			}
 		});
 
@@ -185,12 +209,12 @@ public class RetroAPIClient implements ClientModInitializer {
 				biomeIds[i] = buffer.readString();
 			}
 			ctx.ensureOnMainThread();
-			net.minecraft.world.World world = ctx.minecraft().world;
+			World world = ctx.minecraft().world;
 			if (world == null) {
 				return;
 			}
 			for (int i = 0; i < count; i++) {
-				com.periut.retroapi.biome.cubic.RetroCubicBiomes.applySynced(world, chunkX, cellYs[i], chunkZ, biomeIds[i]);
+				RetroCubicBiomes.applySynced(world, chunkX, cellYs[i], chunkZ, biomeIds[i]);
 			}
 		});
 
@@ -203,18 +227,18 @@ public class RetroAPIClient implements ClientModInitializer {
 			int z = buffer.readInt();
 			byte[] data = buffer.readByteArray();
 			ctx.ensureOnMainThread();
-			net.minecraft.world.World world = ctx.minecraft().world;
+			World world = ctx.minecraft().world;
 			if (world == null) {
 				return;
 			}
-			net.minecraft.block.entity.BlockEntity blockEntity = world.getBlockEntity(x, y, z);
+			BlockEntity blockEntity = world.getBlockEntity(x, y, z);
 			if (blockEntity == null) {
 				// The chunk has not landed yet, and nothing will send this again: hold it and apply
 				// it as soon as the block entity exists.
-				com.periut.retroapi.register.blockentity.PendingBlockEntitySync.stash(x, y, z, data);
+				PendingBlockEntitySync.stash(x, y, z, data);
 				return;
 			}
-			com.periut.retroapi.register.blockentity.BlockEntitySyncCodec.decode(blockEntity, data);
+			BlockEntitySyncCodec.decode(blockEntity, data);
 			world.setBlocksDirty(x, y, z, x, y, z);
 		});
 
@@ -229,7 +253,7 @@ public class RetroAPIClient implements ClientModInitializer {
 			float volume = buffer.readFloat();
 			float pitch = buffer.readFloat();
 			ctx.ensureOnMainThread();
-			net.minecraft.world.World world = ctx.minecraft().world;
+			World world = ctx.minecraft().world;
 			if (world != null && !ClientSoundDedup.consumeIfRecentlyPlayed(sound, x, y, z)) {
 				ClientSoundDedup.applyingBridgedSound = true;
 				try {
@@ -241,6 +265,6 @@ public class RetroAPIClient implements ClientModInitializer {
 		});
 
 		// The `retroapi-client` entrypoint, last, so everything mods may touch exists.
-		com.periut.retroapi.entrypoint.RetroEntrypoints.invokeClient();
+		RetroEntrypoints.invokeClient();
 	}
 }

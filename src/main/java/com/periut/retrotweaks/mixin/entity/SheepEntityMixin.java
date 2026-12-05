@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import java.util.Random;
 
 /** Punching sheep for wool, and white-only sheep. From BetaTweaks and UniTweaks. */
 @Mixin(SheepEntity.class)
@@ -34,7 +35,7 @@ public abstract class SheepEntityMixin {
 		if (self.world.isRemote) return;
 
 		setSheared(true);
-		java.util.Random random = self.world.random;
+		Random random = self.world.random;
 		int count = 2 + random.nextInt(3);
 		for (int i = 0; i < count; i++) {
 			ItemEntity wool = self.dropItem(new ItemStack(Block.WOOL.id, 1, getColor()), 1.0F);

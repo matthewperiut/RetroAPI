@@ -24,6 +24,9 @@ import org.apache.logging.log4j.Logger;
 
 import java.io.*;
 import java.util.*;
+import com.periut.retroapi.component.ComponentNbt;
+import com.periut.retroapi.component.RetroComponentHolder;
+import net.minecraft.nbt.NbtDouble;
 
 public class InventorySidecar {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/InventorySidecar");
@@ -334,8 +337,8 @@ public class InventorySidecar {
 
 				ItemStack stack = new ItemStack(numericId, count, damage);
 				// Restore data components saved alongside id/count/damage.
-				com.periut.retroapi.component.ComponentNbt.read(
-					(com.periut.retroapi.component.RetroComponentHolder) (Object) stack, entry);
+				ComponentNbt.read(
+					(RetroComponentHolder) (Object) stack, entry);
 
 				// Temporarily null out world to prevent markDirty from triggering
 				// recursive chunk loading during restore (b1.8+ markDirty accesses world)
@@ -389,23 +392,23 @@ public class InventorySidecar {
 
 				ItemStack stack = new ItemStack(numericId, count, damage);
 				// Restore data components saved with the dropped item.
-				com.periut.retroapi.component.ComponentNbt.read(
-					(com.periut.retroapi.component.RetroComponentHolder) (Object) stack, itemTag);
+				ComponentNbt.read(
+					(RetroComponentHolder) (Object) stack, itemTag);
 
 				// Read position from entity NBT
 				NbtList posList = entityNbt.getList("Pos");
-				double ex = ((net.minecraft.nbt.NbtDouble) posList.get(0)).value;
-				double ey = ((net.minecraft.nbt.NbtDouble) posList.get(1)).value;
-				double ez = ((net.minecraft.nbt.NbtDouble) posList.get(2)).value;
+				double ex = ((NbtDouble) posList.get(0)).value;
+				double ey = ((NbtDouble) posList.get(1)).value;
+				double ez = ((NbtDouble) posList.get(2)).value;
 
 				ItemEntity itemEntity = new ItemEntity(world, ex, ey, ez, stack);
 
 				// Restore motion if present
 				if (entityNbt.contains("Motion")) {
 					NbtList motionList = entityNbt.getList("Motion");
-					itemEntity.velocityX = ((net.minecraft.nbt.NbtDouble) motionList.get(0)).value;
-					itemEntity.velocityY = ((net.minecraft.nbt.NbtDouble) motionList.get(1)).value;
-					itemEntity.velocityZ = ((net.minecraft.nbt.NbtDouble) motionList.get(2)).value;
+					itemEntity.velocityX = ((NbtDouble) motionList.get(0)).value;
+					itemEntity.velocityY = ((NbtDouble) motionList.get(1)).value;
+					itemEntity.velocityZ = ((NbtDouble) motionList.get(2)).value;
 				}
 
 				// Restore age and pickup delay

@@ -11,6 +11,8 @@ import com.periut.retroapi.network.RetroAPINetworking;
 import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 
 /**
  * The command block editor, ported from modern's {@code CommandBlockEditScreen} and its abstract
@@ -64,7 +66,7 @@ public class CommandBlockScreen extends Screen {
 
     @Override
     public void init() {
-        org.lwjgl.input.Keyboard.enableRepeatEvents(true);
+        Keyboard.enableRepeatEvents(true);
         buttons.clear();
 
         readFromBlock();
@@ -259,7 +261,7 @@ public class CommandBlockScreen extends Screen {
     public void onMouseEvent() {
         super.onMouseEvent();
 
-        final int wheel = org.lwjgl.input.Mouse.getEventDWheel();
+        final int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
             suggestor.mouseScrolled(wheel > 0 ? 1 : -1);
         }
@@ -270,7 +272,7 @@ public class CommandBlockScreen extends Screen {
         renderBackground();
 
         if (selecting) {
-            if (org.lwjgl.input.Mouse.isButtonDown(0)) {
+            if (Mouse.isButtonDown(0)) {
                 commandField.click(mouseX - fieldTextX(), true);
             } else {
                 selecting = false;
@@ -310,7 +312,7 @@ public class CommandBlockScreen extends Screen {
 
     @Override
     public void removed() {
-        org.lwjgl.input.Keyboard.enableRepeatEvents(false);
+        Keyboard.enableRepeatEvents(false);
     }
 
     @Override

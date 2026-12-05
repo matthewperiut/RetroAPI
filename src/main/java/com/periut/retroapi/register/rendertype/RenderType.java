@@ -4,6 +4,8 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Registry for block render types using flattened identifiers.
@@ -32,7 +34,7 @@ import java.util.Map;
 public final class RenderType {
 	private static final Map<NamespacedIdentifier, Integer> idMap = new LinkedHashMap<>();
 	private static final Map<Integer, CustomBlockRenderer> renderers = new LinkedHashMap<>();
-	private static final java.util.Set<Integer> flatItems = new java.util.HashSet<>();
+	private static final Set<Integer> flatItems = new HashSet<>();
 	private static int nextId = 19;
 
 	static {

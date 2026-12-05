@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * A small JSON reader/writer (Minecraft b1.7.3 ships no JSON library). Handles the subset a config
@@ -223,7 +224,7 @@ public final class Json {
 		if (value instanceof Float || value instanceof Double) {
 			double d = ((Number) value).doubleValue();
 			// Keep whole floats readable ("0.0" not "0"), but never emit scientific notation.
-			out.append(d == Math.rint(d) && Math.abs(d) < 1e15 ? String.format(java.util.Locale.ROOT, "%.1f", d) : Double.toString(d));
+			out.append(d == Math.rint(d) && Math.abs(d) < 1e15 ? String.format(Locale.ROOT, "%.1f", d) : Double.toString(d));
 			return;
 		}
 		if (value instanceof Number n) { out.append(n.longValue()); return; }

@@ -21,6 +21,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import com.periut.retrotweaks.RetroTweaks;
 
 /**
  * The real, persistent multiplayer server list. From MojangFix's "Enable Multiplayer Server
@@ -81,7 +82,7 @@ public class MultiplayerScreen extends Screen {
 		try (DataInputStream in = new DataInputStream(new FileInputStream(serversFile))) {
 			this.serversList = ServerData.load(NbtIo.read(in).getList("servers"));
 		} catch (IOException e) {
-			e.printStackTrace();
+			RetroTweaks.LOGGER.error("Could not read servers.dat", e);
 		}
 	}
 
@@ -172,7 +173,7 @@ public class MultiplayerScreen extends Screen {
 		try (DataOutputStream out = new DataOutputStream(new FileOutputStream(new File(Minecraft.getRunDirectory(), "servers.dat")))) {
 			NbtIo.write(compound, out);
 		} catch (IOException e) {
-			e.printStackTrace();
+			RetroTweaks.LOGGER.error("Could not write servers.dat", e);
 		}
 	}
 

@@ -97,7 +97,7 @@ public class PlayerDimensionSidecar {
 		entry.putFloat("pitch", pitch);
 		players.add(entry);
 		root.put("players", players);
-		persist(f, root);
+		SidecarIo.persist(f, root, LOGGER);
 	}
 
 	/** Drop any recorded modded dimension for a player (they are back in a vanilla dimension). */
@@ -107,7 +107,7 @@ public class PlayerDimensionSidecar {
 		NbtCompound root = root(f);
 		if (!root.contains("players")) return;
 		root.put("players", without(root, name));
-		persist(f, root);
+		SidecarIo.persist(f, root, LOGGER);
 	}
 
 	/** The recorded modded dimension + position for a player, or {@code null} if none. */
@@ -141,13 +141,5 @@ public class PlayerDimensionSidecar {
 			}
 		}
 		return result;
-	}
-
-	private static void persist(File f, NbtCompound root) {
-		try {
-			SidecarIo.writeAsync(f, SidecarIo.snapshot(root));
-		} catch (IOException e) {
-			LOGGER.error("Failed to snapshot {}", f, e);
-		}
 	}
 }

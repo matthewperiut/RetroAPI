@@ -60,9 +60,7 @@ public final class RetroTagKey {
 	@Override
 	public boolean equals(Object o) {
 		if (this == o) return true;
-		if (!(o instanceof RetroTagKey)) return false;
-		RetroTagKey other = (RetroTagKey) o;
-		return category.equals(other.category) && path.equals(other.path);
+		return o instanceof RetroTagKey other && category.equals(other.category) && path.equals(other.path);
 	}
 
 	@Override

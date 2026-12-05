@@ -118,11 +118,6 @@ final class RetroDataSidecar {
 			return;
 		}
 
-		File file = new File(worldDir, "retroapi/" + FILE_NAME);
-		try {
-			SidecarIo.writeAsync(file, SidecarIo.snapshot(root));
-		} catch (IOException e) {
-			LOGGER.error("Failed to snapshot {}", file, e);
-		}
+		SidecarIo.persist(new File(worldDir, "retroapi/" + FILE_NAME), root, LOGGER);
 	}
 }

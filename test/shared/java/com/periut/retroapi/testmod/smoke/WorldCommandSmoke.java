@@ -9,7 +9,7 @@ package com.periut.retroapi.testmod.smoke;
  * all, exactly as the client-typed creative check did to the server. Sided code lives in a class only
  * that side ever names.
  */
-final class WorldCommandSmoke {
+public final class WorldCommandSmoke {
 	private WorldCommandSmoke() {
 	}
 
@@ -63,6 +63,45 @@ final class WorldCommandSmoke {
 			world, new com.periut.retroapi.commands.Position(x + 0.5, y, z + 0.5));
 	}
 
+	/** What the last run of the old-API test command was handed. */
+	static String[] legacyParameters;
+
+	/** A command written against the old Retro Commands API, registered by TestMod. */
+	public static final class LegacyEcho implements com.periut.retrocommands.api.Command {
+		@Override
+		public void command(com.periut.retrocommands.util.SharedCommandSource source, String[] parameters) {
+			legacyParameters = parameters;
+			source.sendFeedback("echo");
+		}
+
+		@Override
+		public String name() {
+			return "legacyecho";
+		}
+
+		@Override
+		public void manual(com.periut.retrocommands.util.SharedCommandSource source) {
+		}
+	}
+
+	/** The old Retro Commands API still registers working commands, and its mod id still answers. */
+	static void legacyCommands() {
+		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("retrocommands")) {
+			throw new IllegalStateException("the retrocommands mod id is not provided");
+		}
+		net.minecraft.world.World world = serverWorld();
+		com.periut.retroapi.commands.RetroCommandManager manager =
+			com.periut.retroapi.commands.RetroCommandManager.getInstance();
+		if (world == null || manager == null) {
+			throw new IllegalStateException("no world or no command manager on the server");
+		}
+		legacyParameters = null;
+		manager.execute(sourceAt(world, 0, 70, 0), "legacyecho one two");
+		if (!java.util.Arrays.equals(legacyParameters, new String[] {"legacyecho", "one", "two"})) {
+			throw new IllegalStateException("old-API command got " + java.util.Arrays.toString(legacyParameters));
+		}
+	}
+
 	/** {@code /setblock} and {@code /fill} actually change the world they are pointed at. */
 	static void commands() {
 		net.minecraft.world.World world = serverWorld();
@@ -72,9 +111,11 @@ final class WorldCommandSmoke {
 			throw new IllegalStateException("no world or no command manager on the server");
 		}
 
-		final int baseX = 64;
+		// Anchored to spawn: only the spawn area is guaranteed loaded on a dedicated server, and
+		// setBlock on an unloaded chunk silently does nothing.
+		final int baseX = world.getSpawnPos().x;
 		final int baseY = 70;
-		final int baseZ = 64;
+		final int baseZ = world.getSpawnPos().z;
 		for (int x = 0; x < 4; x++) {
 			for (int y = 0; y < 3; y++) {
 				for (int z = 0; z < 4; z++) {
@@ -125,9 +166,10 @@ final class WorldCommandSmoke {
 			throw new IllegalStateException("no world, or command blocks never registered");
 		}
 
-		final int x = 80;
+		// Near spawn for the same reason as commands(), offset so the two do not overlap.
+		final int x = world.getSpawnPos().x + 16;
 		final int y = 70;
-		final int z = 80;
+		final int z = world.getSpawnPos().z + 16;
 		final int targetY = y + 3;
 
 		for (int i = 0; i < 4; i++) {

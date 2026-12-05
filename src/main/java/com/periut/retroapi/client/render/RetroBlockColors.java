@@ -46,7 +46,7 @@ public final class RetroBlockColors {
 
 	private static int sampleColormap(BlockView world, int x, int z, boolean grass) {
 		if (world == null) {
-			return grass ? 0x48B518 : 0x48B518;
+			return 0x48B518;
 		}
 		net.minecraft.world.biome.source.BiomeSource source = world.getBiomeSource();
 		source.getBiomesInArea(x, z, 1, 1);

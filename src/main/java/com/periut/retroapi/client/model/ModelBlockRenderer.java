@@ -3,6 +3,7 @@ package com.periut.retroapi.client.model;
 import com.periut.retroapi.client.render.RetroBlockColors;
 import com.periut.retroapi.register.rendertype.BlockRenderContext;
 import com.periut.retroapi.register.rendertype.CustomBlockRenderer;
+import com.periut.retroapi.state.RetroStates;
 import net.minecraft.block.Block;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.world.BlockView;
@@ -25,8 +26,7 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 		if (table == null) {
 			return false;
 		}
-		int index = ctx.getState().getIndex();
-		List<BlockstateLoader.WeightedList> units = table.forState(index);
+		List<BlockstateLoader.WeightedList> units = table.forState(ctx.getState().getIndex());
 		if (units.isEmpty()) {
 			return false;
 		}
@@ -37,14 +37,12 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 		Tessellator tessellator = ctx.tesselator();
 		RetroBlockColors.Provider tint = RetroBlockColors.get(block);
 
-		// While a block is being mined, the world renderer re-renders it with the crack
-		// sprite as a texture override; honoring it draws the breaking animation over the
-		// model's own geometry, exactly like vanilla shapes.
+		// While mined, the world renderer re-renders the block with the crack sprite as a
+		// texture override; honoring it draws the breaking animation over the model geometry.
 		int override = ((com.periut.retroapi.mixin.client.BlockRenderManagerAccessor) ctx.getBlockRenderer())
 			.retroapi$getTextureOverride();
 
-		boolean smooth = com.periut.retroapi.register.rendertype.BlockRenderContext.isSmoothLighting()
-			&& override < 0;
+		boolean smooth = BlockRenderContext.isSmoothLighting() && override < 0;
 
 		for (BlockstateLoader.WeightedList unit : units) {
 			RetroBakedModel baked = unit.pick(seed).baked();
@@ -64,12 +62,10 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 
 				int slot = override >= 0 ? override : quad.texture.id;
 
-				// Lighting is driven by the quad's GEOMETRIC face for every shaded quad,
-				// cullface or not, exactly like the lit-face pipeline custom render types
-				// use: smooth lighting samples the vanilla AO corners (bilinearly
-				// interpolated for partial faces), flat lighting takes the neighbor cell
-				// maxed with the center. Mixing free quads onto a different rule made
-				// model blocks visibly darker than their lit-face siblings.
+				// Every shaded quad, cullface or not, is lit by its GEOMETRIC face, like the
+				// lit-face pipeline of custom render types (smooth: vanilla AO corners, bilinearly
+				// interpolated; flat: neighbor cell maxed with center). A separate rule for free
+				// quads makes model blocks visibly darker than their lit-face siblings.
 				float[] corners = (smooth && baked.ambientOcclusion && quad.shade)
 					? smoothCorners(block, world, x, y, z, quad.lightFace)
 					: null;
@@ -162,17 +158,8 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 		if (!quad.shade) {
 			return center;
 		}
-		int nx = x, ny = y, nz = z;
-		switch (quad.lightFace) {
-			case 0: ny--; break;
-			case 1: ny++; break;
-			case 2: nz--; break;
-			case 3: nz++; break;
-			case 4: nx--; break;
-			case 5: nx++; break;
-		}
-		float neighbor = block.getLuminance(world, nx, ny, nz);
-		return Math.max(neighbor, center);
+		int[] n = FACE_NORMAL_OFFSETS[quad.lightFace];
+		return Math.max(block.getLuminance(world, x + n[0], y + n[1], z + n[2]), center);
 	}
 
 	/** Vanilla-style coordinate hash: stable, decorrelated, no Math.random. */
@@ -181,10 +168,6 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 		seed = seed * seed * 42317861L + seed * 11L;
 		return seed >> 16;
 	}
-
-	private static final float[][] FACE_NORMALS = {
-		{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0},
-	};
 
 	/**
 	 * Inventory/hand form: the baked model at full brightness with per-face shading,
@@ -196,17 +179,16 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 		if (table == null) {
 			return;
 		}
-		// Metadata 0 renders the block's DEFAULT state, not raw index 0: for multipart
-		// blocks like walls, index 0 (every property at its first value) often applies
-		// no parts at all and would draw nothing in the inventory. Nonzero metadata
+		// Metadata 0 renders the DEFAULT state, not raw index 0: for multipart blocks like
+		// walls, index 0 often applies no parts and would draw nothing. Nonzero metadata
 		// still selects meta subtypes (the RetroMetaBlockItem pattern).
 		int index = metadata == 0
-			? com.periut.retroapi.state.RetroStates.getDefault(block).getIndex()
-			: com.periut.retroapi.state.RetroStates.fromIndex(block, metadata & 15).getIndex();
+			? RetroStates.getDefault(block).getIndex()
+			: RetroStates.fromIndex(block, metadata & 15).getIndex();
 		List<BlockstateLoader.WeightedList> units = table.forState(index);
 		if (units.isEmpty()) {
-			// Belt and braces: an empty state falls back to the default state's parts.
-			units = table.forState(com.periut.retroapi.state.RetroStates.getDefault(block).getIndex());
+			// An empty state falls back to the default state's parts.
+			units = table.forState(RetroStates.getDefault(block).getIndex());
 		}
 		Tessellator tessellator = Tessellator.INSTANCE;
 		RetroBlockColors.Provider tint = RetroBlockColors.get(block);
@@ -214,11 +196,10 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 		for (BlockstateLoader.WeightedList unit : units) {
 			RetroBakedModel baked = unit.options.get(0).baked();
 			for (RetroBakedModel.BakedQuad quad : baked.quads) {
-				// GL lighting shades item-form geometry from the normals (exactly like the
-				// vanilla cube path, which sets only normals); baking FACE_SHADES into the
-				// vertex colors on top of that double-applies the shading and items render
-				// noticeably darker than their placed siblings. Color is only set for tint.
-				float[] normal = FACE_NORMALS[quad.lightFace];
+				// GL lighting shades item-form geometry from the normals (like the vanilla cube
+				// path); also baking FACE_SHADES into vertex colors would double-shade and
+				// darken items. Color is only set for tint.
+				int[] normal = FACE_NORMAL_OFFSETS[quad.lightFace];
 				tessellator.startQuads();
 				tessellator.normal(normal[0], normal[1], normal[2]);
 				if (quad.tintIndex >= 0 && tint != null) {

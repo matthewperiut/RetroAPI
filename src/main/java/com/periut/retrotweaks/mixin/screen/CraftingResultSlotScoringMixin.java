@@ -1,11 +1,7 @@
 /*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
- *
- * The source mod listened for StationAPI's ItemUsedInCraftingEvent, which does not exist without
- * StationAPI. CraftingResultSlot#onTakeItem is the vanilla call site the event was firing from:
- * every recipe result grab lands here, on both the crafting table and the 2x2 player grid, so it
- * is the correct one-mixin replacement for that listener.
+ * Ported from WhatAreYouScoring by Telvarost; the scoring rules are unchanged.
+ * CraftingResultSlot#onTakeItem stands in for StationAPI's ItemUsedInCraftingEvent: every recipe
+ * result grab lands here, on both the crafting table and the 2x2 player grid.
  */
 package com.periut.retrotweaks.mixin.screen;
 
@@ -20,14 +16,14 @@ import net.minecraft.screen.slot.CraftingResultSlot;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Fills in the bow/arrow, misc and armour crafting bitfields for the 404 challenge score (up to
- * 138 points), which without this hook are never assigned from gameplay. From WhatAreYouScoring's
- * {@code ItemUsedInCraftingListener}.
+ * 138 points). From WhatAreYouScoring's {@code ItemUsedInCraftingListener}.
  */
 @Mixin(CraftingResultSlot.class)
 public abstract class CraftingResultSlotScoringMixin {
@@ -58,100 +54,56 @@ public abstract class CraftingResultSlotScoringMixin {
 			}
 		}
 
+		int id = stack.itemId;
+
 		if (0x003F != retrotweaks$s.MISC_CRAFTING_BITFIELD) {
-			if (stack.itemId == Block.LAPIS_BLOCK.id) {
-				retrotweaks$s.MISC_CRAFTING_BITFIELD |= 0x0001;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Block.IRON_BLOCK.id) {
-				retrotweaks$s.MISC_CRAFTING_BITFIELD |= 0x0002;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Block.GOLD_BLOCK.id) {
-				retrotweaks$s.MISC_CRAFTING_BITFIELD |= 0x0004;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Block.DIAMOND_BLOCK.id) {
-				retrotweaks$s.MISC_CRAFTING_BITFIELD |= 0x0008;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Block.JACK_O_LANTERN.id) {
-				retrotweaks$s.MISC_CRAFTING_BITFIELD |= 0x0010;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.BREAD.id) {
-				retrotweaks$s.MISC_CRAFTING_BITFIELD |= 0x0020;
+			int bit = retrotweaks$miscBit(id);
+			if (bit != 0) {
+				retrotweaks$s.MISC_CRAFTING_BITFIELD |= bit;
 				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
 				return;
 			}
 		}
 
 		if (0xFFFF != retrotweaks$s.ARMOR_CRAFTING_BITFIELD) {
-			if (stack.itemId == Item.LEATHER_HELMET.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0008;
+			int bit = retrotweaks$armorBit(id);
+			if (bit != 0) {
+				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= bit;
 				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.LEATHER_CHESTPLATE.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0004;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.LEATHER_LEGGINGS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0002;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.LEATHER_BOOTS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0001;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.IRON_HELMET.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0080;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.IRON_CHESTPLATE.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0040;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.IRON_LEGGINGS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0020;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.IRON_BOOTS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0010;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.GOLDEN_HELMET.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0800;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.GOLDEN_CHESTPLATE.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0400;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.GOLDEN_LEGGINGS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0200;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.GOLDEN_BOOTS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x0100;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.DIAMOND_HELMET.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x8000;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.DIAMOND_CHESTPLATE.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x4000;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.DIAMOND_LEGGINGS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x2000;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
-			} else if (stack.itemId == Item.DIAMOND_BOOTS.id) {
-				retrotweaks$s.ARMOR_CRAFTING_BITFIELD |= 0x1000;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, this.player.world);
-				return;
 			}
 		}
+	}
+
+	@Unique
+	private static int retrotweaks$miscBit(int id) {
+		if (id == Block.LAPIS_BLOCK.id) return 0x0001;
+		if (id == Block.IRON_BLOCK.id) return 0x0002;
+		if (id == Block.GOLD_BLOCK.id) return 0x0004;
+		if (id == Block.DIAMOND_BLOCK.id) return 0x0008;
+		if (id == Block.JACK_O_LANTERN.id) return 0x0010;
+		if (id == Item.BREAD.id) return 0x0020;
+		return 0;
+	}
+
+	/** One nibble per material (leather, iron, gold, diamond); within it helmet is the high bit. */
+	@Unique
+	private static int retrotweaks$armorBit(int id) {
+		if (id == Item.LEATHER_HELMET.id) return 0x0008;
+		if (id == Item.LEATHER_CHESTPLATE.id) return 0x0004;
+		if (id == Item.LEATHER_LEGGINGS.id) return 0x0002;
+		if (id == Item.LEATHER_BOOTS.id) return 0x0001;
+		if (id == Item.IRON_HELMET.id) return 0x0080;
+		if (id == Item.IRON_CHESTPLATE.id) return 0x0040;
+		if (id == Item.IRON_LEGGINGS.id) return 0x0020;
+		if (id == Item.IRON_BOOTS.id) return 0x0010;
+		if (id == Item.GOLDEN_HELMET.id) return 0x0800;
+		if (id == Item.GOLDEN_CHESTPLATE.id) return 0x0400;
+		if (id == Item.GOLDEN_LEGGINGS.id) return 0x0200;
+		if (id == Item.GOLDEN_BOOTS.id) return 0x0100;
+		if (id == Item.DIAMOND_HELMET.id) return 0x8000;
+		if (id == Item.DIAMOND_CHESTPLATE.id) return 0x4000;
+		if (id == Item.DIAMOND_LEGGINGS.id) return 0x2000;
+		if (id == Item.DIAMOND_BOOTS.id) return 0x1000;
+		return 0;
 	}
 }

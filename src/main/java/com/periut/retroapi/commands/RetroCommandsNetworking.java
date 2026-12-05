@@ -9,8 +9,6 @@ public class RetroCommandsNetworking {
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "op"), true, false);
 	public static final NamespacedIdentifier PLAYERS_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "players"), true, false);
-	public static final NamespacedIdentifier DISABLED_CHANNEL =
-		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "disabled"), true, false);
 
 	/** The server's command tree, sent once a player has joined and again whenever their rights change. */
 	public static final NamespacedIdentifier COMMANDS_CHANNEL =

@@ -111,14 +111,9 @@ public final class RetroBakedModel {
 					rotateQuadY(quad);
 				}
 
-				// uvlock re-derives UVs from world-space position, which must happen for
-				// EVERY uvlock face, not just rotated ones. A multipart block like a wall
-				// mixes rotated parts (the connecting arms) with non-rotated parts (the
-				// post, and the straight-through arm at rotation 0). If only the rotated
-				// parts were relocked, the non-rotated ones kept their element-relative
-				// UV and disagreed by the element's offset, the wall's +x faces looked
-				// shifted ~8px against each other. Relocking all uvlock faces makes them
-				// share one world-aligned mapping.
+				// uvlock relocks EVERY face, not just rotated ones: a multipart block (a wall)
+				// mixes rotated and non-rotated parts, and they must share one world-aligned
+				// mapping or their textures disagree by the element's offset.
 				if (uvlock) {
 					relockUvs(quad);
 				}
@@ -164,24 +159,13 @@ public final class RetroBakedModel {
 	}
 
 	/**
-	 * uvlock: re-derives each vertex's UV from its final world-space position, using the
-	 * same face projection {@code deriveUv} uses for unrotated elements (down/up: u = x,
-	 * v = z; z faces: u = x, v = 16 - y; x faces: u = z, v = 16 - y). The texture stays
-	 * put while the geometry rotates underneath it.
+	 * uvlock: re-derives each vertex's UV from its final position through the shared
+	 * world-aligned projection ({@code RetroFaceUv}), so the texture stays put while the
+	 * geometry rotates and shapes drawn through different paths line their textures up.
 	 */
 	private static void relockUvs(BakedQuad quad) {
-		// The texture must read the same on a rotated face as on a non-rotated one. The
-		// trick is that the base bake derives UVs from the ELEMENT bounds, so the "back"
-		// faces (north, east) count their horizontal axis DOWN from the element's far
-		// edge. Block-relative coords (0-16) only match that when the element is centred;
-		// on an off-center piece like a wall segment (z 0-8) the +x face came out shifted
-		// by 8. So for those two faces we project u against the quad's OWN extent
-		// (min+max-pos), which reproduces the element-relative result on any geometry.
 		float[] uv = new float[2];
 		for (int v = 0; v < 4; v++) {
-			// Shared projection (see RetroFaceUv): one world-aligned mapping used by both
-			// the model path here and, eventually, the vanilla face renderers, so a wall
-			// and a stair drawn through different paths still line their textures up.
 			com.periut.retroapi.client.texture.RetroFaceUv.project(
 				quad.lightFace,
 				quad.positions[v * 3] * 16.0f,

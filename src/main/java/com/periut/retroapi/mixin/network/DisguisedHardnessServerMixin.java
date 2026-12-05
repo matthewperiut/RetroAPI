@@ -15,21 +15,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * Dedicated-server half of the disguised breaking speed. See {@code DisguisedHardnessMpMixin}, which is
  * the same redirect on the client's interaction manager.
  *
- * <p>Without this the two sides disagree about how long a disguised block takes, and a dedicated server
- * is the only place that disagreement is visible: the client mines a stone-clad frame at stone speed and
- * a dirt-clad one at dirt speed, while the server times both against the frame's own hardness. Break a
- * frame clad in something soft and it finishes on the client and then sits there, unbroken, until the
- * server's own much longer timer runs out - the block is being mined twice, at two speeds, and the slower
- * one wins.
+ * <p>Without this the server times a disguised block against the frame's own hardness while the client
+ * uses the worn block's, so a break finishes on the client and then waits out the server's timer.
  *
- * <p>The server asks the same question in three places and all three need the same answer. Two are the
- * shortcuts that skip the timer entirely - the instant break on the first click, and the 0.7 threshold
- * that lets a fast break finish early - and the third is the timer itself, which is the one that decides
- * when the block actually goes. Redirecting only some of them would trade a delay for a block that
- * breaks at the wrong moment, so all three are here.
- *
- * <p>Only the position differs between them: the two click handlers are told where the player is digging,
- * while the per-tick update has to read the dig it already has in progress.
+ * <p>The server asks in three places and all three need the same answer: the instant break on the first
+ * click, the 0.7 threshold that lets a fast break finish early, and the tick timer itself. Only the
+ * position differs: the click handlers are told where the player is digging, the per-tick update reads
+ * the dig in progress.
  */
 @Mixin(ServerPlayerInteractionManager.class)
 public class DisguisedHardnessServerMixin {

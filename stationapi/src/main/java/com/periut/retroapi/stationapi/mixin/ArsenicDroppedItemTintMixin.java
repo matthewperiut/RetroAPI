@@ -21,15 +21,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * The tweaks half's dropped/pickup sprite tint, re-applied inside arsenic's replacement renderer.
  *
  * <p>{@code mixin.client.render.DroppedItemTintMixin} cannot run under StationAPI - arsenic
- * {@code @Overwrite}s the method it targets - so short grass and ferns lost their green for the half
- * second they were being collected. Arsenic draws a dropped item one of two ways: an item with a
- * working JSON model goes through the baked-model path, where the item-colour registry answers (see
+ * {@code @Overwrite}s the method it targets. Arsenic draws a dropped item one of two ways: an item with
+ * a working JSON model goes through the baked-model path, where the item-colour registry answers (see
  * {@code compat.stationapi.StationApiItemColors}); anything else falls back to {@code renderVanilla},
- * whose flat-sprite branch is a port of beta's. There the colour sits behind the same
- * {@code useCustomDisplayColor} flag (the dyed-leather gate, always false for the entity renderer) and
- * even opened computes {@code Item.getColorMultiplier}, which {@code BlockItem} never overrides - so a
- * tall-grass stack answers white and the sprite draws in whatever {@code glColor} is current, which
- * during a pickup is the flat grey the particle set from the block's luminance.
+ * whose flat-sprite branch is a port of beta's. There the colour sits behind the
+ * {@code useCustomDisplayColor} flag (always false for the entity renderer) and even opened computes
+ * {@code Item.getColorMultiplier}, which {@code BlockItem} never overrides - so a tall-grass stack
+ * draws in whatever {@code glColor} is current (flat grey during a pickup).
  *
  * <p>Three injections, matching the non-StationAPI fix exactly: open the flag for a stack
  * {@link ItemTint} has a colour for, feed that colour through the {@code getColorMultiplier} call, and
@@ -37,17 +35,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <h2>Why it lives here and not beside its twin</h2>
  *
- * <p>It used to, targeting arsenic by string with {@code remap = false} so the tweaks half would not
- * need StationAPI on its compile classpath - which forced the two Minecraft members named above to be
- * written as raw intermediary by hand, and a hand-written intermediary name is only correct for ONE
- * toolchain. They were babric's ({@code class_92.field_1707}, {@code class_124.method_440}), so on the
- * Ornithe build - whose runtime namespace is calamus gen2, {@code net/minecraft/unmapped/C_...} -
- * neither name existed and the tint was never applied. In this module the real class is on the compile
- * classpath, so both members are ordinary mapped references that loom remaps per toolchain, and the
- * whole question goes away.
- *
- * <p>This module is also a better gate than the mixin plugin's {@code STATIONAPI_ONLY_MIXINS} check:
- * the mod it belongs to is only loaded when StationAPI is installed, so there is nothing to skip.
+ * <p>Here arsenic and Minecraft are on the compile classpath, so the targets are ordinary mapped
+ * references that loom remaps per toolchain. Do not move it to the tweaks half with string targets and
+ * {@code remap = false}: hand-written intermediary names are only correct for ONE toolchain (babric vs
+ * Ornithe). This module is also only loaded when StationAPI is installed, so no runtime gate is needed.
  */
 @Mixin(ArsenicItemRenderer.class)
 public class ArsenicDroppedItemTintMixin {

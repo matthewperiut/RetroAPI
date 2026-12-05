@@ -43,27 +43,13 @@ public class EntitySummonArgumentType implements ArgumentType<String> {
     @Override
     public String parse(final StringReader reader) throws CommandSyntaxException {
         final int start = reader.getCursor();
-        final String token = readToken(reader);
+        final String token = ItemArgumentType.readToken(reader);
         final String resolved = EntityIds.resolve(token);
         if (resolved == null) {
             reader.setCursor(start);
             throw UNKNOWN_ENTITY.createWithContext(reader, token);
         }
         return resolved;
-    }
-
-    /**
-     * Brigadier's own unquoted-string reader stops at a colon, which is what made a suggested
-     * {@code mymod:moa} unusable the moment it was accepted: the parse saw {@code mymod}, found no
-     * such entity, and failed on an id the completion had just offered. Every other namespaced
-     * argument here reads its token the same way (see {@link ItemArgumentType}).
-     */
-    private static String readToken(final StringReader reader) {
-        final int start = reader.getCursor();
-        while (reader.canRead() && (StringReader.isAllowedInUnquotedString(reader.peek()) || reader.peek() == ':')) {
-            reader.skip();
-        }
-        return reader.getString().substring(start, reader.getCursor());
     }
 
     public static Class<? extends Entity> classOf(final String betaId) {

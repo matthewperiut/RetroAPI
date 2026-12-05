@@ -21,8 +21,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * <p>Reporting the block as air for the placement check is enough: vanilla then treats the click as
  * a placement rather than a use, and every other rule (reach, replaceability) is untouched.
  *
- * <p>The blacklist is block ids rather than StationAPI identifiers, so it needs no API. Ids are what
- * the config file already holds for the disabled-dimensions list.
+ * <p>The blacklist holds block ids rather than StationAPI identifiers, so it needs no API.
  */
 @Mixin(InteractionManager.class)
 public class InteractionManagerMixin {

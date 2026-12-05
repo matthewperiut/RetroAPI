@@ -17,16 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Restores a block's FULL state when its item is placed.
  *
- * <p>An item stack carries block data in its damage value, and vanilla feeds that straight into
- * {@code world.setBlock}, which only has the 4-bit metadata nibble to put it in. So a RetroAPI block with
- * more than 16 states - whose extra bits live in the region sidecar - lost everything above the nibble the
- * moment it was broken and replaced: it dropped a stack that knew its state (see
- * {@code BlockDropStateMixin}) and then placed a block that did not.
- *
- * <p>This closes the round trip: after vanilla places the block, the stack's damage is decoded as a
- * flattened state index and written back through {@link RetroStates}, nibble and sidecar together. Only
- * blocks with an explicit state definition are touched, so vanilla blocks (and RetroAPI blocks that just
- * use plain metadata) behave exactly as before.
+ * <p>An item stack carries block data in its damage value, and vanilla feeds that into
+ * {@code world.setBlock}, which only keeps the 4-bit metadata nibble; a block with more than 16 states
+ * would lose its sidecar bits on break-and-replace (the drop side is {@code BlockDropStateMixin}).
+ * So after vanilla places the block, the stack's damage is decoded as a flattened state index and
+ * written back through {@link RetroStates}. Only blocks with an explicit state definition are touched.
  */
 @Mixin(BlockItem.class)
 public abstract class BlockItemStateMixin {

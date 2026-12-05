@@ -18,12 +18,9 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 /**
  * Fire spread rate, endless fire, and fire scorching grass. From BetaTweaks and MiscTweaks.
  *
- * <p>Fire ages by one every tick; at age 15 it dies. Forcing newly spread fire back to age 0 is
- * what makes it burn forever.
- *
- * <p>Reworked: BetaTweaks redirected the block placement and returned {@code false} unconditionally,
- * so with "infinite fire spread" switched OFF the redirect swallowed the call and fire stopped
- * spreading at all. Here the original call always happens; only the metadata changes.
+ * <p>Fire ages by one every tick and dies at age 15; forcing newly spread fire back to age 0
+ * makes it burn forever. The original setBlock call must always happen (only the metadata
+ * changes), or fire stops spreading with the option off.
  */
 @Mixin(FireBlock.class)
 public abstract class FireBlockMixin extends Block {

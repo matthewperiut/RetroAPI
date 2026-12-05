@@ -5,12 +5,11 @@ import net.ornithemc.osl.core.api.events.Event;
 
 /**
  * Fired once per block entity, the first time it ticks in a world - i.e. after its NBT has been read AND
- * after it has been attached to a world, which is the pass beta simply does not have.
+ * after it has been attached to a world.
  *
  * <p>{@code readNbt} runs while the chunk is still being deserialized: the block entity has no world yet,
  * its neighbors may not exist, and touching the world from there either NPEs or reads a half-built chunk.
- * The usual workaround was a hand-rolled "did I initialize yet?" boolean in every block entity. This is
- * that boolean, once, for everyone:
+ * This replaces a hand-rolled "did I initialize yet?" boolean in every block entity:
  *
  * <pre>
  * BlockEntityLoadedCallback.EVENT.register(be -&gt; {

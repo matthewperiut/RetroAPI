@@ -66,10 +66,9 @@ public final class CommandBlocks {
      *                first frame only - beta cannot animate an arbitrary block texture.
      */
     private static Block register(final NamespacedIdentifier id, final String texture) {
-        // NOT the AUTO_ID sentinel: BlockWithEntity's constructor writes BLOCKS_WITH_ENTITY[id] using
-        // the raw parameter, before Block's constructor has resolved the sentinel into a real slot, so
-        // the sentinel reaches an array index and throws. Allocating up front is what a BlockWithEntity
-        // subclass has to do.
+        // NOT the AUTO_ID sentinel: BlockWithEntity's constructor indexes BLOCKS_WITH_ENTITY[id] with
+        // the raw parameter before Block's constructor resolves the sentinel, and throws. A
+        // BlockWithEntity subclass has to allocate up front.
         return RetroBlockAccess.of(new CommandBlock(RetroBlockAccess.allocateId()))
             .sounds(Block.STONE_SOUND_GROUP)
             // Modern's command block cannot be broken in survival and is only obtainable by command;

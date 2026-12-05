@@ -7,13 +7,11 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 /**
  * Vanilla's own jump impulse, reachable from outside the class that declares it.
  *
- * <p>{@code jump()} is protected on {@code LivingEntity}, and a mixin can only {@code @Shadow} what its
- * target class <em>declares</em> - so a mixin on {@code ClientPlayerEntity} cannot shadow it, however
- * plainly the player inherits it. Same reason {@code EntityAccessor} exists for {@code fallDistance}.
+ * <p>{@code jump()} is protected on {@code LivingEntity}, and a mixin can only {@code @Shadow} what
+ * its target class <em>declares</em>, so a mixin on {@code ClientPlayerEntity} cannot shadow it.
  *
- * <p>Calling the real method rather than setting a velocity by hand keeps the sprint-jump boost and
- * anything else a mod has done to jumping, which is what modern's flight toggle gets from
- * {@code jumpFromGround()}.
+ * <p>Calling the real method rather than setting a velocity keeps the sprint-jump boost and anything
+ * a mod has done to jumping.
  */
 @Mixin(LivingEntity.class)
 public interface LivingEntityJumpInvoker {

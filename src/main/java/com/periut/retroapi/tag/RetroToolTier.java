@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -28,10 +27,7 @@ import java.util.Map;
  * {@code RetroTags.addToTag(RetroToolTier.IRON.needsTag(), block)}.</p>
  *
  * <h2>Adding a tier</h2>
- * This used to be an enum, which made the five built-in tiers the only tiers that could ever exist: a
- * mod adding bronze between stone and iron, or mithril above diamond, had nowhere to put it and had to
- * pick the nearest vanilla tier and lose the distinction. It is a registry now, and the built-in tiers
- * are ordinary entries in it:
+ * Tiers are a registry, and the built-in ones are ordinary entries in it:
  *
  * <pre>
  * public static final RetroToolTier BRONZE =
@@ -44,8 +40,8 @@ import java.util.Map;
  * {@code needs_<name>_tool} tag they answer to. Register from your {@code initRetro()}, before anything
  * queries tags.
  *
- * <p>Being a class rather than an enum, this can no longer be used in a {@code switch} or an
- * {@code EnumSet}; compare with {@link #isAtLeast} or read {@link #getLevel()} instead.
+ * <p>This is a class, not an enum: no {@code switch} or {@code EnumSet}; compare with
+ * {@link #isAtLeast} or read {@link #getLevel()} instead.
  */
 public final class RetroToolTier {
 
@@ -56,9 +52,8 @@ public final class RetroToolTier {
 	 * not even the implicit WOOD one that any tool-requiring block demands.
 	 *
 	 * <p>This is what a {@link Dynamic}/{@link Contextual} declaration returns to say "this tool cannot
-	 * harvest THIS block", which {@code null} cannot express: {@code null} means "no opinion, fall
-	 * through to the next declaration", and falling through lands on WOOD, so a lambda had no way to
-	 * refuse. A drill bit that only bites certain ores is
+	 * harvest THIS block" ({@code null} means "no opinion, fall through to the next declaration", which
+	 * ends at WOOD). A drill bit that only bites certain ores is
 	 * {@code .tier((stack, block, player) -> isOre(block) ? DIAMOND : NONE)}.
 	 *
 	 * <p>It does not stop a block being broken by hand - a block that needs no tool never consults a
@@ -119,7 +114,7 @@ public final class RetroToolTier {
 		return Collections.unmodifiableCollection(new ArrayList<>(BY_NAME.values()));
 	}
 
-	/** Every registered tier, in registration order. Kept for code written against the old enum. */
+	/** Every registered tier, in registration order, as an array (enum-style). */
 	public static RetroToolTier[] values() {
 		return BY_NAME.values().toArray(new RetroToolTier[0]);
 	}
@@ -133,7 +128,7 @@ public final class RetroToolTier {
 	 * Computes a tool's tier from the actual stack, for tools whose tier is not fixed: e.g. a
 	 * multi-tool that levels up with use, or one whose tier rides its damage/NBT. Declare one with
 	 * {@code RetroItemAccess.tier(stack -> ...)}; it is consulted per-harvest, so the answer can change
-	 * at runtime. Return any {@link RetroToolTier}. This is the "dynamically picking the tier" hook.
+	 * at runtime.
 	 */
 	@FunctionalInterface
 	public interface Dynamic {
@@ -141,11 +136,10 @@ public final class RetroToolTier {
 	}
 
 	/**
-	 * A tier that also sees WHAT is being mined and WHO is mining it - the missing half of {@link Dynamic},
-	 * which only got the stack and so could not express "diamond-tier on stone, wood-tier on everything
-	 * else", a drill bit that only bites certain ores, or a tool that is weaker in the nether. Declared
-	 * with {@code RetroItemAccess.tier((stack, block, player) -> ...)} and consulted per harvest, ahead of
-	 * the stack-only and static forms.
+	 * A tier that also sees WHAT is being mined and WHO is mining it: "diamond-tier on stone, wood-tier
+	 * on everything else", a drill bit that only bites certain ores, a tool that is weaker in the nether.
+	 * Declared with {@code RetroItemAccess.tier((stack, block, player) -> ...)} and consulted per harvest,
+	 * ahead of the stack-only and static forms.
 	 *
 	 * <pre>
 	 * RetroItemAccess.of(this).tier((stack, block, player) -&gt; {
@@ -167,10 +161,9 @@ public final class RetroToolTier {
 	/**
 	 * A tier that also sees WHERE the block is, so it can read that block's state.
 	 *
-	 * <p>{@link Contextual} gets the {@code Block}, which is the block TYPE - every state of a block is
-	 * the same {@code Block} object, so "diamond-tier on lit ore, wood-tier on unlit" was not expressible.
-	 * Beta's harvest hooks genuinely do not carry a position, so RetroAPI captures the block the player is
-	 * currently breaking (see {@code RetroBreakTarget}) and hands it over here.
+	 * <p>{@link Contextual} only gets the block TYPE, which is the same object for every state. Beta's
+	 * harvest hooks carry no position, so RetroAPI captures the block the player is currently breaking
+	 * (see {@code RetroBreakTarget}) and hands it over here.
 	 *
 	 * <pre>
 	 * RetroItemAccess.of(this).tier((stack, block, player, world, x, y, z) -&gt; {
@@ -338,12 +331,5 @@ public final class RetroToolTier {
 	@Override
 	public String toString() {
 		return this.name;
-	}
-
-	/** Every registered tier as a list, ordered by level then registration. */
-	static List<RetroToolTier> ordered() {
-		List<RetroToolTier> list = new ArrayList<>(BY_NAME.values());
-		list.sort((a, b) -> Integer.compare(a.level, b.level));
-		return list;
 	}
 }

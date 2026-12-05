@@ -123,7 +123,7 @@ public final class FillCommand {
     }
 
     /** What modern's {@code destroyBlock} does, spelled out: tell the block, then drop its items. */
-    private static void destroy(final World world, final int x, final int y, final int z) {
+    static void destroy(final World world, final int x, final int y, final int z) {
         final int id = world.getBlockId(x, y, z);
         final Block old = id > 0 && id < Block.BLOCKS.length ? Block.BLOCKS[id] : null;
         if (old == null) {

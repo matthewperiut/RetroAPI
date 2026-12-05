@@ -15,10 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * A sound when a tool or piece of armour breaks. From UniTweaks (More Sounds).
  *
- * <p>Uses {@code random.break}, which ships with the game's resources, rather than the custom sound
- * UniTweaks bundled - RetroTweaks adds no assets, so a sound it cannot supply would simply be silent.
- * The "falling pipe" joke variant needed such an asset; its config toggle did nothing and has been
- * removed rather than left dead - see PORT_STATUS.md.
+ * <p>Uses vanilla's {@code random.break} rather than the custom sound UniTweaks bundled:
+ * RetroTweaks adds no assets, so that one would be silent.
  */
 @Mixin(ItemStack.class)
 public class MoreSoundsMixin {

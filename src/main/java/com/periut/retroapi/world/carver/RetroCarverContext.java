@@ -7,11 +7,9 @@ import net.minecraft.world.World;
  * What a {@link RetroCarver} gets handed: the chunk being generated, its raw block array, and the few
  * derived facts every carver needs.
  *
- * <p>The block array is the whole point of carving at this stage. It is the chunk before it is a chunk -
- * no lighting, no heightmap, no block entities, nothing registered with the world - so writing to it is
- * a plain array store with no side effects, no neighbour notifications, and no risk of recursively
- * re-entering generation. The same edit made later through {@code world.setBlock} costs light updates
- * and re-renders per block.
+ * <p>The block array is the chunk before it is a chunk - no lighting, no heightmap, nothing registered
+ * with the world - so writing to it is a plain array store with no side effects, no neighbour
+ * notifications, and no risk of recursively re-entering generation.
  *
  * <p>Coordinates are <b>chunk-local</b>: x and z in 0-15, y in 0-127.
  */
@@ -118,11 +116,9 @@ public final class RetroCarverContext {
 	/**
 	 * The topmost <b>solid</b> block Y in a column - air and fluids do not count.
 	 *
-	 * <p>This, and specifically not the heightmap or the sea level, is what a cave carver has to measure
-	 * depth against. Beta's heightmap counts water (it tracks light opacity), so under an ocean it
-	 * reports the water surface, and a carver that trusted it would happily open a hole in the sea floor
-	 * and drain the ocean into the caves. Measuring from the solid top protects land and sea floor with
-	 * the same rule.
+	 * <p>This, not the heightmap or sea level, is what a cave carver must measure depth against: beta's
+	 * heightmap counts water, so under an ocean a carver trusting it would open the sea floor and drain
+	 * the ocean into the caves.
 	 *
 	 * @return the Y of the highest solid block, or -1 for a column with none
 	 */

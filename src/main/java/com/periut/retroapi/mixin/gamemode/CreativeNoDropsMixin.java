@@ -13,10 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Breaking a block in creative drops nothing, as in modern.
  *
- * <p>{@code Block.afterBreak} is the one method both sides run after a block is mined and is where
- * beta drops the items, so cancelling it there covers the client's own break path and the server's
- * {@code tryBreakBlock} alike - and leaves every other kind of break (explosions, {@code /setblock
- * destroy}, a piston) dropping normally, because none of them come through here with a player.
+ * <p>{@code Block.afterBreak} is where beta drops the items and both sides run it after a player
+ * mines a block, so this covers the client's break path and the server's {@code tryBreakBlock} alike.
+ * Breaks without a player (explosions, {@code /setblock destroy}, pistons) still drop normally.
  */
 @Mixin(Block.class)
 public class CreativeNoDropsMixin {

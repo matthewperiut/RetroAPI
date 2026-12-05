@@ -12,29 +12,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Stops the item-pickup animation drawing before the entity renderers know where their textures are.
  *
- * <p>{@code PickupParticle.render} draws the collected item through
- * {@code EntityRenderDispatcher.INSTANCE}, and the only thing that ever fills that dispatcher's
- * {@code textureManager} in is {@code WorldRenderer.renderEntities} - which skips it entirely for the
- * first two frames of a world:
+ * <p>{@code PickupParticle.render} draws through {@code EntityRenderDispatcher.INSTANCE}, whose
+ * {@code textureManager} is only set by {@code WorldRenderer.renderEntities} - which skips that for
+ * the first two frames of a world ({@code entityRenderCooldown}), while {@code GameRenderer} renders
+ * particles regardless. A pickup particle alive in those frames (e.g. a mod handing items over on
+ * join) would crash in {@code EntityRenderer.bindTexture}.
  *
- * <pre>
- * if (this.entityRenderCooldown &gt; 0) {
- *     this.entityRenderCooldown--;
- * } else {
- *     ...INSTANCE.init(this.world, this.textureManager, ...);
- * </pre>
- *
- * <p>{@code GameRenderer} calls {@code particleManager.renderLit} on the line after, cooldown or not,
- * so a pickup particle alive in either of those frames renders through a dispatcher whose
- * {@code textureManager} is still null and takes the game down inside {@code EntityRenderer.bindTexture}.
- *
- * <p>Vanilla can only reach this by picking an item up within two frames of a world appearing, which
- * is not a thing a player can do - but a mod that hands items over on join does it every single time.
- *
- * <p>Skipping the draw rather than initialising the dispatcher here: the frames in question are the
- * ones where the world is not on screen yet, this particle lives for three ticks, and any of it that
- * is missed is behind a loading screen. Guessing at an initialisation {@code WorldRenderer} has
- * deliberately deferred would be a much larger claim than the bug needs.
+ * <p>The draw is skipped rather than the dispatcher initialised early: those frames are behind the
+ * loading screen anyway.
  */
 @Mixin(PickupParticle.class)
 public class PickupParticleReadyMixin {

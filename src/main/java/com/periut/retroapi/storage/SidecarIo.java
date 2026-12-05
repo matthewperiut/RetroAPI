@@ -21,16 +21,15 @@ import java.util.zip.GZIPOutputStream;
 /**
  * Asynchronous, crash-safe persistence for all sidecar files.
  *
- * <p><b>Why async:</b> b1.7.3 single-player autosaves every few seconds on the main thread; gzipping
- * a multi-megabyte region sidecar inline froze the game on every autosave. The NBT tree is not
- * thread-safe (it keeps being mutated by chunk saves), so {@link #snapshot} serializes it to a raw
- * byte[] on the caller's thread - cheap, no compression - and the expensive gzip + disk write runs
- * on a single background thread. One thread keeps writes to the same file ordered (FIFO).
+ * <p><b>Why async:</b> b1.7.3 single-player autosaves every few seconds on the main thread, and
+ * gzipping a multi-megabyte region sidecar inline freezes the game. The NBT tree is not thread-safe
+ * (chunk saves keep mutating it), so {@link #snapshot} serializes it to a raw byte[] on the caller's
+ * thread and the expensive gzip + disk write runs on a single background thread, which keeps writes
+ * to the same file ordered (FIFO).
  *
- * <p><b>Why atomic:</b> writing straight to the target file truncates it first; a crash mid-write
- * left a torn gzip that failed to load, resetting the region to empty - entire regions of modded
- * blocks "became air". Every write here goes to a {@code .tmp} sibling and is atomically renamed
- * over the target, so on disk there is only ever the old complete file or the new complete file.
+ * <p><b>Why atomic:</b> writing straight to the target truncates it first, and a crash mid-write
+ * leaves a torn gzip that resets the region to empty. Every write goes to a {@code .tmp} sibling
+ * and is atomically renamed over the target, so on disk there is only ever a complete file.
  *
  * <p>{@link #drain()} blocks until the queue is empty - called on world switch
  * ({@code SidecarManager.flush}) and from a JVM shutdown hook so a normal quit never loses
@@ -63,6 +62,15 @@ public final class SidecarIo {
 		return bytes.toByteArray();
 	}
 
+	/** Snapshots {@code root} and queues the write; a snapshot failure is logged, not thrown. */
+	static void persist(File file, NbtCompound root, Logger logger) {
+		try {
+			writeAsync(file, snapshot(root));
+		} catch (IOException e) {
+			logger.error("Failed to snapshot {}", file, e);
+		}
+	}
+
 	/** Queue an atomic gzip write of a snapshot. Returns immediately. */
 	public static void writeAsync(File file, byte[] payload) {
 		EXECUTOR.execute(() -> writeNow(file, payload));
@@ -70,8 +78,8 @@ public final class SidecarIo {
 
 	/**
 	 * Gzip the snapshot to {@code <file>.tmp} and atomically rename it over {@code file}.
-	 * Output is byte-identical to {@code NbtIo.writeCompressed}, so files stay interchangeable
-	 * with the old synchronous writers and with {@code NbtIo.readCompressed}.
+	 * Output is byte-identical to {@code NbtIo.writeCompressed}, so files stay readable by
+	 * {@code NbtIo.readCompressed}.
 	 */
 	public static void writeNow(File file, byte[] payload) {
 		try {

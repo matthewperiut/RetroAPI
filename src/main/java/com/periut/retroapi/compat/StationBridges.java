@@ -8,8 +8,7 @@ import org.apache.logging.log4j.Logger;
  * Holds the active {@link StationBridge}. When the optional {@code retroapi-stationapi} mod is present, its
  * implementation ({@code com.periut.retroapi.stationapi.StationBridgeImpl}) is loaded reflectively on first
  * use - by class name, so core never references a StationAPI-dependent type. When it is absent (the default),
- * a {@link NoopStationBridge} is used. All core call sites already gate on
- * {@code FabricLoader.isModLoaded("stationapi")}, so the no-op methods are never actually invoked.
+ * a {@link NoopStationBridge} is used.
  *
  * <p>Reflective lazy init (rather than an entrypoint that pushes the impl in) keeps this free of any mod
  * load-order assumption: the impl resolves the first time core asks for it, which is always after Fabric has

@@ -54,7 +54,6 @@ public class BlockVoxelShapeMixin {
                 if (!retroapi$containsInXYPlane(box, eastVec)) eastVec = null;
                 if (!retroapi$containsInXYPlane(box, westVec)) westVec = null;
 
-
                 Vec3d hitPos = null;
                 if (northVec != null && (hitPos == null || startPos.distanceTo(northVec) < startPos.distanceTo(hitPos))) {
                     hitPos = northVec;
@@ -99,28 +98,16 @@ public class BlockVoxelShapeMixin {
 
     @Unique
     private boolean retroapi$containsInYZPlane(Box box, Vec3d vec3d) {
-        if (vec3d == null) {
-            return false;
-        } else {
-            return vec3d.y >= box.minY && vec3d.y <= box.maxY && vec3d.z >= box.minZ && vec3d.z <= box.maxZ;
-        }
+        return vec3d != null && vec3d.y >= box.minY && vec3d.y <= box.maxY && vec3d.z >= box.minZ && vec3d.z <= box.maxZ;
     }
 
     @Unique
     private boolean retroapi$containsInXZPlane(Box box, Vec3d vec3d) {
-        if (vec3d == null) {
-            return false;
-        } else {
-            return vec3d.x >= box.minX && vec3d.x <= box.maxX && vec3d.z >= box.minZ && vec3d.z <= box.maxZ;
-        }
+        return vec3d != null && vec3d.x >= box.minX && vec3d.x <= box.maxX && vec3d.z >= box.minZ && vec3d.z <= box.maxZ;
     }
 
     @Unique
     private boolean retroapi$containsInXYPlane(Box box, Vec3d vec3d) {
-        if (vec3d == null) {
-            return false;
-        } else {
-            return vec3d.x >= box.minX && vec3d.x <= box.maxX && vec3d.y >= box.minY && vec3d.y <= box.maxY;
-        }
+        return vec3d != null && vec3d.x >= box.minX && vec3d.x <= box.maxX && vec3d.y >= box.minY && vec3d.y <= box.maxY;
     }
 }

@@ -9,16 +9,11 @@ import net.ornithemc.osl.core.api.events.Event;
  * <p>Mirrors {@link com.periut.retroapi.register.block.event.BlockRegistrationCallback}, with one
  * difference that matters: <b>a listener added after the event has already fired runs immediately.</b>
  *
- * <p>That is not a nicety. Without StationAPI, {@code RetroAPI.init} fires this itself, after the
- * {@code retroapi} entrypoint has given every mod its chance to listen - so the order is fixed and
- * obvious. With StationAPI, registration belongs to StationAPI and this is fired from ITS achievement
- * event instead ({@code StationAPIRegistryForwarder}), whose position relative to RetroAPI's own init
- * is decided by two mod loaders' entrypoint ordering and is not ours to assume. Lose that race and the
- * old behaviour was silent: every mod's achievements simply never registered, on exactly the installs
- * that had StationAPI. Replaying for late listeners makes the outcome the same whichever order the two
- * happen to run in.
- *
- * <p>Registration therefore happens exactly once per listener, either way.
+ * <p>Without StationAPI, {@code RetroAPI.init} fires this itself, after the {@code retroapi} entrypoint.
+ * With StationAPI it is fired from StationAPI's achievement event instead
+ * ({@code StationAPIRegistryForwarder}), whose position relative to RetroAPI's own init is not ours to
+ * assume. Replaying for late listeners makes the outcome the same whichever order the two run in, and
+ * registration happens exactly once per listener either way.
  */
 public class AchievementRegistrationCallback {
 	public static final Event<Runnable> EVENT = Event.runnable();

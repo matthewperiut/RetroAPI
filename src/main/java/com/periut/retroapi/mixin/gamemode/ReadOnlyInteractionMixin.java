@@ -13,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Adventure and spectator may not place blocks.
  *
  * <p>Hung on the item's own use rather than on either interaction manager: there is one of those per
- * side and they disagree about method names, while every placement in the game - hand, dispenser,
- * command - funnels through here.
+ * side with differing method names, while every placement funnels through here.
  */
 @Mixin(net.minecraft.item.BlockItem.class)
 public class ReadOnlyInteractionMixin {

@@ -13,17 +13,13 @@ import java.util.List;
 /**
  * Reads mouse movement straight from the device instead of from the desktop cursor. From UniTweaks.
  *
- * <p>The cursor the window sees has already been through the OS: pointer acceleration, DPI scaling
- * and any desktop smoothing are baked in, and the value is clamped to whole screen pixels. Reading
- * the device through JInput gives the raw counts, so aim is linear and sub-pixel movement is not
- * thrown away.
+ * <p>The cursor the window sees has already been through the OS (pointer acceleration, DPI scaling,
+ * clamping to whole pixels). Reading the device through JInput gives the raw counts, so aim is linear
+ * and sub-pixel movement is kept.
  *
- * <p>A polling thread is used because JInput has no callback - the device has to be asked. It sleeps
- * a millisecond between polls when active and a full second when not, so the cost when the option is
- * off is nothing worth measuring.
+ * <p>JInput has no callback, so a thread polls the device every millisecond while active.
  *
- * <p>Unlike UniTweaks this never writes to chat. Everything it has to say goes to the log; a mouse
- * setting is not worth interrupting the game for, which is exactly what was asked for.
+ * <p>Unlike UniTweaks this never writes to chat; everything it has to say goes to the log.
  */
 public final class RawInput {
 

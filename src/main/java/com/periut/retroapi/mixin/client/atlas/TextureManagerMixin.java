@@ -1,9 +1,11 @@
 package com.periut.retroapi.mixin.client.atlas;
 
 import com.periut.retroapi.client.texture.AtlasExpander;
+import com.periut.retroapi.client.texture.RetroAnimatedTexture;
 import net.minecraft.client.resource.pack.TexturePack;
 import net.minecraft.client.resource.pack.TexturePacks;
 import net.minecraft.client.texture.TextureManager;
+import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -53,23 +55,21 @@ public abstract class TextureManagerMixin {
 	}
 
 	/**
-	 * Drives RetroAPI's atlas animators alongside vanilla's dynamic textures. RetroAPI
-	 * uploads its animated sprites itself (exact slot offsets, sprite-size aware) instead
-	 * of riding vanilla's DynamicTexture loop, whose upload math hardcodes 16px sprites
-	 * and the 256px atlas. See RetroAnimatedTexture for the full reasoning.
+	 * Drives RetroAPI's atlas animators, which upload themselves rather than ride vanilla's
+	 * DynamicTexture loop (its math hardcodes 16px sprites and the 256px atlas; see RetroAnimatedTexture).
 	 */
 	@Inject(method = "tick", at = @At("RETURN"))
 	private void retroapi$tickAnimations(CallbackInfo ci) {
 		if (retroapi$terrainTextureId != -1 && !AtlasExpander.terrainAnimators.isEmpty()) {
-			org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, retroapi$terrainTextureId);
-			for (com.periut.retroapi.client.texture.RetroAnimatedTexture animator : AtlasExpander.terrainAnimators) {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, retroapi$terrainTextureId);
+			for (RetroAnimatedTexture animator : AtlasExpander.terrainAnimators) {
 				animator.tick();
 				animator.upload();
 			}
 		}
 		if (retroapi$itemsTextureId != -1 && !AtlasExpander.itemAnimators.isEmpty()) {
-			org.lwjgl.opengl.GL11.glBindTexture(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, retroapi$itemsTextureId);
-			for (com.periut.retroapi.client.texture.RetroAnimatedTexture animator : AtlasExpander.itemAnimators) {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D, retroapi$itemsTextureId);
+			for (RetroAnimatedTexture animator : AtlasExpander.itemAnimators) {
 				animator.tick();
 				animator.upload();
 			}

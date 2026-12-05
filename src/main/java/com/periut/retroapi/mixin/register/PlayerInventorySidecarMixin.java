@@ -18,12 +18,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * ({@code readNbt} HEAD, before vanilla parses it) - same slot if free, else the next free main
  * slot; items whose mod is missing (or with no free slot) stay in the sidecar for a later load.
  *
- * <p>Same embed-into-loading philosophy as {@code PlayerDimensionMixin}: vanilla's own code paths
- * parse the restored entries, so behavior is exactly as if they had always been in the file. The
- * in-place {@code retroapi:id} stamps alone were not vanilla-proof for player inventories: vanilla
- * play culls count-0 ghost stacks and vanilla saves drop the custom keys, destroying the items.
- * Old saves with in-place stamps still load (ItemStackMixin resolves them) and migrate to the
- * sidecar on their first save here.
+ * <p>Vanilla's own code paths parse the restored entries, so behavior is exactly as if they had
+ * always been in the file. In-place {@code retroapi:id} stamps alone are not vanilla-proof for
+ * player inventories (vanilla play culls count-0 ghost stacks and vanilla saves drop the custom
+ * keys). Old saves with in-place stamps still load (ItemStackMixin resolves them) and migrate to
+ * the sidecar on their first save here.
  *
  * <p>Disabled under StationAPI (it owns item flattening there).
  */

@@ -58,27 +58,21 @@ abstract public class PlayerEntityMixin extends LivingEntity implements EntitySw
     public void onAttack(Entity target, CallbackInfo ci) {
         PlayerEntity player = (PlayerEntity) (Object) this;
 
-        // Check if the player is sprinting
+        // A sprinting attack knocks back harder and ends the sprint.
         if (((EntitySprinting) (Object) player).isSprinting()) {
-            // Apply sprinting effect: Increase knockback
             applyKnockback(player, target);
-
-            // Optionally: Stop sprinting after the attack
             ((EntitySprinting) (Object) player).setSprinting(false);
         }
     }
 
     @Unique
     private void applyKnockback(PlayerEntity player, Entity target) {
-        // Basic knockback calculation based on sprinting
-        float knockbackStrength = 1.2F; // You can adjust this value for more/less knockback
+        float knockbackStrength = 1.2F;
         double xKnockback = -MathHelper.sin(player.yaw * ((float) Math.PI / 180F)) * knockbackStrength;
         double zKnockback = MathHelper.cos(player.yaw * ((float) Math.PI / 180F)) * knockbackStrength;
-
-        // Apply knockback to the target entity
         target.addVelocity(xKnockback, 0.1, zKnockback);
 
-        // Reduce player's velocity slightly (to simulate loss of momentum after sprinting attack)
+        // The attacker loses some momentum.
         player.velocityX *= 0.6;
         player.velocityZ *= 0.6;
     }
@@ -136,14 +130,11 @@ abstract public class PlayerEntityMixin extends LivingEntity implements EntitySw
             return;
         }
 
-        if (!this.retroapi$fitsWhileSwimming()) {
+        if (!this.retroapi$fits(SWIMMING_WIDTH, SWIMMING_HEIGHT)) {
             return;
         }
 
-        boolean swimPose = this.isSwimming();
-        if (!swimPose && !this.retroapi$fitsWhileStanding()) {
-            swimPose = true;
-        }
+        boolean swimPose = this.isSwimming() || !this.retroapi$fits(STANDING_WIDTH, STANDING_HEIGHT);
 
         if (swimPose != this.retroapi$swimPose) {
             this.retroapi$setSwimPose(swimPose);
@@ -180,16 +171,6 @@ abstract public class PlayerEntityMixin extends LivingEntity implements EntitySw
                 this.x + width / 2.0F, feetY + height, this.z + width / 2.0F);
         // Entity.move keeps y in step with the box this way; do the same so the eye does not drift.
         this.y = this.boundingBox.minY + this.standingEyeHeight - this.cameraOffset;
-    }
-
-    @Unique
-    private boolean retroapi$fitsWhileSwimming() {
-        return this.retroapi$fits(SWIMMING_WIDTH, SWIMMING_HEIGHT);
-    }
-
-    @Unique
-    private boolean retroapi$fitsWhileStanding() {
-        return this.retroapi$fits(STANDING_WIDTH, STANDING_HEIGHT);
     }
 
     /** Player.canPlayerFitWithinBlocksAndEntitiesWhen, for a pose of the given size. */

@@ -17,14 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Tints the item held in your hand, for the blocks vanilla forgets - tall grass and ferns.
  *
- * <p>{@code renderItem} splits on {@code BlockRenderManager.isSideLit}: a full cube is handed to the
- * block renderer, which multiplies by {@code Block.getColor}; everything else is extruded from a flat
- * sprite right here, and that branch never sets a colour at all. It simply inherits whatever is
- * current - which is why setting one at HEAD and putting it back at RETURN is enough, with no need to
- * find the individual quad draws (there are six of them).
- *
- * <p>Harmless on the cube branch: {@code BlockRenderManager.render} sets its own colour before drawing
- * anything, so a value left here is overwritten rather than applied twice.
+ * <p>{@code renderItem} splits on {@code BlockRenderManager.isSideLit}: a full cube goes to the
+ * block renderer, which multiplies by {@code Block.getColor}; everything else is extruded from a
+ * flat sprite and inherits whatever colour is current. So setting one at HEAD and resetting at
+ * RETURN is enough. Harmless on the cube branch, which sets its own colour before drawing.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(HeldItemRenderer.class)

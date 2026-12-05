@@ -5,13 +5,9 @@ import net.minecraft.block.Block;
 /**
  * The default {@code mineable/<tool>} and {@code needs_<tier>_tool} membership for VANILLA beta blocks,
  * reproducing beta 1.7.3's own {@code MinecraftPickaxe}/{@code MinecraftAxe}/{@code MinecraftShovel}
- * effective-block lists and harvest levels. Registered once at init by {@link com.periut.retroapi.RetroAPI}
- * when StationAPI is <b>absent</b> (StationAPI already ships this exact set as data tags, so RetroAPI stands
- * back and lets it own vanilla harvesting - see the StationAPI compat notes).
- *
- * <p>This is the fix for "custom tools only worked on modded blocks": before, no vanilla block was in any
- * RetroAPI tag, so a {@code .tool(PICKAXE).tier(IRON)} plain item had nothing to bite on vanilla stone or
- * ore. With these defaults, the same harvest hook that serves modded ores now serves vanilla blocks too.</p>
+ * effective-block lists and harvest levels, so custom tools ({@code .tool(PICKAXE).tier(IRON)}) work on
+ * vanilla blocks too. Registered lazily by {@link RetroTags} when StationAPI is <b>absent</b> (StationAPI
+ * already ships this exact set as data tags and owns vanilla harvesting).
  *
  * <p>Under the decoupled harvest rules, a {@code mineable/<tool>} tag only grants SPEED; a block still needs
  * a tool to DROP only because its material says so (stone/metal) or a {@code needs_<tier>_tool} tag does.

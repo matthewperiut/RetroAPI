@@ -64,12 +64,9 @@ public final class ServerCommandNetworking {
             return;
         }
 
-        // Sent unconditionally, exactly as the op-status and disabled-command packets beside it are.
-        // Asking isPlayReady here is a race the tree loses: this runs at the tail of addPlayer, before
-        // the channel handshake has necessarily finished, and a "not ready" answer meant the tree was
-        // skipped and never sent again - leaving the client parsing against its own guess of a tree
-        // while the server happily answered its completion requests from the real one.
-
+        // Sent unconditionally, like the op-status packet. Do NOT gate on isPlayReady: this runs at the
+        // tail of addPlayer, before the channel handshake has necessarily finished, and a skipped tree
+        // is never sent again.
         final RetroCommandSource source = ServerCommandSources.forPlayer(player);
         ServerPlayNetworking.send(player, RetroCommandsNetworking.COMMANDS_CHANNEL,
             buffer -> CommandTreeSerializer.write(manager.makeTreeForSource(source), buffer));

@@ -23,13 +23,9 @@ import java.nio.charset.StandardCharsets;
  * with a modern Mojang {@code sessionserver.mojang.com/session/minecraft/hasJoined}
  * check.
  *
- * <p>Vanilla runs the auth inside an anonymous {@link Thread} created in
- * {@code onHello}. Older retroauth builds tried to {@code @Overwrite} that
- * thread's {@code run()} by targeting it as an inner class - a name that is not
- * stable across mapping sets / mapping builds and silently failed to apply on
- * the gen2 runtime (vanilla auth then ran and NPE'd). Instead we inject at the
- * head of {@code onHello} itself and take over the online path, which is
- * mapping-stable and applies cleanly on gen2.
+ * <p>Injects at the head of {@code onHello} and takes over the online path, rather
+ * than targeting the anonymous auth {@link Thread} vanilla creates there: that
+ * inner-class name is not stable across mapping sets and silently fails to apply.
  */
 @Mixin(ServerLoginNetworkHandler.class)
 public abstract class ServerNetworkHandlerMixin {

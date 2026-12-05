@@ -1,14 +1,10 @@
 /*
- * Ported from AnnoyanceFix's mixin.MinecraftMixin (the pick-block table and boat/minecart/painting
- * entity handling) and UniTweaks' mixin.bugfixes.pickblockfix.MinecraftMixin (the id-packing
- * convention). handlePickBlock's own local variable already carries vanilla's grass->dirt,
- * double-slab->slab and bedrock->stone substitutions by the time this runs, so those stay
- * untouched unless Pick Block Behavior asks for the exact block back.
+ * Ported from AnnoyanceFix's mixin.MinecraftMixin (pick-block table, boat/minecart/painting
+ * handling) and UniTweaks' pickblockfix (id packing). Vanilla's local already carries its
+ * grass->dirt, double-slab->slab and bedrock->stone substitutions when this runs.
  *
- * <p>The result is packed as (itemId << 4) | (meta & 0xF) for block hits, matching what
- * PlayerInventoryPickBlockMixin (ported separately from UniTweaks' pick-block-from-inventory
- * feature) already expects to unpack - that mixin is untouched here, this one just starts feeding
- * it real data instead of a raw item id.
+ * <p>Block hits are packed as (itemId << 4) | (meta & 0xF), which PlayerInventoryPickBlockMixin
+ * unpacks.
  */
 package com.periut.retrotweaks.mixin.client;
 
@@ -61,10 +57,8 @@ public class MinecraftPickBlockMixin {
 	}
 
 	/**
-	 * Adds functionality for picking blocks that are not in the hotbar. It also adds pick block
-	 * functionality to boats, minecarts and paintings. Injected right where vanilla reads
-	 * {@code this.player} to call {@code setHeldItem}, so it can swap out the id it is about to be
-	 * called with.
+	 * Picks blocks that are not in the hotbar, plus boats, minecarts and paintings. Injected where
+	 * vanilla reads {@code this.player} to call {@code setHeldItem}, to swap the id it passes.
 	 */
 	@ModifyVariable(
 			method = "handlePickBlock",
@@ -82,10 +76,7 @@ public class MinecraftPickBlockMixin {
 
 		if (this.crosshairTarget.type == HitResultType.ENTITY) {
 			int itemId = retrotweaks$getItemIdFromEntity(this.crosshairTarget.entity);
-			if (itemId == 0) {
-				return vanillaItemId;
-			}
-			return itemId;
+			return itemId == 0 ? vanillaItemId : itemId;
 		}
 
 		if (this.crosshairTarget.type == HitResultType.BLOCK) {
@@ -98,25 +89,17 @@ public class MinecraftPickBlockMixin {
 		return vanillaItemId;
 	}
 
-	/**
-	 * Returns a corresponding item id for a given tile. For example, when looking at crops, it
-	 * should return the seeds item. Falls back to {@code vanillaItemId} (already carrying vanilla's
-	 * own grass/double-slab/bedrock substitutions) when nothing special applies.
-	 */
+	/** Item id for a tile (e.g. crops -> seeds); {@code vanillaItemId} when nothing special applies. */
 	@Unique
 	private int retrotweaks$getItemIdFromTileId(int vanillaItemId, int tileId, int tileMeta) {
-		// Special case: pistons store extension state in meta, not in a separate block id.
 		if (tileId == Block.PISTON_HEAD.id) {
-			// 0-5 damage = normal piston, 8-13 damage = sticky piston
-			if (tileMeta < 8) {
-				return Block.PISTON.id;
-			} else {
-				return Block.STICKY_PISTON.id;
-			}
+			// meta 0-5 = normal piston, 8-13 = sticky piston
+			return tileMeta < 8 ? Block.PISTON.id : Block.STICKY_PISTON.id;
 		}
 
-		if (retrotweaks$pickBlockLookupMap.containsKey(tileId)) {
-			return retrotweaks$pickBlockLookupMap.get(tileId);
+		Integer mapped = retrotweaks$pickBlockLookupMap.get(tileId);
+		if (mapped != null) {
+			return mapped;
 		}
 
 		if (Config.GAMEPLAY.pickBlockBehavior.ordinal() > 1 && tileId == Block.GRASS_BLOCK.id) {
@@ -132,10 +115,7 @@ public class MinecraftPickBlockMixin {
 		}
 	}
 
-	/**
-	 * Returns a corresponding item id for a given entity. For example, when looking at a boat, it
-	 * should return a boat. Returns 0 when the entity has no pickable item.
-	 */
+	/** Item id for an entity (e.g. boat -> boat item); 0 when it has no pickable item. */
 	@Unique
 	private int retrotweaks$getItemIdFromEntity(Entity entity) {
 		if (entity instanceof PaintingEntity) {
@@ -146,16 +126,12 @@ public class MinecraftPickBlockMixin {
 			return Item.BOAT.id;
 		}
 
-		if (entity instanceof MinecartEntity) {
-			MinecartEntity minecart = (MinecartEntity) entity;
-			switch (minecart.type) {
-				case 1:
-					return Item.CHEST_MINECART.id;
-				case 2:
-					return Item.FURNACE_MINECART.id;
-				default:
-					return Item.MINECART.id;
-			}
+		if (entity instanceof MinecartEntity minecart) {
+			return switch (minecart.type) {
+				case 1 -> Item.CHEST_MINECART.id;
+				case 2 -> Item.FURNACE_MINECART.id;
+				default -> Item.MINECART.id;
+			};
 		}
 
 		return 0;

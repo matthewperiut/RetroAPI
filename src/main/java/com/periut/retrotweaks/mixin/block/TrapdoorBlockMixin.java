@@ -18,8 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Trapdoor placement without support. From GameplayEssentials and UniTweaks - and ONLY that: this
  * class is skipped wholesale when UniTweaks is installed, so nothing that must survive UniTweaks may
- * live here. The glued-trapdoor enforcement used to, and died with the skip while ItemUseMixin kept
- * consuming the slimeball; it now lives in {@link GluedTrapdoorMixin}.
+ * live here (hence the separate {@link GluedTrapdoorMixin}).
  */
 @Mixin(TrapdoorBlock.class)
 public abstract class TrapdoorBlockMixin extends Block {

@@ -46,11 +46,8 @@ public final class ClientTeleporter implements DimensionTeleporter {
 
 	/** The loading-screen message: the modded dimension supplies a TRANSLATION KEY via {@link TravelMessageProvider}. */
 	private static String travelMessage(int moddedDim, int target) {
-		Dimension modded = Dimension.fromId(moddedDim);
-		if (modded instanceof TravelMessageProvider) {
-			TravelMessageProvider provider = (TravelMessageProvider) modded;
-			boolean entering = (target == moddedDim);
-			String key = entering ? provider.getEnteringTranslationKey() : provider.getLeavingTranslationKey();
+		if (Dimension.fromId(moddedDim) instanceof TravelMessageProvider provider) {
+			String key = target == moddedDim ? provider.getEnteringTranslationKey() : provider.getLeavingTranslationKey();
 			// Translate here - setWorld displays the string verbatim. Untranslated keys come back as-is.
 			return I18n.getTranslation(key);
 		}

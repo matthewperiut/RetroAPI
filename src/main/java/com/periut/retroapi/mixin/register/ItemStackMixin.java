@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * id ({@code retroapi:id} + original count/damage) and clamps the vanilla {@code id}/{@code Count} to empty
  * so a vanilla save never sees a bogus stack, resolving it back on read. This is the half that CLASHES with
  * StationAPI (which owns id flattening via {@code stationapi:id}), so it is in
- * {@code RetroAPIMixinPlugin}'s StationAPI-disabled set. Data components were split out to
+ * {@code RetroAPIMixinPlugin}'s StationAPI-disabled set. Data components live in
  * {@link com.periut.retroapi.mixin.component.ItemStackComponentMixin}, which stays active under StationAPI.
  */
 @Mixin(ItemStack.class)

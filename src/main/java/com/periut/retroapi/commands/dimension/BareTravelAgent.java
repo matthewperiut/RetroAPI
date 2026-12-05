@@ -4,11 +4,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.world.World;
 import net.minecraft.world.dimension.PortalForcer;
 
-import java.util.Random;
-
 public class BareTravelAgent extends PortalForcer {
-
-    private final Random random = new Random();
 
     @Override
     public boolean teleportToValidPortal(World level, Entity entity) {

@@ -10,7 +10,6 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
-import com.periut.retroapi.commands.RetroCommands;
 import com.periut.retroapi.commands.api.CommandRegistrationCallback;
 import com.periut.retroapi.commands.builtin.AdminCommands;
 import com.periut.retroapi.commands.builtin.ClearChatCommand;
@@ -100,7 +99,6 @@ public class RetroCommandManager {
         AdminCommands.register(dispatcher, environment);
         TpaCommand.register(dispatcher, environment);
 
-        // Not gated on anything any more: RetroAPI implements the game modes itself.
         GameModeCommand.register(dispatcher, environment);
         FlyCommand.register(dispatcher, environment);
         if (RetroCommands.cryConfig) {

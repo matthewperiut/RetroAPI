@@ -14,10 +14,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Removes a disconnecting player's vehicle from the world instead of leaving it behind, for real
- * multiplayer/hosted connections - the vehicle's own name/tag was already captured onto the player
- * by {@code PlayerVehicleMixin} when {@code savePlayerData} (wrapped below) ran. From AnnoyanceFix's
- * {@code server.ServerPlayerConnectionManagerMixin} and UniTweaksTelsAddons's identical
- * {@code vehicleloginlogoutfix.ServerPlayerConnectionManagerMixin}.
+ * multiplayer/hosted connections. Must run after {@code savePlayerData} (wrapped below), which is
+ * when {@code PlayerVehicleMixin} captures the vehicle onto the player. From AnnoyanceFix and
+ * UniTweaksTelsAddons.
  */
 @Mixin(PlayerManager.class)
 public abstract class PlayerManagerVehicleMixin {
@@ -29,10 +28,8 @@ public abstract class PlayerManagerVehicleMixin {
 	private void retrotweaks$removeVehicleOnLogout(PlayerSaveHandler instance, PlayerEntity playerEntity, Operation<Void> original) {
 		original.call(instance, playerEntity);
 
-		if (Config.MOBS.vehicleLogoutLoginFixes) {
-			if (null != playerEntity.vehicle) {
-				playerEntity.world.remove(playerEntity.vehicle);
-			}
+		if (Config.MOBS.vehicleLogoutLoginFixes && null != playerEntity.vehicle) {
+			playerEntity.world.remove(playerEntity.vehicle);
 		}
 	}
 }

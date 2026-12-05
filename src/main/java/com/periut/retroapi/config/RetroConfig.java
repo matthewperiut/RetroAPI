@@ -31,14 +31,12 @@ import java.util.Map;
  * RetroConfigs.register("mymod", "My Mod", new MyConfig());
  * }</pre>
  *
- * <p>Read the values off the object's fields directly; nothing needs to go through this class at
- * runtime. The field always holds the EFFECTIVE value - the player's choice, unless another mod has
- * taken the feature over ({@link Opt#source()}) or a server is dictating it ({@link Scope#WORLD}) - so
- * a hot path is a field read with no lookup and no indirection.
+ * <p>Read the values off the object's fields directly. The field always holds the EFFECTIVE value -
+ * the player's choice, unless another mod has taken the feature over ({@link Opt#source()}) or a
+ * server is dictating it ({@link Scope#WORLD}).
  *
  * <p>The file is rewritten after every load, so a config from an older version of the mod gains the
- * options it was missing and keeps the ones it had: what is on disk always matches what the screen
- * offers.
+ * options it was missing and keeps the ones it had.
  */
 public final class RetroConfig {
 
@@ -105,15 +103,7 @@ public final class RetroConfig {
 	 * field instead.
 	 */
 	public boolean chosenBoolean(final String dottedPath, final boolean fallback) {
-		final String[] parts = dottedPath.split("\\.");
-		ConfigTree.Category category = tree;
-		for (int i = 0; i < parts.length - 1; i++) {
-			category = ConfigTree.find(category, parts[i]);
-			if (category == null) {
-				return fallback;
-			}
-		}
-		final ConfigTree.Option option = ConfigTree.findOption(category, parts[parts.length - 1]);
+		final ConfigTree.Option option = option(dottedPath);
 		return option != null && option.get() instanceof Boolean value ? value : fallback;
 	}
 

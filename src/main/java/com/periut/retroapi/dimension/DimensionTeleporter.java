@@ -9,7 +9,7 @@ import net.minecraft.world.dimension.PortalForcer;
  * {@link DimensionHelper} load on both the client and the dedicated server. The concrete
  * implementation - which touches server-only ({@code ServerPlayerEntity}, {@code MinecraftServer}) or
  * client-only ({@code Minecraft}) classes - is registered per environment via
- * {@link DimensionHelper#setTeleporter}, so the wrong side never loads it.
+ * {@link DimensionHelper#setClientTeleporter} / {@link DimensionHelper#setServerTeleporter}, so the wrong side never loads it.
  */
 public interface DimensionTeleporter {
 	/**

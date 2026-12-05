@@ -10,16 +10,10 @@ import java.util.List;
 /**
  * Block-entity state that arrived before the block entity did.
  *
- * <p>A server sends a chunk and then, in the same breath, the state of the block entities inside it.
- * The client can still be a step behind at that moment - the chunk is not in the world yet, or the
- * block entity has not been made from it - and a sync that lands then used to be dropped on the floor.
- * Nothing ever sent it again, so the block kept whatever it was constructed with: a mob spawner joined
- * showing a pig no matter what it really spawned, right up until someone changed it and the change
- * packet arrived with the chunk long since loaded.
- *
- * <p>So the state waits here instead, and is tried again each tick for a few seconds before being given
- * up on. Applying it is the same call the listener would have made, and applying it twice is harmless -
- * it is a description of the block entity, not an instruction to change it.
+ * <p>A server sends a chunk and then at once the state of the block entities inside it. The client can
+ * still be a step behind - the chunk is not in the world yet, or the block entity has not been made
+ * from it - so the state waits here and is retried each tick for a few seconds before being given up
+ * on. Applying it twice is harmless: it is a description, not an instruction to change.
  */
 public final class PendingBlockEntitySync {
 

@@ -12,29 +12,16 @@ import java.util.Map;
  * modern Minecraft gives them.
  *
  * <p>Beta identifies entities by a CamelCase word - {@code Creeper}, {@code PrimedTnt} - and that word
- * is what goes on disk, in the {@code id} tag of every saved entity and in a spawner's
- * {@code EntityId}. Nothing here changes that: this table only maps the modern identifier a player
- * types onto the beta word the game stores, exactly as {@link VanillaIds} does for items.
+ * is what goes on disk. Nothing here changes that: this table only maps the modern identifier a player
+ * types onto the beta word the game stores, as {@link VanillaIds} does for items.
  *
- * <p>The modern side was read out of 26.2's own {@code minecraft:entity_type} registry rather than
- * written from memory, so every name here is one the game really uses - with two deliberate exceptions,
- * both mobs modern renamed long after beta and whose current name says something about them that is not
- * true in b1.7.3:
+ * <p>The names are modern's own {@code minecraft:entity_type} ids, with two deliberate exceptions for
+ * mobs renamed long after beta: {@code PigZombie} is {@code minecraft:zombie_pigman} (not zombified
+ * piglin) and {@code Boat} is {@code minecraft:boat} (beta has no wood variants). The modern names
+ * stay in {@link #ALIASES} and resolve; they are only not offered.
  *
- * <ul>
- *   <li>{@code PigZombie} is {@code minecraft:zombie_pigman}, the id it carried from the 1.11 flattening
- *       until 1.16 made it the zombified piglin. In a beta world it is still a pigman, which is what the
- *       spawn egg is named on too.</li>
- *   <li>{@code Boat} is {@code minecraft:boat}, the id it carried until 1.21.2 split boats per wood type.
- *       Beta has exactly one boat and no wood variants at all, so calling it {@code minecraft:oak_boat}
- *       would claim a distinction the game cannot make.</li>
- * </ul>
- *
- * <p>Both modern names stay in {@link #ALIASES} and resolve; they are only not the ones offered.
- *
- * <p>{@code Mob} and {@code Monster} are the odd pair: they are beta's bare {@code LivingEntity} and
- * {@code MonsterEntity}, summonable here but with no modern counterpart at all, so their identifiers
- * are simply their own names lower-cased.
+ * <p>{@code Mob} and {@code Monster} are beta's bare {@code LivingEntity} and {@code MonsterEntity}:
+ * summonable, with no modern counterpart, so their identifiers are their own names lower-cased.
  */
 public final class VanillaEntityIds {
     public static final String NAMESPACE = "minecraft";

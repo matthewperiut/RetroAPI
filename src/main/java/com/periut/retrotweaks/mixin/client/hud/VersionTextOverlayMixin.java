@@ -26,10 +26,8 @@ import java.awt.Color;
  * Draws the version string in the corner while playing, and applies the custom text to the
  * unlicensed-copy notice. Ported from UniTweaks.
  *
- * <p>Hung off the achievement toast because that is the one HUD element vanilla already draws over
- * everything, including while a menu is open - which is exactly where this text needs to appear.
- * An odd host, but it is UniTweaks' host, and the alternative is a second overlay hook that has to
- * reproduce the same "on top of the pause menu too" behaviour.
+ * <p>Hung off the achievement toast (as UniTweaks does) because it is the one HUD element vanilla
+ * draws over everything, including open menus - where this text needs to appear.
  *
  * <p>Skipped while the debug screen is up, since that draws the version itself.
  */
@@ -58,8 +56,7 @@ public abstract class VersionTextOverlayMixin extends DrawContext {
 
 		int colour = 0xFFFFFF;
 		if (this.client.currentScreen != null) {
-			// Over the pause and options screens it is drawn dark so it stays readable against
-			// their lighter background. Anywhere else it is left off entirely.
+			// Drawn dark over the pause and options screens; hidden on any other screen.
 			boolean menu = this.client.currentScreen instanceof GameMenuScreen
 				|| this.client.currentScreen instanceof OptionsScreen
 				|| this.client.currentScreen instanceof VideoOptionsScreen;

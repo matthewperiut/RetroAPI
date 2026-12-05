@@ -39,22 +39,9 @@ public abstract class MixinItemInstance implements ItemInstanceStr {
         }
     }
 
-
     @Inject(method = "split", at = @At("RETURN"))
     private void onSplit(int i, CallbackInfoReturnable<ItemStack> cir) {
         ItemInstanceStr copyMixin = (ItemInstanceStr) (Object) cir.getReturnValue();
         copyMixin.spc$setStr(this.name);
     }
-
-
-    /*
-    @Inject(method = "copy()Lnet/minecraft/item/ItemInstance;", at = @At("RETURN"))
-    private void onCopy(CallbackInfoReturnable<ItemInstance> cir) {
-        ItemInstanceStr copyMixin = (ItemInstanceStr) (Object) cir.getReturnValue();
-        if (this.name != null && cir.getReturnValue() != null)
-            copyMixin.spc$setStr(this.name);
-        else
-            System.out.println("didn't work");
-    }
-*/
 }

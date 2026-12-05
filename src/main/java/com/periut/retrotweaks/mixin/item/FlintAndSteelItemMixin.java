@@ -34,8 +34,8 @@ public abstract class FlintAndSteelItemMixin extends Item {
 	}
 
 	/**
-	 * Right-clicking a mob with flint and steel sets it on fire. From UniTweaks. An override
-	 * rather than an inject: FlintAndSteelItem inherits this method rather than declaring it.
+	 * Right-clicking a mob with flint and steel sets it on fire. From UniTweaks. An override, not
+	 * an inject: FlintAndSteelItem inherits this method.
 	 */
 	@Override
 	public void useOnEntity(ItemStack stack, LivingEntity entity) {
@@ -60,11 +60,7 @@ public abstract class FlintAndSteelItemMixin extends Item {
 	@WrapOperation(method = "useOnBlock", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/item/ItemStack;damage(ILnet/minecraft/entity/Entity;)V"))
 	private void retrotweaks$onlyDamageOnIgnite(ItemStack stack, int amount, Entity holder, Operation<Void> original) {
-		if (!Config.BLOCKS.flintAndSteelFixes) {
-			original.call(stack, amount, holder);
-			return;
-		}
-		// Nothing was lit if fire was already there; the click did no work, so it costs nothing.
-		if (!retrotweaks$wasAlreadyLit) original.call(stack, amount, holder);
+		// Nothing was lit if fire was already there, so the click costs nothing.
+		if (!Config.BLOCKS.flintAndSteelFixes || !retrotweaks$wasAlreadyLit) original.call(stack, amount, holder);
 	}
 }

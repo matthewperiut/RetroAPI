@@ -16,10 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.List;
 
 /**
- * Server -&gt; client particle bridge, the exact counterpart of {@link ServerWorldSoundMixin}. Beta's
+ * Server -&gt; client particle bridge, the counterpart of {@link ServerWorldSoundMixin}. Beta's
  * protocol has no particle packet and vanilla's {@code ServerWorldEventListener.addParticle} body is
- * EMPTY, so any particle a dedicated server spawns - a machine puffing smoke, a custom effect from a
- * block entity - is dropped and multiplayer sees nothing.
+ * EMPTY, so any particle a dedicated server spawns is dropped.
  *
  * <p>Fill it in: send name + position + velocity to every player of this world within
  * {@link RetroParticles#BRIDGE_RANGE}, and let the client replay it through its own world (which routes

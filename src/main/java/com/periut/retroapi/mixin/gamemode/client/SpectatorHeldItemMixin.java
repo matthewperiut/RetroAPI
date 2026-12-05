@@ -14,10 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * A spectator holds nothing, so nothing is drawn in front of the camera - modern's
  * {@code ItemInHandRenderer} leaves on the same test.
  *
- * <p>The whole first-person pass goes, hand included, because that is what "you are not there" looks
- * like: a floating arm is as wrong as a floating pickaxe. The screen overlays this class also draws
- * (fire, water) are left alone; they answer to whether the camera is in fire or water, not to what the
- * player is carrying.
+ * <p>The whole first-person pass goes, hand included. The fire and water overlays this class also
+ * draws are left alone; they depend on where the camera is, not on what the player carries.
  */
 @Mixin(HeldItemRenderer.class)
 public class SpectatorHeldItemMixin {

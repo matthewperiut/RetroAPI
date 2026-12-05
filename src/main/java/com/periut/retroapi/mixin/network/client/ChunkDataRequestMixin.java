@@ -11,14 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Asks the server what is inside a chunk that just arrived.
  *
- * <p>The other direction - the server volunteering block-entity state as it sends each chunk - cannot
- * be relied on by itself. At join time those sends happen before the client has finished registering
- * its channels and OSL discards them, and even later they can land a moment before the chunk they
- * describe. Both are races about WHEN the client is ready, so the client asks: by the time this runs
- * the chunk is in its world, its channels are up, and there is nothing left to be early for.
- *
- * <p>Cheap by construction - one small request per chunk, answered only for chunks that actually hold
- * a synced block entity, and most hold none.
+ * <p>The server volunteering block-entity state as it sends each chunk cannot be relied on by itself:
+ * at join those sends happen before the client's channels are registered (OSL discards them), and
+ * later they can land before the chunk they describe. So the client asks once the chunk is in its
+ * world. One small request per chunk, answered only for chunks that hold a synced block entity.
  */
 @Mixin(ClientNetworkHandler.class)
 public class ChunkDataRequestMixin {

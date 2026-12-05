@@ -15,12 +15,9 @@ import org.lwjgl.input.Keyboard;
 /**
  * Connect to a server without saving it to the list. From MojangFix.
  *
- * <p>Ported from
- * {@code pl.telvarost.mojangfixstationapi.client.gui.multiplayer.DirectConnectScreen}, including
- * {@link #connect(Minecraft, String)} - the plain {@code split(":")} address parser both
- * {@link MultiplayerScreen#joinServer(ServerData)} and this screen use to reach {@link ConnectScreen}.
- * It does not special-case bracketed IPv6 addresses the way vanilla's own {@code MultiplayerScreen}
- * does; the reference does not either, so this does not.
+ * <p>{@link #connect(Minecraft, String)} is the plain {@code split(":")} address parser both
+ * {@link MultiplayerScreen#joinServer(ServerData)} and this screen use. Like the MojangFix original
+ * it does not special-case bracketed IPv6 addresses the way vanilla's {@code MultiplayerScreen} does.
  */
 @Environment(EnvType.CLIENT)
 public class DirectConnectScreen extends Screen {

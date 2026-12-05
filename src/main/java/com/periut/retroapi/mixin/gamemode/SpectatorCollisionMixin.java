@@ -13,9 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * A spectator is not there as far as everything else is concerned: nothing collides with it, nothing
  * pushes it, and it pushes nothing.
  *
- * <p>Terrain is handled by {@code noClip} in the flight mixin; this is the other half - entities.
- * Beta asks both questions on {@code Entity}, and a spectator has to answer no to each, or mobs
- * shove the invisible player around and boats can be stood on from inside a wall.
+ * <p>Terrain is handled by {@code noClip} in the flight mixin; this is the entity half. Without it
+ * mobs shove the invisible player around and boats can be stood on from inside a wall.
  */
 @Mixin(Entity.class)
 public class SpectatorCollisionMixin {

@@ -19,10 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>Vanilla derives its view distance from four fixed steps ({@code 256 >> viewDistance}) and uses
  * it for both the fog and the far clip plane, so overwriting that one field after it is set moves
- * everything together and nothing else has to be touched.
+ * everything together.
  *
- * <p>"Vanilla far fog values" exists because raising the render distance also pushes the fog back,
- * and some players want the extra draw distance while keeping the beta look.
+ * <p>"Vanilla far fog values" keeps the beta fog look while still drawing further.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(GameRenderer.class)
@@ -37,13 +36,11 @@ public abstract class VideoSettingsRendererMixin {
 			this.viewDistance = ModOptions.renderDistanceChunks() * 16.0F;
 		}
 		if (ModOptions.enabled(ModOptions.fogDensityOption)) {
-			// Fog rides on the same field, so it is scaled rather than set - the slider thickens or
-			// thins the fog relative to whatever draw distance is in force.
+			// Fog rides on the same field, so it is scaled relative to the draw distance in force.
 			this.viewDistance *= ModOptions.fogMultiplier();
 		}
 		if (Config.GRAPHICS.video.vanillaFarValues) {
-			// Clamp back to what beta would have used, so extra draw distance does not also mean
-			// fog pushed off into the distance.
+			// Clamp back to what beta would have used.
 			this.viewDistance = Math.min(this.viewDistance, 256.0F);
 		}
 	}

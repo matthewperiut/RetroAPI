@@ -17,11 +17,9 @@ import java.util.List;
 /**
  * Server -> client world-sound bridge. Beta 1.7.3's protocol has NO packet for arbitrary named
  * sounds - vanilla's {@code ServerWorldEventListener.playSound} body is EMPTY, so every
- * {@code world.playSound(...)} on a dedicated server (mob attack/projectile sounds, custom block
- * sounds, anything not covered by the entity-status hurt/death path) is silently dropped and
- * multiplayer plays mute. Fill the method in: send the sound over OSL to every player of this
- * world within vanilla hearing range ({@code 16 * volume} for volume > 1, else 16); the client
- * listener plays it through its own {@code world.playSound}.
+ * {@code world.playSound(...)} on a dedicated server is silently dropped. Fill the method in: send
+ * the sound over OSL to every player of this world within vanilla hearing range ({@code 16 * volume}
+ * for volume > 1, else 16); the client listener plays it through its own {@code world.playSound}.
  *
  * <p>Iterating {@code world.players} (this listener's own world) keys the send by dimension for
  * free - including RetroAPI's side-mapped modded dimensions, which register this same listener.

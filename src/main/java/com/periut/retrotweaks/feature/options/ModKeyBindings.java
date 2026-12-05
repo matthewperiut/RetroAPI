@@ -40,21 +40,10 @@ public final class ModKeyBindings {
 	/**
 	 * The keys this install should actually put in {@code GameOptions.allKeys}, in order.
 	 *
-	 * <p>{@link #ZOOM} exists only to drive the FOV-slider feature, which is
-	 * {@code @Opt(source = Mods.UNITWEAKS)} and therefore already stands down wholesale when UniTweaks
-	 * is installed - {@code ModOptions.enabled(fovOption)} answers false, and
-	 * {@code GameRendererFovMixin} never applies a zoom no matter what the key does. Registering it
-	 * anyway put a second, permanently inert "Zoom" in the controls list beside UniTweaks' working one.
-	 * So it is left out entirely there.
-	 *
-	 * <p>Keyed on whether UniTweaks is INSTALLED rather than on the config flag it forces off: mod
-	 * presence cannot change mid-session, whereas the flag can, and a key list is built once when
-	 * {@code GameOptions} is constructed. Gating on the flag would mean turning FOV back on could not
-	 * give the key back without a restart, for an option that is not marked as needing one.
-	 *
-	 * <p>The other two are RetroTweaks' own - "No Interactions" comes from GameplayEssentials and
-	 * "Debug Graph" from MojangFix, neither of which UniTweaks provides an equivalent for - so they
-	 * stay registered either way.
+	 * <p>{@link #ZOOM} only drives the FOV-slider feature, which stands down wholesale when UniTweaks
+	 * is installed, so it is left out there rather than sitting inert beside UniTweaks' own "Zoom".
+	 * Keyed on mod PRESENCE rather than the config flag it forces off: the key list is built once
+	 * when {@code GameOptions} is constructed, and the flag can change mid-session.
 	 */
 	public static List<KeyBinding> registered() {
 		List<KeyBinding> keys = new ArrayList<>(3);

@@ -22,11 +22,9 @@ import java.util.Random;
 /**
  * Player-placed leaves stop decaying, and oak leaves can drop apples. From MiscTweaks.
  *
- * <p>Vanilla does not set a "player placed" bit itself - {@link
- * com.periut.retrotweaks.mixin.item.LeavesItemMixin} is what marks bit 0x4 on placement;
- * this mixin only reads it back. (Vanilla's own {@code LeavesBlockItem.getPlacementMetadata} ORs
- * in bit 0x8 instead, an unrelated decay-scan trigger flag consumed by {@code onTick}/{@code
- * onBreak} - not the same bit, and not persistence.)
+ * <p>{@link com.periut.retrotweaks.mixin.item.LeavesItemMixin} marks bit 0x4 on placement; this
+ * mixin only reads it back. (Vanilla's own bit 0x8 is an unrelated decay-scan flag, not
+ * persistence.)
  */
 @Mixin(LeavesBlock.class)
 public abstract class LeavesBlockMixin extends TransparentBlock {
@@ -52,8 +50,8 @@ public abstract class LeavesBlockMixin extends TransparentBlock {
 	@Inject(method = "onTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/LeavesBlock;breakLeaves(Lnet/minecraft/world/World;III)V"))
 	private void retrotweaks$fastLeafDecay(World world, int x, int y, int z, Random random, CallbackInfo ci) {
 		if (!Config.WORLD.flora.fastLeafDecay || world.isRemote) return;
-		// When one leaf block decays, tell its neighbours to check themselves soon rather than
-		// waiting for their own random tick - that is the whole trick, the decay rules are vanilla.
+		// When one leaf decays, schedule its neighbours to check themselves soon instead of waiting
+		// for their own random tick; the decay rules themselves stay vanilla.
 		int min = Config.WORLD.flora.minimumDecayTime;
 		int max = Math.max(min + 1, Config.WORLD.flora.maximumDecayTime);
 		for (int dx = -1; dx <= 1; dx++) {

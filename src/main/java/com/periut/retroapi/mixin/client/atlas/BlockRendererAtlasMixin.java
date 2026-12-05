@@ -75,15 +75,10 @@ public class BlockRendererAtlasMixin {
 	// --- Redstone dust's two UV offsets, both pixels/256 like the divisors above ---
 
 	/**
-	 * The step from the dust sprite to the overlay sprite one row below it, {@code 16/256}.
-	 *
-	 * <p>Redstone dust is drawn twice: the coloured pass from its own sprite, then a white pass from
-	 * the sprite one atlas ROW down, which is where the second, uncoloured cross/line lives. One row is
-	 * 16 pixels of the atlas, so on an expanded atlas the step shrinks with it - left at 1/16 it lands
-	 * two rows down on a 512 sheet, on whatever modded texture happens to be there or on nothing at all.
-	 *
-	 * <p>Scoped to {@code renderRedstoneDust} on purpose: {@code 0.0625} appears all over this class as
-	 * a plain one-sixteenth of a block, and every one of those is geometry that must not move.
+	 * The step from the dust sprite to the overlay sprite one atlas ROW below it ({@code 16/256}),
+	 * where the uncoloured second pass lives; it must shrink with an expanded atlas or it lands rows
+	 * further down. Scoped to {@code renderRedstoneDust} on purpose: {@code 0.0625} elsewhere in this
+	 * class is a plain sixteenth of a block, geometry that must not move.
 	 */
 	@ModifyConstant(method = "renderRedstoneDust", constant = @Constant(doubleValue = 0.0625))
 	private double retroapi$fixDustOverlayRow(double original) {

@@ -14,14 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Cancels the vanilla drop of the 2x2 crafting grid's contents when the inventory screen closes,
  * so {@code PlayerCraftingGridMixin}'s persisted slots survive a close instead of being emptied
- * onto the ground. From BetaTweaks ({@code PlayerScreenHandlerMixin}) and UniTweaksTelsAddons
- * ({@code keepplayercraftinggrid.PlayerContainerMixin}), which ship the identical fix - one config
- * option covers both.
+ * onto the ground. From BetaTweaks and UniTweaksTelsAddons.
  *
- * <p>Extends {@code ScreenHandler} (PlayerScreenHandler's real superclass) so the injected method
- * can call {@code super.onClosed(arg)} directly - the base implementation only drops the cursor
- * stack, not the crafting grid, which is exactly the behaviour vanilla's
- * {@code PlayerScreenHandler.onClosed} override adds on top and that this cancels.
+ * <p>Extends {@code ScreenHandler} so the handler can call {@code super.onClosed}, which only
+ * drops the cursor stack, not the crafting grid.
  */
 @Mixin(PlayerScreenHandler.class)
 public abstract class PlayerScreenHandlerMixin extends ScreenHandler {

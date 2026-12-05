@@ -16,9 +16,8 @@ import org.spongepowered.asm.mixin.Shadow;
 /**
  * Shift-clicking moves items in and out of a dispenser. From InventoryTweaks.
  *
- * <p>Vanilla's {@code quickMove} does nothing for dispensers at all. In singleplayer this is purely
- * a client convenience; in multiplayer the server has to run it too, which is why that half is a
- * separate option the server owner opts into.
+ * <p>Vanilla's {@code quickMove} does nothing for dispensers. In multiplayer the server has to run
+ * this too, so that half is a separate option the server owner opts into.
  */
 @Mixin(DispenserScreenHandler.class)
 public abstract class DispenserScreenHandlerMixin extends ScreenHandler {

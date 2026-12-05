@@ -51,10 +51,8 @@ public final class ItemNames {
      * which resolves it through the client-only translation class.
      */
     private static String translationKey(final int itemId) {
-        // Every access here is inside the guard, including the array bounds check: reaching
-        // Item.ITEMS is what triggers the item and block class initialisers, and those failing
-        // raises an Error rather than an exception. A name is never worth taking a command down
-        // for, so anything thrown means "no key" and the derived name takes over.
+        // Even the bounds check is inside the guard: reaching Item.ITEMS runs the item and block
+        // class initialisers, which fail with an Error. Anything thrown means "no key".
         try {
             if (itemId < 0 || itemId >= Item.ITEMS.length || Item.ITEMS[itemId] == null) {
                 return null;

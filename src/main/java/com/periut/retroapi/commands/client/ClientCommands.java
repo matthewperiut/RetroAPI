@@ -86,16 +86,10 @@ public final class ClientCommands {
     /**
      * Completions, answered at once and improved later.
      *
-     * <p>What the tree in hand can offer comes back immediately - the tree a server sent is already
-     * filtered to what this player may run, and the argument types suggest from the client's own
-     * registries - so the window opens on the keystroke rather than a round trip later. That wait was
-     * the whole of the sluggishness: the answer was almost always the same one the client could have
-     * produced without asking.
-     *
-     * <p>The server is still asked, because it knows things the client cannot - who is online, what
-     * another mod added, what a selector matches right now - and when its answer arrives with something
-     * in it, {@code refined} is handed the better list to swap in. An answer that never comes, or comes
-     * back empty, simply leaves the instant one standing.
+     * <p>What the tree in hand can offer comes back immediately, so the window opens on the keystroke
+     * rather than a round trip later. The server is still asked, because it knows things the client
+     * cannot (who is online, what a selector matches right now); a non-empty answer is handed to
+     * {@code refined}, and one that never comes or is empty leaves the instant one standing.
      *
      * @param refined called on the main thread when the server improves on the local answer, or never
      */

@@ -2,6 +2,7 @@ package com.periut.retroapi.world.height;
 
 import com.periut.retroapi.RetroAPI;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -11,12 +12,10 @@ import java.util.Map;
  * a vanilla session loses nothing.
  *
  * <h2>Why this cannot just change a constant</h2>
- * Beta's chunk is a {@code byte[32768]} indexed {@code x << 11 | z << 7 | y}. Y is <b>seven bits</b>. It
- * is not that the height is configured as 128 somewhere - it is that a Y of 128 or -1 has nowhere to go
- * in the array at all, and the light arrays, the heightmap byte, the chunk packet and the region format
- * all agree with it. So extension blocks cannot live in vanilla's storage, and that turns out to be
- * exactly what makes them vanilla-safe: they live in the sidecar, and a vanilla session simply plays a
- * 0-127 world, unaware and undamaged.
+ * Beta's chunk is a {@code byte[32768]} indexed {@code x << 11 | z << 7 | y}: Y is <b>seven bits</b>, and
+ * the light arrays, heightmap byte, chunk packet and region format all agree. So extension blocks cannot
+ * live in vanilla's storage; they live in the sidecar, and a vanilla session simply plays a 0-127 world,
+ * unaware and undamaged.
  *
  * <h2>Declaring it</h2>
  * <pre>{@code
@@ -28,38 +27,28 @@ import java.util.Map;
  * int top    = RetroWorldHeight.topY(0);      // 127
  * }</pre>
  *
- * Extension is per dimension because the reasons to want it are per dimension, and it is declared once
- * at init rather than per world because a world's geometry must not change under a save that already
- * exists.
+ * Declared once at init rather than per world, because a world's geometry must not change under an
+ * existing save.
  *
  * <h2>The bedrock rule</h2>
  * With a downward extension the vanilla bedrock band at y0-4 is <b>not</b> reproduced at the new bottom
  * and is not kept where it was: {@link #bedrockY} reports the extended bottom, and a generator is
- * expected to clear y1-4 to stone and lay bedrock at {@code bottomY}. The floor of the world moves down
- * rather than the world gaining a second floor halfway up its new depth.
+ * expected to clear y1-4 to stone and lay bedrock at {@code bottomY}, so the world has one floor, at
+ * its real bottom. The cost: a vanilla session finds breakable stone where bedrock used to be, so a
+ * vanilla player can mine through the bottom of the world (a gameplay difference, not data loss).
  *
- * <p>The cost is explicit: a vanilla session finds breakable stone where bedrock used to be, so a vanilla
- * player can mine through the bottom of the world. That is a gameplay difference, not data loss, and it
- * is the deliberate intent of the feature - a bedrock ceiling 48 blocks above the actual floor would make
- * the extension unreachable and pointless.
- *
- * <h2>Scope of this release</h2>
+ * <h2>Scope</h2>
  * <b>Storage, addressing and world access are implemented; client rendering and lighting are not.</b>
  *
- * <p>What works today: declaring bounds, {@link RetroExtendedSections} storage on every chunk, sidecar
- * persistence (a new {@code vext} section, absent from chunks that have none), and - as of 0.3.8 - the whole
- * game's own block API at extension Y. {@code World.getBlockId}, {@code getBlockMeta}, {@code setBlock},
- * {@code isAir}, {@code getMaterial} and {@code isPosLoaded} all answer for a block at y-1 the way they
- * answer for one at y64; see {@code mixin.world.WorldHeightMixin}. Until 0.3.8 only this class's own
- * {@link #getBlock} / {@link #setBlock} could see such a block, which meant nothing in the game agreed it
- * existed.
+ * <p>What works: declaring bounds, {@link RetroExtendedSections} storage on every chunk, sidecar
+ * persistence (a {@code vext} section, absent from chunks that have none), and the game's own block API
+ * at extension Y: {@code World.getBlockId}, {@code getBlockMeta}, {@code setBlock}, {@code isAir},
+ * {@code getMaterial} and {@code isPosLoaded} (see {@code mixin.world.WorldHeightMixin}).
  *
  * <p>What does not: beta's {@code WorldRenderer} builds its chunk grid over a hardcoded 0-127 column, and
- * its {@code blockLight} / {@code skyLight} arrays are sized {@code 16*128*16} with a one-byte-per-column
- * heightmap that cannot hold a negative Y at all. So an extension block is stored, saved, reloaded, read,
- * written and collided with correctly, and is still <em>not drawn and not lit</em>. Rendering is the next
- * step and is independently testable with light faked to a constant; lighting is the larger half after it.
- * A dimension that never calls {@link #extend} is completely unaffected either way.
+ * the light arrays are sized {@code 16*128*16} with a one-byte-per-column heightmap that cannot hold a
+ * negative Y. So an extension block is stored, saved, read, written and collided with correctly, but is
+ * <em>not drawn and not lit</em>. A dimension that never calls {@link #extend} is unaffected.
  */
 public final class RetroWorldHeight {
 
@@ -76,10 +65,8 @@ public final class RetroWorldHeight {
 	/**
 	 * True once any dimension has been extended, and the first thing every hot-path hook tests.
 	 *
-	 * <p>{@code World.getBlockId} is called several million times a second, so the routing hook on it cannot
-	 * afford a map lookup - or anything else - in the overwhelmingly common case where the answer is "no". A
-	 * Y inside 0-127 leaves before this is even read; a Y outside it leaves here unless some mod has actually
-	 * asked for an extension. Written once during init, read everywhere after, hence volatile.
+	 * <p>{@code World.getBlockId} is far too hot for a map lookup in the common "no" case, so hooks test
+	 * this single static first. Written during init, read everywhere after, hence volatile.
 	 */
 	private static volatile boolean anyExtended = false;
 
@@ -91,8 +78,7 @@ public final class RetroWorldHeight {
 
 	/**
 	 * Extends a dimension's world column. Both amounts are in blocks and are rounded up to a whole
-	 * 16-block section, because the storage, the cubic biome grid and every renderer that will ever read
-	 * this are all section-aligned.
+	 * 16-block section (storage and the cubic biome grid are section-aligned).
 	 *
 	 * @param dimensionId the dimension to extend (0 overworld, -1 nether)
 	 * @param down        blocks below y0, 0 for none
@@ -257,7 +243,7 @@ public final class RetroWorldHeight {
 			return false;
 		}
 		sections.setBlock(x & 15, y, z & 15, blockId, meta);
-		net.minecraft.world.chunk.Chunk chunk = world.getChunk(x >> 4, z >> 4);
+		Chunk chunk = world.getChunk(x >> 4, z >> 4);
 		if (chunk != null) {
 			chunk.dirty = true;
 		}

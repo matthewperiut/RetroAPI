@@ -11,13 +11,11 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 /**
  * Beta's own content, sorted into modern Minecraft's creative tabs.
  *
- * <p>The tabs, their order, their icons and the order of items inside them follow modern as closely
- * as beta allows. Where modern has something beta does not - spawn eggs, banners, most of the
- * Functional tab - the entry is simply missing rather than substituted: a gap in a familiar layout
- * is easier to read than a rearrangement of it.
+ * <p>The tabs, their order, icons and item order follow modern as closely as beta allows. Where
+ * modern has something beta does not, the entry is simply missing rather than substituted.
  *
- * <p>Registered lazily on first use so that a mod which registers its own group during init does not
- * have to care whether these exist yet.
+ * <p>Registered lazily on first use, so a mod registering its own group during init need not care
+ * whether these exist yet.
  */
 public final class VanillaItemGroups {
     private VanillaItemGroups() {
@@ -36,9 +34,9 @@ public final class VanillaItemGroups {
     public static RetroItemGroup INGREDIENTS;
     /** Modern's inventory tab: the player's own armour, storage and hotbar, not a list of items. */
     public static RetroItemGroup INVENTORY;
-    /** Modern's Operator Utilities: command blocks, and nothing a survival world can reach. */
     /** Modern's Spawn Eggs tab: the spawner and one egg per mob. See {@code SpawnEggs}. */
     public static RetroItemGroup SPAWN_EGGS;
+    /** Modern's Operator Utilities: command blocks, and nothing a survival world can reach. */
     public static RetroItemGroup OPERATOR;
     /** Everything beta has, unsorted - modern's search tab, which is also the "did I forget one" tab. */
     public static RetroItemGroup SEARCH;
@@ -57,24 +55,6 @@ public final class VanillaItemGroups {
      * {@link RetroItemGroups#all()} as a safety net - a mod that reaches one of these fields must
      * never find it null, because a null group makes {@code modifyEntries} a silent no-op.
      */
-    /**
-     * Blocks that exist only as world states: fluids, fire, the piston's moving parts, the lit
-     * variants a block switches to itself, the double slab two slabs become. Modern has no items for
-     * any of them either, and a creative tab full of them is how a backport looks unfinished.
-     */
-    private static boolean isTechnical(final int blockId) {
-        return ObtainableItems.isTechnicalBlock(blockId);
-    }
-
-    /**
-     * Blocks whose held form is a different item - a bed, a door, a sign, a cake, a repeater, sugar
-     * cane, redstone. The block goes in the world; the item goes in your hand, and it is the item
-     * that belongs in a creative tab.
-     */
-    private static boolean hasSeparateItem(final int blockId) {
-        return ObtainableItems.hasSeparateItem(blockId);
-    }
-
     public static synchronized void ensureRegistered() {
         if (registered) {
             return;
@@ -398,21 +378,14 @@ public final class VanillaItemGroups {
             .entries(entries -> {
                 // Everything every OTHER tab lists, then everything no tab lists at all.
                 //
-                // Built from the tabs rather than by walking the registries alone, because the tabs are
-                // where the subtypes are known: beta has no way to ask a block how many kinds of it
-                // there are, so "logs 0..2, leaves 0..2, saplings 0..2, wool 0..15" is knowledge that
-                // lives in the addRange calls above. Walking the registries listed each block once, at
-                // metadata zero, which is why searching for birch, or for a blue wool, found nothing.
-                //
-                // A mod's own tab is included on the same terms, so its variants are searchable without
-                // it registering them twice - and anything with no tab at all is still swept up below,
-                // which is what keeps this the "did I forget one" tab.
+                // Built from the tabs rather than the registries alone, because the tabs are where
+                // subtypes are known (beta cannot ask a block how many kinds it has); a registry walk
+                // lists each block once at metadata zero, so birch or blue wool would be unsearchable.
+                // Mods' own tabs are included on the same terms; anything in no tab is swept up below.
                 final java.util.Set<Long> listed = new java.util.LinkedHashSet<>();
 
-                // A tab this world hides is walked but not listed: its ids still go into `listed`, so
-                // the sweep below leaves them alone too. Otherwise hiding Operator Utilities would have
-                // moved the command blocks to the end of the search tab rather than out of it, and
-                // "hidden behind a gamerule" would have meant nothing at all.
+                // A hidden tab is walked but not listed: its ids still go into `listed`, so the sweep
+                // below skips them too instead of moving them to the end of the search tab.
                 final boolean operatorHidden =
                     !com.periut.retroapi.gamerule.RetroGameRules.getBoolean(
                         com.periut.retroapi.gamerule.RetroGameRules.OPERATOR_ITEMS_TAB);
@@ -431,9 +404,8 @@ public final class VanillaItemGroups {
 
                 // The sweep: every obtainable id NO tab mentioned at all, at metadata zero.
                 //
-                // "At all" is the important part. Asking only whether metadata zero was listed added a
-                // fourth tall grass to the end of the tab - Natural Blocks lists grass 1..2 deliberately,
-                // because 0 is the dead shrub nobody can obtain, and the sweep helpfully put it back.
+                // "At all" matters: checking only metadata zero would re-add entries a tab deliberately
+                // omits, e.g. tall grass 0 (the unobtainable dead shrub; Natural lists 1..2).
                 final java.util.Set<Integer> anyMeta = new java.util.HashSet<>();
                 for (final long entry : listed) {
                     anyMeta.add((int) (entry >> 32));

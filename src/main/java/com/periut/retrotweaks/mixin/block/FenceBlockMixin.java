@@ -18,8 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Fence placement and shape, from AnnoyanceFix and UniTweaks.
  *
  * <p>Vanilla only lets a fence be placed on a solid block or another fence, and gives every fence a
- * full-block collision box regardless of what it is connected to. Both are fixed here, separately,
- * so either can be turned off on its own.
+ * full-block collision box regardless of its connections. Each fix has its own switch.
  */
 @Mixin(FenceBlock.class)
 public abstract class FenceBlockMixin extends Block {
@@ -44,8 +43,7 @@ public abstract class FenceBlockMixin extends Block {
 	@Override
 	public Box getBoundingBox(World world, int x, int y, int z) {
 		if (!Config.BLOCKS.fenceShapeFixes) return super.getBoundingBox(world, x, y, z);
-		// Remembering the world here is what lets updateBoundingBox below see the neighbours; the
-		// vanilla signature only hands it a BlockView, which cannot answer "is that a fence?".
+		// Remembered for updateBoundingBox below, which only gets a BlockView.
 		retrotweaks$lastWorld = world;
 		return retrotweaks$fenceBox(world, x, y, z, false);
 	}

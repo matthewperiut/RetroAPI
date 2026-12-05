@@ -1,25 +1,18 @@
 package com.periut.retrotweaks.feature.hud;
 
 /**
- * Pure geometry for the HUD-position editor (drag-to-move elements plus the movable control panel
- * in {@code ConfigScreen}, which carries every control a HUD-element page has - Visible,
- * Horizontal/Vertical Position, the offset readout, Defaults and Done): no
- * Minecraft/LWJGL types anywhere in this file, on purpose, so every formula here can be checked by
- * the {@code main} below instead of trusted on faith - run it with {@code javac} + {@code java -ea}
- * (assertions are off by default in plain {@code java}).
+ * Pure geometry for the HUD-position editor in {@code ConfigScreen} (drag-to-move elements plus the
+ * movable control panel). No Minecraft/LWJGL types, on purpose, so every formula can be checked by
+ * the {@code main} below - run it with {@code javac} + {@code java -ea}.
  *
- * <p>{@link #elementBounds} adds an offset to a fixed vanilla rectangle. The rectangle is not
- * reinventing anything - it is {@code InGameHud.render()}'s own {@code drawTexture}/text-draw
- * geometry, copied out as constants (see each case's comment for the exact source line). The offset
- * is never recomputed here: it is read straight from {@link HudLayout}, which is exactly what
- * {@code InGameHudMixin.retrotweaks$render} already worked out for this frame's real HUD draw. This
- * file only ever adds the two together; it does not know what LEFT/CENTERED/RIGHT or
- * TOP/CENTERED/BOTTOM mean and never touches {@code Config}.
+ * <p>{@link #elementBounds} adds an offset to a fixed vanilla rectangle: {@code InGameHud.render()}'s
+ * own draw geometry, copied out as constants (see each case's comment). The offset is never
+ * recomputed here; it is read from {@link HudLayout}, which {@code InGameHudMixin.retrotweaks$render}
+ * already worked out for the frame's real HUD draw.
  *
- * <p>{@link #panelWidth} and {@link #panelBody} are the same reasoning
- * applied to the panel's own chrome: {@code ConfigScreen} feeds them measured text widths and its
- * own pixel constants (padding, button height, ...) and gets back where everything goes, instead of
- * that arithmetic living inline where only a human reading it carefully could catch a mistake.
+ * <p>{@link #panelWidth} and {@link #panelBody} do the same for the panel's own chrome:
+ * {@code ConfigScreen} feeds them measured text widths and its pixel constants and gets back where
+ * everything goes.
  */
 public final class HudEditorMath {
 
@@ -31,9 +24,7 @@ public final class HudEditorMath {
 
 	/**
 	 * The overlay message's hit box is a fixed representative width rather than the live message's
-	 * real pixel width: the message most of the time reads "" while a config screen is open (see the
-	 * port report), so tracking it live would need the mixin to publish text no editor session would
-	 * ever actually see. A human should confirm this feels right in game - see the port report.
+	 * pixel width: the message is usually "" while a config screen is open.
 	 */
 	private static final int OVERLAY_WIDTH = 60;
 
@@ -43,10 +34,8 @@ public final class HudEditorMath {
 
 	/**
 	 * Arrow-key nudge step sizes - plain and with Shift held - see {@code ConfigScreen.keyPressed}/
-	 * {@code nudgeElement}. Kept here rather than as private constants on the screen so the self-test
-	 * below can prove the exact values actually wired to the keyboard never carry an offset past
-	 * -256/256, instead of a hardcoded step elsewhere quietly drifting out of sync with what is
-	 * tested.
+	 * {@code nudgeElement}. Kept here so the self-test below checks the values actually wired to the
+	 * keyboard.
 	 */
 	public static final int NUDGE_STEP = 1;
 	public static final int NUDGE_STEP_FAST = 10;
@@ -111,13 +100,11 @@ public final class HudEditorMath {
 	}
 
 	/**
-	 * Where every row of the panel's body sits, top to bottom, relative to the panel's own (0, 0) -
-	 * i.e. these already include the title bar and its padding, so {@code ConfigScreen} only has to
-	 * add {@code HudPanelState.x}/{@code y}. In order: Visible, Horizontal Position, Vertical
-	 * Position (each a {@code PANEL_ROW_HEIGHT}-tall row), the offset readout (a text line,
-	 * {@code readoutHeight} tall), Defaults, and Done - the same six rows a HUD-element page used to
-	 * split between the panel and a left-hand row column, now all in one place. {@code height} is the
-	 * panel's total expanded height, padded top and bottom to match.
+	 * Where every row of the panel's body sits, top to bottom, relative to the panel's own (0, 0)
+	 * (title bar and padding included, so {@code ConfigScreen} only adds {@code HudPanelState.x}/
+	 * {@code y}). In order: Visible, Horizontal Position, Vertical Position, the offset readout (a
+	 * text line, {@code readoutHeight} tall), Defaults, and Done. {@code height} is the panel's total
+	 * expanded height, padded top and bottom.
 	 */
 	public record PanelBody(int visibleY, int horizontalY, int verticalY, int readoutY, int navRowY, int doneY, int height) {}
 

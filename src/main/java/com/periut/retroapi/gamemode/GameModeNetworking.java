@@ -1,6 +1,8 @@
 package com.periut.retroapi.gamemode;
 
 import com.periut.retroapi.network.RetroAPINetworking;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
@@ -14,8 +16,8 @@ import java.util.Map;
  * <p>Client-only, and only referenced from {@code RetroAPIClient} and client mixins, so a dedicated
  * server never loads it.
  *
- * <p>Both requests are <em>requests</em>. Flight and creative items are worth cheating for, so the
- * server re-checks the player's mode before acting on either; a client that lies is simply ignored.
+ * <p>Both requests are <em>requests</em>: the server re-checks the player's mode before acting on
+ * either, and a client that lies is simply ignored.
  */
 public final class GameModeNetworking {
     private GameModeNetworking() {
@@ -42,17 +44,15 @@ public final class GameModeNetworking {
             }
         });
 
-        // The server's answer to a flight toggle, and the state it has been keeping for this player
-        // since they last left. Without it a client on a dedicated server flies only until it stops
-        // asking - the server knew, and nothing ever told the physics that actually holds the player up.
+        // The server's answer to a flight toggle, and the flight state it kept since this player last
+        // left. The client's own physics is what holds the player up, so it has to be told.
         ClientPlayNetworking.registerListener(RetroAPINetworking.FLIGHT_CHANNEL, (context, buffer) -> {
             final boolean mayFly = buffer.readBoolean();
             final boolean flying = buffer.readBoolean();
             context.ensureOnMainThread();
             final PlayerEntity player = localPlayer();
             if (player != null) {
-                // Both halves together: may-fly first, because setting "flying" is refused for a player
-                // the client still believes has no wings.
+                // May-fly is applied with it: "flying" alone is refused for a player believed wingless.
                 RetroGameModes.applyFlightFromServer(player.name, mayFly, flying);
             }
         });
@@ -61,10 +61,8 @@ public final class GameModeNetworking {
     /**
      * Double-tapped jump in creative. In singleplayer there is nobody to ask, so just do it.
      *
-     * <p>On a server it is asked AND done: the client already knows its own mode, and flight is what
-     * its own movement code does next frame, so waiting a round trip to leave the ground is latency
-     * the player feels for nothing. The server's answer arrives on the same channel a moment later
-     * and overwrites this - so a client that was not entitled to fly is simply put back down.
+     * <p>On a server it is asked AND done, so taking off does not wait a round trip. The server's
+     * answer arrives on the same channel and overwrites this, grounding a client that was not entitled.
      */
     public static void requestFlightToggle() {
         if (ClientPlayNetworking.isPlayReady(RetroAPINetworking.FLIGHT_CHANNEL)) {
@@ -108,13 +106,13 @@ public final class GameModeNetworking {
         });
     }
 
-    private static net.minecraft.entity.player.PlayerEntity localPlayer() {
-        final Object game = net.fabricmc.loader.api.FabricLoader.getInstance().getGameInstance();
-        return game instanceof net.minecraft.client.Minecraft minecraft ? minecraft.player : null;
+    private static PlayerEntity localPlayer() {
+        final Object game = FabricLoader.getInstance().getGameInstance();
+        return game instanceof Minecraft minecraft ? minecraft.player : null;
     }
 
     private static String localPlayerName() {
-        final net.minecraft.entity.player.PlayerEntity player = localPlayer();
+        final PlayerEntity player = localPlayer();
         return player == null ? "" : player.name;
     }
 }

@@ -7,7 +7,6 @@ import com.periut.retroapi.component.RetroTooltips;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,20 +16,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Collections;
 import java.util.List;
 
 /**
- * Turns beta's single-line item-name tooltip into a multi-line one, the clean way: it
- * wraps the game's OWN tooltip draw calls and expands them, rather than drawing a second
- * box on top. That matters because the previous over-draw approach left two artifacts the
- * user hit, a translucent vanilla box showing through behind the bigger one, and leaked
- * GL state (lighting/color) into the world behind the GUI, tinting the sky.
+ * Turns beta's single-line item-name tooltip into a multi-line one by wrapping the game's OWN tooltip
+ * draw calls rather than drawing a second box on top (which shows the vanilla box through and leaks
+ * GL state into the world behind the GUI).
  *
- * Here, vanilla draws its tooltip background with one {@code fillGradient} (the 2nd in
- * render) and the name with one {@code drawWithShadow}. We wrap both: the box is drawn
- * taller to fit the extra lines, and after the name we draw the extra lines with the same
- * call, same colors, same position, same GL state. Nothing else changes.
+ * Vanilla draws its tooltip background with one {@code fillGradient} (the 2nd in render) and the
+ * name with one {@code drawWithShadow}. Both are wrapped: the box is drawn taller/wider to fit the
+ * extra lines, and the extra lines are drawn after the name with the same call and GL state.
  */
 @Mixin(HandledScreen.class)
 public abstract class HandledScreenTooltipMixin extends Screen {
@@ -40,25 +35,18 @@ public abstract class HandledScreenTooltipMixin extends Screen {
 
 	/** The extra lines for the currently-hovered stack, recomputed each frame at render HEAD. */
 	@Unique
-	private List<String> retroapi$lines = Collections.emptyList();
+	private List<String> retroapi$lines = List.of();
 
 	@Inject(method = "render", at = @At("HEAD"))
 	private void retroapi$prepTooltip(int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		Slot slot = this.getSlotAt(mouseX, mouseY);
-		if (slot != null && slot.hasStack()) {
-			ItemStack stack = slot.getStack();
-			List<String> extra = RetroTooltips.linesFor(stack);
-			this.retroapi$lines = extra.isEmpty() ? Collections.emptyList() : extra;
-		} else {
-			this.retroapi$lines = Collections.emptyList();
-		}
+		this.retroapi$lines = slot != null && slot.hasStack() ? RetroTooltips.linesFor(slot.getStack()) : List.of();
 	}
 
 	/**
-	 * Expand the tooltip background (the 2nd fillGradient) to fit the extra lines: taller
-	 * for the line count, and wider if any extra line is longer than the name. Vanilla
-	 * sizes the box as [name x-1 .. nameWidth..x+3]; the text starts at x1+3, so the
-	 * widest line plus the same 3px margin gives the new right edge.
+	 * Expand the tooltip background (the 2nd fillGradient) to fit the extra lines. Vanilla sizes the
+	 * box around the name; the text starts at x1+3, so the widest line plus the same 3px margin gives
+	 * the new right edge.
 	 */
 	@WrapOperation(
 		method = "render",

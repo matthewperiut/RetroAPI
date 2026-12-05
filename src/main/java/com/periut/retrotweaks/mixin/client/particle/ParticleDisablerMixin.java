@@ -12,11 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Turns individual particle types off, for performance or for taste. From UniTweaksTelsAddons.
  *
- * <p>Reworked: the original hung sixteen separate injections off the ordinal of each
- * {@code addParticle} call inside the method, so inserting a particle type anywhere in vanilla's
- * if-chain would silently shift every option onto the wrong particle. The particle's name is
- * already the method's first argument, so one hook that switches on it says the same thing and
- * cannot slip.
+ * <p>One hook switching on the particle's name (the method's first argument), rather than an
+ * injection per {@code addParticle} call ordinal, which would silently shift if vanilla's chain
+ * changed.
  */
 @Mixin(WorldRenderer.class)
 public class ParticleDisablerMixin {

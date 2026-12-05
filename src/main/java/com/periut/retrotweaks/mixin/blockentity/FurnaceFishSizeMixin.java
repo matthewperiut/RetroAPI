@@ -18,19 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Cooking a raw fish keeps the size it was caught at, instead of coming out of the furnace as a
  * plain COOKED_FISH with the size reset to zero. From FishinFoodTweaks.
  *
- * <p>craftRecipe() builds the cooked stack fresh from SmeltingRecipeManager, so the source mod
- * captures the raw fish's damage (its size) at the head of craftRecipe(), before it runs, then
- * re-applies it once tick() sees the craft go through. It also remembers which of the four
- * non-vanilla species (see {@link Fishing}) was consumed, if any, so the cooked output is that
- * same species rather than plain COOKED_FISH - those items and their smelting recipes only exist
- * once {@link Fishing#registerNonVanillaFish()} has found RetroAPI; {@link Fishing#rawFishType}
- * reads as -1 for the vanilla fish (and for everything when it has not) so this degrades to the
- * single COOKED_FISH case exactly as before.
+ * <p>craftRecipe() builds the cooked stack fresh, so the raw fish's damage (its size) is captured
+ * at its head and re-applied once tick() returns. The species is remembered too, so one of the
+ * four non-vanilla fish (see {@link Fishing}) cooks into its own cooked item;
+ * {@link Fishing#rawFishType} is -1 for the vanilla fish, giving plain COOKED_FISH.
  *
- * <p>The source kept the captured size in a static field shared by every furnace in the world -
- * the same crosstalk bug fixed elsewhere in this mod (FurnaceLavaBucketMixin): two furnaces
- * finishing a fish in the same tick could hand the wrong size to the wrong one. This uses
- * per-instance state instead.
+ * <p>State is per-instance on purpose: a static would let two furnaces finishing in the same tick
+ * swap sizes.
  */
 @Mixin(FurnaceBlockEntity.class)
 public abstract class FurnaceFishSizeMixin {

@@ -26,10 +26,9 @@ public class ClientNetworkHandlerMixin {
 	@Shadow private ClientWorld world;
 
 	/**
-	 * Apply the dropped item's component blob once the client has rebuilt its stack. The
-	 * spawn packet carried the blob (see ItemEntitySpawnComponentMixin); here the freshly
-	 * constructed ItemEntity is the local the handler just made, and its stack gets the
-	 * components so things like the Mood Gem's texture render correctly on the ground.
+	 * Applies the dropped item's component blob (carried by the spawn packet, see
+	 * ItemEntitySpawnComponentMixin) to the ItemEntity the handler just built, so component-driven
+	 * textures render correctly on the ground.
 	 */
 	@Inject(method = "onItemEntitySpawn", at = @At("TAIL"))
 	private void retroapi$applyDroppedItemComponents(ItemEntitySpawnS2CPacket packet, CallbackInfo ci,
@@ -107,10 +106,9 @@ public class ClientNetworkHandlerMixin {
 			}
 		}
 
-		// Fix the heightmap now that extended blocks are loaded - but ONLY the heightmap.
-		// populateHeightMap (full variant) rewrote the sky-light columns from the air-masked raw
-		// arrays, clobbering the authoritative light the server sent in the vanilla chunk packet -
-		// blocks flashed bright in dark spaces until client-side updates converged them back.
+		// Fix the heightmap now that extended blocks are loaded - but ONLY the heightmap. The full
+		// populateHeightMap rewrites sky light from the air-masked raw arrays, clobbering the
+		// authoritative light the server sent (blocks flash bright in dark spaces).
 		chunk.populateHeightMapOnly();
 
 		// Re-render the chunk

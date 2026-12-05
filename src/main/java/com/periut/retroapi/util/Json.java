@@ -6,12 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A ~200 line JSON reader/writer.
- *
- * <p>RetroTweaks hard-depends on nothing but the Fabric loader, and Minecraft b1.7.3 ships no JSON
- * library, so the config format the mod was asked for has to be parsed by hand. This handles the
- * subset a config file needs: objects, arrays, strings, numbers, booleans and null, plus {@code //}
- * and {@code /* *}{@code /} comments so hand-edited configs survive a round trip through a human.
+ * A small JSON reader/writer (Minecraft b1.7.3 ships no JSON library). Handles the subset a config
+ * file needs: objects, arrays, strings, numbers, booleans and null, plus {@code //} and
+ * {@code /* *}{@code /} comments and trailing commas, so hand-edited configs still parse.
  *
  * <p>Parsed objects are {@link LinkedHashMap}s, so key order is preserved and a re-saved config
  * keeps the shape the user (or a previous version) left it in.

@@ -14,9 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Creative spends nothing it places, eats or empties - server side.
  *
- * <p>The server re-runs the use itself rather than trusting the client, so it spends the stack all over
- * again on its own copy of the inventory. Same snapshot, same restore - see {@link CreativeItemUse}
- * for what is put back, and why a bucket needs more than the count.
+ * <p>The server re-runs the use on its own copy of the inventory rather than trusting the client, so
+ * it needs the same snapshot and restore. See {@link CreativeItemUse}.
  */
 @Mixin(ServerPlayerInteractionManager.class)
 public class CreativeNoConsumeServerMixin {

@@ -20,18 +20,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Pick block reaches the whole inventory, not just the hotbar. From UniTweaks.
  *
- * <p>Vanilla gives up unless the block is already on the hotbar, which makes the key close to
- * useless while building. When it is further in, the item is swapped into the selected hotbar slot
- * with the same two clicks a player would make by hand - so the server sees an ordinary inventory
- * move and no new packet is needed.
+ * <p>An item beyond the hotbar is swapped into the selected slot with the same clicks a player
+ * would make by hand, so the server sees an ordinary inventory move and no new packet is needed.
  *
- * <p>Whether metadata is checked at all - and, if so, whether a meta-less item is still accepted
- * when no exact-meta match exists - is driven by Config.GAMEPLAY.pickBlockBehavior, ported from
- * AnnoyanceFix's PickBlockEnum. Do Not Check Meta-Data matches the first stack with the right item
- * id, ignoring damage entirely (vanilla indexOf's own behaviour). Check Meta-Data and Check More
- * Exact both require an exact damage match and report nothing found rather than falling back to
- * any stack of that item - AnnoyanceFix's own PlayerInventoryMixin makes no distinction between
- * the two here; "more exact" only changes MinecraftPickBlockMixin's grass block/bedrock handling.
+ * <p>Config.GAMEPLAY.pickBlockBehavior (from AnnoyanceFix): Do Not Check Meta-Data matches the first
+ * stack with the right item id; Check Meta-Data and Check More Exact both require an exact damage
+ * match with no fallback ("more exact" only matters to MinecraftPickBlockMixin).
  */
 @Environment(EnvType.CLIENT)
 @Mixin(PlayerInventory.class)
@@ -60,12 +54,8 @@ public abstract class PlayerInventoryPickBlockMixin {
 		int meta = packedId & 0xF;
 		int itemId = packedId >>> 4;
 
-		int found;
-		if (Config.GAMEPLAY.pickBlockBehavior == Enums.PickBlock.NO_CHECK_META) {
-			found = retrotweaks$find(itemId, -1);
-		} else {
-			found = retrotweaks$find(itemId, meta);
-		}
+		int found = retrotweaks$find(itemId,
+			Config.GAMEPLAY.pickBlockBehavior == Enums.PickBlock.NO_CHECK_META ? -1 : meta);
 		if (found < 0) {
 			ci.cancel();
 			return;

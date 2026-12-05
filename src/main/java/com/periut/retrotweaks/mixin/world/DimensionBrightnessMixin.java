@@ -16,9 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * The brightness slider, which b1.7.3 has no equivalent of. From UniTweaks.
  *
  * <p>Rebuilds the light-level-to-luminance table with a flattened curve: raising the brightness
- * lifts the dark end without touching full daylight, which is what makes caves readable rather than
- * washing the whole world out. The Nether gets a higher floor because its ambient light already is
- * one.
+ * lifts the dark end without touching full daylight. The Nether gets a higher floor.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(Dimension.class)

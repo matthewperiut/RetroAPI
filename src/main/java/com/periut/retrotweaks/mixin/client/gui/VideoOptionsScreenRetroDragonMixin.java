@@ -21,43 +21,16 @@ import java.util.List;
 
 /**
  * Splits vanilla's "Advanced OpenGL" button into two live toggles - RGSS AA and Mipmaps - when
- * RetroDragon 0.1.5+ is installed, via {@link ApiBridge}'s reflective handles onto RetroDragon's
- * {@code RetroSettings} API. RetroDragon absent, or present but older than 0.1.5 (no
- * {@code RetroSettings} class to find), {@link ApiBridge#hasRetroDragonSettings()} is false and this
- * mixin does nothing: the screen is exactly what {@link VideoOptionsScreenMixin} and vanilla already
- * built.
+ * RetroDragon 0.1.5+ is installed ({@link ApiBridge#hasRetroDragonSettings()}); otherwise does
+ * nothing.
  *
- * <p><b>Why Advanced OpenGL specifically.</b> RetroDragon's own {@code TerrainAppearance} repurposed
- * it: its original job, hardware occlusion queries, does not exist on RetroDragon's WebGPU backend,
- * so RetroDragon reads {@code GameOptions.advancedOpengl} as a combined on/off for RGSS and mipmaps
- * together. This mixin gives the player independent control of the two - which is strictly more than
- * one checkbox could ever express - so vanilla's single flag is no longer reachable as its own
- * setting while these two buttons are on screen. See {@link #retrotweaks$splitAdvancedOpenGl} for what
- * that means for the flag's saved value.
+ * <p>RetroDragon reads {@code GameOptions.advancedOpengl} as a combined on/off for RGSS and
+ * mipmaps (occlusion queries do not exist on its WebGPU backend). The two toggles' state lives in
+ * RetroDragon's own {@code RetroSettings}, so they are not modelled as {@link Option}s.
  *
- * <p><b>Why this runs at TAIL, not by touching {@code VIDEO_OPTIONS}.</b> RGSS and Mipmaps are not
- * vanilla {@code GameOptions} fields - their state lives entirely in RetroDragon's own
- * {@code RetroSettings}, with no need for RetroTweaks to model, save or load them at all. Modelling
- * them as {@link Option} constants (as {@code OptionMixin} does for RetroTweaks' own video settings)
- * would mean teaching vanilla's {@code GameOptions.getString/setInt} switches about two more enum
- * values for no benefit. Instead this mixin waits for {@link VideoOptionsScreenMixin}'s HEAD
- * injection and vanilla's own {@code init()} loop to finish building every button - Advanced OpenGL,
- * every RetroTweaks row, and Done - at their normal positions, then removes that one button and
- * re-flows the grid around the two that replace it. Operating on the real, already-placed widgets
- * (rather than predicting where they would land) is what keeps this correct regardless of which
- * optional RetroTweaks video rows happen to be enabled, and at any GUI scale.
- *
- * <p><b>Why a re-flow and not a downward shift.</b> The first version pushed every button below the
- * old row down by one row, which left a visible hole: the two replacements stack vertically, taking
- * a cell and the cell directly beneath it, so the cell BESIDE the lower one had nothing in it while
- * everything after had moved a whole row further down. This is a two-column grid filled in index
- * order, so the correct move is to advance the later buttons by one CELL and let the first of them
- * fill that hole.
- *
- * <p><b>Why Done is clamped rather than just shifted.</b> Vanilla anchors Done to {@code height/6 +
- * 168}, which at ScreenScaler's smallest legal scaledHeight leaves it 12px clear of the bottom edge -
- * less than the 24px row this adds. Shifting it by a whole row therefore pushed it off the window
- * entirely, with nothing to bring it back. See {@link #retrotweaks$splitAdvancedOpenGl}.
+ * <p>Runs at TAIL so it operates on the real, already-placed widgets (vanilla's and
+ * {@link VideoOptionsScreenMixin}'s), which keeps it correct whichever optional rows are enabled
+ * and at any GUI scale.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(VideoOptionsScreen.class)
@@ -89,14 +62,10 @@ public abstract class VideoOptionsScreenRetroDragonMixin extends Screen {
 		int x = advanced.x;
 		int y = advanced.y;
 
-		// This screen is a TWO COLUMN grid filled in index order - vanilla's init() places option i
-		// at (width/2 - 155 + i % 2 * 160, height/6 + 24 * (i >> 1)) - so adding one button has to
-		// advance everything after it by one CELL, not one row.
-		//
-		// Shifting whole rows instead left a visible hole: the two new buttons stack vertically, so
-		// they take the Advanced OpenGL cell and the cell directly below it (same column, next row),
-		// and the cell BESIDE the lower one stays empty while every later button drops a full row.
-		// Re-flowing fills that cell with whatever came next instead.
+		// Two-column grid filled in index order: vanilla places option i at
+		// (width/2 - 155 + i % 2 * 160, height/6 + 24 * (i >> 1)). The two new buttons stack
+		// vertically (this cell and the one below), so later buttons advance by one CELL, not one
+		// row - shifting whole rows would leave the cell beside the lower button empty.
 		int gridIndex = retrotweaks$cellIndex(advanced);
 		int stackedBelow = gridIndex + 2; // same column, next row - where the Mipmaps button goes
 
@@ -116,15 +85,9 @@ public abstract class VideoOptionsScreenRetroDragonMixin extends Screen {
 		}
 		int newRows = retrotweaks$rowsFor(Math.max(cell, stackedBelow + 1));
 
-		// Done is placed outside the grid at a fixed offset, so it only moves if the grid genuinely
-		// grew a row - which it does not always, since the re-flow reuses the hole first.
-		//
-		// CLAMPED, because that fixed offset has no headroom to give. Vanilla puts Done at
-		// height/6 + 168, which on ScreenScaler's smallest legal scaledHeight of 240 lands at y=208
-		// with its bottom edge at 228 - 12px of clearance. Shifting it a full 24px row for the Mipmaps
-		// button put it at 232, i.e. entirely below the window, and it stayed there because nothing else
-		// on this screen re-places it. The grid's own last row ends far above BOTTOM_MARGIN even at that
-		// height (Mipmaps' bottom edge is 156), so pinning Done there cannot collide with it.
+		// Done sits outside the grid at height/6 + 168, so it only moves if the grid really grew a
+		// row. Clamped: at the smallest scaledHeight (240) it has 12px of clearance, so a full 24px
+		// shift would push it off the window. The grid's last row ends well above BOTTOM_MARGIN.
 		if (newRows > oldRows) {
 			int shift = (newRows - oldRows) * ROW_HEIGHT;
 			int lowestY = this.height - BOTTOM_MARGIN;
@@ -135,14 +98,8 @@ public abstract class VideoOptionsScreenRetroDragonMixin extends Screen {
 			}
 		}
 
-		// RetroDragon's TerrainAppearance still reads GameOptions.advancedOpengl as a master gate on
-		// top of both RGSS and mipmaps (see the class javadoc). With its button gone, force it true
-		// once here so a "false" left over from before RetroDragon was installed - or from vanilla's
-		// own default - can never silently null out both new buttons while they read "ON". This is
-		// the moment the coarse flag stops being a player-facing setting of its own and becomes an
-		// implementation detail of the two finer ones; it is still saved to options.txt like any
-		// other vanilla value (Done still calls GameOptions.save()), and if RetroDragon is later
-		// removed the value is simply "on", with vanilla's own button back to change it.
+		// RetroDragon still reads advancedOpengl as a master gate over both toggles. With its button
+		// gone, force it on so a stale "false" cannot silently disable them while they read "ON".
 		if (this.minecraft != null && this.minecraft.options != null) {
 			this.minecraft.options.advancedOpengl = true;
 		}
@@ -157,9 +114,7 @@ public abstract class VideoOptionsScreenRetroDragonMixin extends Screen {
 		}));
 	}
 
-	// ---------------------------------------------------------------- grid geometry
-	// Mirrors vanilla VideoOptionsScreen.init()'s own placement so a re-flow lands buttons exactly
-	// where that loop would have put them, rather than on a parallel guess at the layout.
+	// Grid geometry, mirroring vanilla VideoOptionsScreen.init()'s placement.
 
 	@Unique
 	private int retrotweaks$cellX(int index) {

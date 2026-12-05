@@ -47,16 +47,12 @@ public final class GameModeSync {
         // And tell everyone else what mode the newcomer is in, so they render correctly from the start.
         broadcast(player.name, RetroGameModes.get(player.name));
 
-        // Flight is one-life data the server has been holding since this player last left, and their
-        // own client is what keeps them in the air, so it has to be told - after the modes, because
-        // the client will not accept flight for a player it still believes is in survival.
+        // The player's own client keeps them in the air, so it is told the flight state the server has
+        // been holding - after the modes, since it refuses flight for a player it believes in survival.
         sendFlight(player);
     }
 
-    /**
-     * Tells one player whether they may fly and whether they are flying. Nobody else needs either: they
-     * drive that player's own physics rather than anything anyone renders.
-     */
+    /** Tells one player their own flight state; it drives only their physics, so nobody else needs it. */
     public static void sendFlight(final ServerPlayerEntity player) {
         if (player == null || !ServerPlayNetworking.isPlayReady(player, RetroAPINetworking.FLIGHT_CHANNEL)) {
             return;

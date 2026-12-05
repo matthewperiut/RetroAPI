@@ -21,10 +21,9 @@ public class RetroAPIClient implements ClientModInitializer {
 	public void initClient() {
 		boolean hasStationAPI = FabricLoader.getInstance().isModLoaded("stationapi");
 
-		// The client's dimension teleport back end. Referenced only here (client entrypoint), so the
-		// dedicated server never loads ClientTeleporter or its client-only class refs. Registered into
-		// the CLIENT slot so that under the integrated server (both entrypoints in one JVM) it does not
-		// clobber the server back end.
+		// Referenced only from this client entrypoint, so the dedicated server never loads
+		// ClientTeleporter. Registered into the CLIENT slot so that under the integrated server (both
+		// entrypoints in one JVM) it does not clobber the server back end.
 		DimensionHelper.setClientTeleporter(new ClientTeleporter());
 
 		// The client's container-GUI opener (singleplayer direct-open). Referenced only here.
@@ -36,9 +35,7 @@ public class RetroAPIClient implements ClientModInitializer {
 			com.periut.retroapi.register.rendertype.RenderTypes.MODEL,
 			new com.periut.retroapi.client.model.ModelBlockRenderer());
 
-		MinecraftClientEvents.READY.register(minecraft -> {
-			LangLoader.loadTranslations();
-		});
+		MinecraftClientEvents.READY.register(minecraft -> LangLoader.loadTranslations());
 
 		// The commands API's client half: the translation resolver, and the listeners for the tree,
 		// completions and rich messages a server sends.
@@ -50,8 +47,8 @@ public class RetroAPIClient implements ClientModInitializer {
 		// A server's world-scoped config values, and whether this player is allowed to change them.
 		com.periut.retroapi.config.ConfigNetworking.registerClient();
 
-		// The creative screen's way back to the server. Registered here so the container - which is
-		// common code a dedicated server loads - never names a client-only class itself.
+		// The creative screen's way back to the server. Registered here so the container (common
+		// code a dedicated server loads) never names a client-only class itself.
 		com.periut.retroapi.gamemode.CreativeSync.Holder.set(new com.periut.retroapi.gamemode.CreativeSync() {
 			@Override
 			public void give(net.minecraft.item.ItemStack stack) {
@@ -64,8 +61,7 @@ public class RetroAPIClient implements ClientModInitializer {
 			}
 		});
 
-		// Game rules as the server has them. Arrives as a full set on join and as single changes
-		// after that; either way it replaces what this client believed.
+		// Game rules as the server has them: a full set on join, single changes after that.
 		ClientPlayNetworking.registerListener(RetroAPINetworking.GAMERULE_CHANNEL, (ctx, buffer) -> {
 			int count = buffer.readVarInt();
 			java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
@@ -82,10 +78,9 @@ public class RetroAPIClient implements ClientModInitializer {
 
 		if (!hasStationAPI) {
 			ClientPlayNetworking.registerListener(RetroAPINetworking.ID_SYNC_CHANNEL, (ctx, buffer) -> {
-				// Do NOT use ensureOnMainThread() here - the ID remap must complete
-				// synchronously on the network thread before any subsequent packets
-				// (inventory, chunk data) are deserialized, otherwise Item.BY_ID / Block.BY_ID
-				// lookups will NPE for server-assigned IDs that haven't been remapped yet.
+				// Do NOT use ensureOnMainThread() here: the ID remap must complete synchronously on
+				// the network thread before any subsequent packets (inventory, chunk data) are
+				// deserialized, or Item.BY_ID / Block.BY_ID lookups NPE for not-yet-remapped ids.
 				RetroAPI.LOGGER.debug("Received ID sync packet from server");
 				IdAssigner.applyFromNetwork(buffer);
 			});
@@ -109,11 +104,6 @@ public class RetroAPIClient implements ClientModInitializer {
 			});
 		}
 
-		// Modded entity spawns ALWAYS use RetroAPI's OSL path - even under StationAPI. RetroAPI entities
-		// implement RetroAPI's spawn interfaces (not StationAPI's CustomSpawnDataProvider), so the two
-		// spawn systems are orthogonal (disjoint entity sets, byte-identical wire format) and coexist
-		// without interference. Reconstruction resolves the factory by string id via RetroRegistry, so it
-		// does not depend on the (StationAPI-gated) numeric id-sync above.
 		// Server-driven container GUI open: look up the registered screen factory and open it with a
 		// client-side inventory stand-in; window sync id ties vanilla item-sync packets to the container.
 		ClientPlayNetworking.registerListener(RetroAPINetworking.OPEN_GUI_CHANNEL, (ctx, buffer) -> {
@@ -145,6 +135,9 @@ public class RetroAPIClient implements ClientModInitializer {
 			}
 		});
 
+		// Modded entity spawns ALWAYS use RetroAPI's OSL path, even under StationAPI: RetroAPI entities
+		// implement RetroAPI's spawn interfaces, so the two spawn systems cover disjoint entity sets.
+		// Reconstruction resolves the factory by string id, independent of the numeric id-sync above.
 		ClientPlayNetworking.registerListener(RetroAPINetworking.ENTITY_SPAWN_CHANNEL,
 			EntitySpawnClient::handleEntitySpawn);
 		ClientPlayNetworking.registerListener(RetroAPINetworking.ENTITY_SPAWN_MOB_CHANNEL,
@@ -164,8 +157,8 @@ public class RetroAPIClient implements ClientModInitializer {
 			}
 		});
 
-		// Single-position auxiliary data updates (RetroBlockData.set on the server). Whole chunks come
-		// in on the chunk packet; this is the post-load change - a block being re-clad, a counter moving.
+		// Single-position auxiliary data updates (RetroBlockData.set on the server); whole chunks
+		// come in on the chunk packet.
 		ClientPlayNetworking.registerListener(RetroAPINetworking.BLOCK_DATA_CHANNEL, (ctx, buffer) -> {
 			int x = buffer.readInt();
 			int y = buffer.readInt();
@@ -216,8 +209,8 @@ public class RetroAPIClient implements ClientModInitializer {
 			}
 			net.minecraft.block.entity.BlockEntity blockEntity = world.getBlockEntity(x, y, z);
 			if (blockEntity == null) {
-				// The chunk has not landed yet. This IS the chunk-send pass, so nothing will send it
-				// again - hold it and apply it as soon as the block entity exists.
+				// The chunk has not landed yet, and nothing will send this again: hold it and apply
+				// it as soon as the block entity exists.
 				com.periut.retroapi.register.blockentity.PendingBlockEntitySync.stash(x, y, z, data);
 				return;
 			}
@@ -227,8 +220,7 @@ public class RetroAPIClient implements ClientModInitializer {
 
 		// World sound bridge: b1.7.3 has no sound packet, so the server forwards world.playSound
 		// calls over OSL (ServerWorldSoundMixin) and we play them through the local world here.
-		// Local plays win: if the client already played this sound itself (prediction, entity
-		// status hurt sounds, ...), the bridged copy is a duplicate and is dropped (ClientSoundDedup).
+		// If the client already played this sound itself, the bridged copy is dropped (ClientSoundDedup).
 		ClientPlayNetworking.registerListener(RetroAPINetworking.PLAY_SOUND_CHANNEL, (ctx, buffer) -> {
 			String sound = buffer.readString();
 			double x = buffer.readDouble();
@@ -248,9 +240,7 @@ public class RetroAPIClient implements ClientModInitializer {
 			}
 		});
 
-		// The `retroapi-client` entrypoint: mods' renderers, screens, particle factories and block
-		// colors, run once the client platform above is in place. Last, so everything it may touch exists.
+		// The `retroapi-client` entrypoint, last, so everything mods may touch exists.
 		com.periut.retroapi.entrypoint.RetroEntrypoints.invokeClient();
 	}
 }
-

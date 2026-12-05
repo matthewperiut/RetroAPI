@@ -54,11 +54,8 @@ public class PlayerManagerMixin {
 
 	/**
 	 * Flush the modded chunk maps every tick. Vanilla's {@code updateAllChunks} only iterates the
-	 * length-2 {@code chunkMaps} array, so the side-mapped modded maps never had
-	 * {@link ChunkMap#updateChunks} called - queued block-change broadcasts in a modded dimension
-	 * were never sent, so with 2+ players one player's block changes never reached the others. Same
-	 * side-map-must-be-driven gap as the world/tracker tick in
-	 * {@link com.periut.retroapi.mixin.dimension.server.MinecraftServerMixin}.
+	 * length-2 {@code chunkMaps} array; without this, queued block-change broadcasts in a modded
+	 * dimension are never sent to other players.
 	 */
 	@Inject(method = "updateAllChunks", at = @At("TAIL"))
 	private void retroapi$updateModdedChunks(CallbackInfo ci) {

@@ -19,9 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Beta 1.8 leaf shading: leaves are drawn dark regardless of the light reaching them. From UniTweaks.
  *
  * <p>Client-only: {@code Block.getLuminance} does not exist in the server jar.
- *
- * <p>Purely cosmetic - it makes tree canopies read as solid masses the way they did in 1.8 rather
- * than the brighter, flatter b1.7.3 look.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(Block.class)

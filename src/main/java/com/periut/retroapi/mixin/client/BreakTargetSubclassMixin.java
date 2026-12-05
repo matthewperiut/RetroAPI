@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.MultiplayerInteractionManager;
 import net.minecraft.client.SingleplayerInteractionManager;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -15,13 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Records the block being broken on the classes that actually break blocks.
  *
- * <p>{@code BreakTargetClientMixin} marks the target on {@code InteractionManager}, which declares
- * {@code processBlockBreakingAction} but is not the class that runs it: both subclasses override it and
- * neither calls {@code super}. So while a player was holding the button down, nothing was recording where
- * they were pointing, and everything downstream of that record, {@link
- * com.periut.retroapi.tag.RetroToolTier.Positional} and the per-position tool of a disguised block, was
- * asking a question nobody had written the answer to. It failed silently, by falling back to the
- * block-wide answer, which is the same answer for most blocks and so looked correct nearly everywhere.
+ * <p>{@code BreakTargetClientMixin} marks the target on {@code InteractionManager}, but both subclasses
+ * override {@code processBlockBreakingAction} without calling {@code super}, so the hook there never
+ * runs while the button is held. Without this one, {@link
+ * com.periut.retroapi.tag.RetroToolTier.Positional} and the per-position tool of a disguised block
+ * silently fall back to the block-wide answer.
  */
 @Environment(EnvType.CLIENT)
 @Mixin({SingleplayerInteractionManager.class, MultiplayerInteractionManager.class})
@@ -34,7 +31,4 @@ public class BreakTargetSubclassMixin {
 			RetroBreakTarget.set(minecraft.player, minecraft.world, x, y, z);
 		}
 	}
-
-	@Unique
-	private static void retroapi$unused() {}
 }

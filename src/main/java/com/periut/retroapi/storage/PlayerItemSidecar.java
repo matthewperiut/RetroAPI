@@ -17,8 +17,7 @@ import java.util.Map;
  * architecture as chest inventories: modded stacks are stripped OUT of the vanilla player NBT on
  * save and injected back on load (same slot if free, else next free slot). Vanilla never sees the
  * entries at all, so a vanilla open/save round-trip cannot cull or strip them (vanilla deletes
- * count-0 ghost stacks and drops unknown NBT keys from item compounds - which is exactly how the
- * old in-place {@code retroapi:id} stamps died).
+ * count-0 ghost stacks and drops unknown NBT keys from item compounds).
  *
  * <p>Per player: a {@code players} {@link NbtList} of {@code {name, items}} where {@code items} is
  * a list of {@code {Slot, id (string identifier), Count, Damage}}. Items whose mod is currently
@@ -93,7 +92,7 @@ public class PlayerItemSidecar {
 			players.add(entry);
 		}
 		root.put("players", players);
-		persist(f, root);
+		SidecarIo.persist(f, root, LOGGER);
 	}
 
 	/** The recorded modded items for a player, or {@code null} if none. */
@@ -133,13 +132,5 @@ public class PlayerItemSidecar {
 			}
 		}
 		return result;
-	}
-
-	private static void persist(File f, NbtCompound root) {
-		try {
-			SidecarIo.writeAsync(f, SidecarIo.snapshot(root));
-		} catch (IOException e) {
-			LOGGER.error("Failed to snapshot {}", f, e);
-		}
 	}
 }

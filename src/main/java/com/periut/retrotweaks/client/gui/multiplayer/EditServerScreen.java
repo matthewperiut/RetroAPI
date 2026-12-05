@@ -11,19 +11,9 @@ import net.minecraft.client.resource.language.TranslationStorage;
 import org.lwjgl.input.Keyboard;
 
 /**
- * Add-a-server / edit-a-server screen. From MojangFix.
- *
- * <p>Ported from
- * {@code pl.telvarost.mojangfixstationapi.client.gui.multiplayer.EditServerScreen}. The two text
- * fields are plain vanilla {@link TextFieldWidget}s, the same as {@code TextEditScreen} uses - this
- * mod does not touch text input itself (see {@code TEXT_FEATURES.txt}), and neither did the
- * reference screen.
- *
- * <p>Fixed relative to the reference: it compared the typed {@code character} against
- * {@code Keyboard.KEY_RETURN} (a keycode, 28) rather than testing {@code keyCode}, so the comparison
- * never matched and Enter did nothing in MojangFix's own Add/Edit Server screen. Its sibling
- * {@code DirectConnectScreen} gets this right two files over, which is what gives away that it was a
- * slip rather than a decision. Ported behaviour is what is wanted here, not ported typos.
+ * Add-a-server / edit-a-server screen, on plain vanilla {@link TextFieldWidget}s. From MojangFix,
+ * except that Enter works: the original compared the typed {@code character} against
+ * {@code Keyboard.KEY_RETURN} (a keycode) so it never matched.
  */
 @Environment(EnvType.CLIENT)
 public class EditServerScreen extends Screen {
@@ -31,11 +21,7 @@ public class EditServerScreen extends Screen {
 	private static final int ID_SAVE = 0;
 	private static final int ID_CANCEL = 1;
 
-	/**
-	 * Name stored when the server-name field is left blank, and the text of the ghost hint drawn in
-	 * that field while it is blank. One constant for both so the hint can never drift out of sync
-	 * with what actually gets saved.
-	 */
+	/** Name stored when the server-name field is left blank, and the ghost hint drawn in it meanwhile. */
 	private static final String DEFAULT_SERVER_NAME = "Minecraft Server";
 
 	private final ServerData server;
@@ -82,11 +68,7 @@ public class EditServerScreen extends Screen {
 		this.button.active = this.ipTextField.getText().trim().length() > 0;
 	}
 
-	/**
-	 * The name to save: the field's own text, or {@link #DEFAULT_SERVER_NAME} if that text is blank
-	 * (or whitespace-only, per the same {@code trim()} convention {@link #updateButton()} uses) so an
-	 * entry never ends up nameless in the server list.
-	 */
+	/** The field's own text, or {@link #DEFAULT_SERVER_NAME} if that is blank or whitespace-only. */
 	private String resolvedServerName() {
 		String name = this.nameTextField.getText();
 		return name.trim().length() > 0 ? name : DEFAULT_SERVER_NAME;
@@ -121,12 +103,9 @@ public class EditServerScreen extends Screen {
 	@Override
 	protected void keyPressed(char character, int keyCode) {
 		if (keyCode == Keyboard.KEY_TAB) {
-			// Handled here instead of being forwarded like every other key: TextFieldWidget#keyPressed
-			// already calls Screen#handleTab() by itself when the field it is called on is focused and
-			// sees a tab character. Forwarding Tab to both fields, as done below for everything else,
-			// would fire that callback twice in one press - once from the field that had focus, and
-			// again from the field #handleTab() just handed focus to - toggling focus right back and
-			// making Tab a no-op. Going through #handleTab() directly, once, avoids that.
+			// Not forwarded like every other key: TextFieldWidget#keyPressed calls Screen#handleTab()
+			// itself when focused, so forwarding Tab to both fields would fire it twice in one press
+			// (the second from the field that just received focus) and toggle focus straight back.
 			this.handleTab();
 			return;
 		}
@@ -166,16 +145,10 @@ public class EditServerScreen extends Screen {
 		this.drawTextWithShadow(this.textRenderer, "Server Address:", this.width / 2 - 100, 94, 0xA0A0A0);
 		this.nameTextField.render();
 		if (this.nameTextField.getText().trim().length() == 0) {
-			// TextFieldWidget has no placeholder support and paints its own background inside
-			// render(), so the hint is drawn here, after that call, at the same
-			// (x + 4, y + (height - 8) / 2) spot vanilla uses for the field's real text, and in
-			// vanilla's own "disabled field" grey so it unmistakably reads as a hint rather than as
-			// typed content.
-			//
-			// While the field is focused vanilla blinks a "_" caret at exactly that spot, so the hint
-			// is pushed right by one caret width to sit beside it instead of underneath it. The shift
-			// is unconditional rather than tied to the blink, so the hint stays put and only the caret
-			// flashes - a hint that jittered twice a second would be worse than either problem.
+			// TextFieldWidget has no placeholder support and paints its own background in render(),
+			// so the hint is drawn after that call, where vanilla draws the field's real text, in
+			// vanilla's "disabled field" grey. While focused it is shifted right by one caret width
+			// (unconditionally, not with the blink) so vanilla's "_" caret sits beside it, not over it.
 			boolean focused = this.nameTextField.focused;
 			int caret = focused ? this.textRenderer.getWidth("_") : 0;
 			this.drawTextWithShadow(this.textRenderer, DEFAULT_SERVER_NAME,

@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.IOException;
 import java.net.JarURLConnection;
 import java.net.URL;
-import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Enumeration;
@@ -19,19 +18,13 @@ import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
 /**
- * Clean reimplementation of StationAPI's deprecated {@code RecursiveReader}: given a classpath
- * resource path (e.g. {@code "/assets/aether/stationapi/sounds/sound"}) it enumerates every matching
- * resource URL underneath it, handling both jar-packaged ({@code jar:} / {@link JarURLConnection})
- * and exploded ({@code file:}) classpath layouts.
+ * Reimplementation of StationAPI's deprecated {@code RecursiveReader}: given a classpath resource
+ * path (e.g. {@code "/assets/aether/stationapi/sounds/sound"}) it enumerates every matching resource
+ * URL underneath it, handling both jar-packaged ({@code jar:} / {@link JarURLConnection}) and
+ * exploded ({@code file:}) classpath layouts.
  *
- * <p>Deliberate deviations from StationAPI's {@code RecursiveReader}:</p>
- * <ul>
- *   <li>Resolves resources off <em>this class's</em> loader (the same strategy
- *       {@code LangLoader} uses successfully), NOT {@code getClassLoader().getParent()} - the
- *       {@code getParent()} approach breaks under Fabric's {@code KnotClassLoader}.</li>
- *   <li>Uses a clean {@code while (hasMoreElements())} loop over jar entries instead of
- *       StationAPI's {@code for}-loop that skipped the last entry and NPE'd on an empty jar.</li>
- * </ul>
+ * <p>Resolves resources off <em>this class's</em> loader, NOT {@code getClassLoader().getParent()}:
+ * the latter breaks under Fabric's {@code KnotClassLoader}.</p>
  */
 public final class RetroResourceWalker {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/Sound");
@@ -54,8 +47,7 @@ public final class RetroResourceWalker {
 			String lookup = basePath.startsWith("/") ? basePath.substring(1) : basePath;
 			Enumeration<URL> roots = RetroResourceWalker.class.getClassLoader().getResources(lookup);
 			while (roots.hasMoreElements()) {
-				URL root = roots.nextElement();
-				collect(root, lookup, filter, out);
+				collect(roots.nextElement(), lookup, filter, out);
 			}
 		} catch (IOException e) {
 			LOGGER.error("Failed to walk resources under {}", basePath, e);
@@ -65,9 +57,8 @@ public final class RetroResourceWalker {
 
 	private static void collect(URL root, String lookup, Predicate<String> filter, Set<URL> out) {
 		try {
-			URLConnection connection = root.openConnection();
-			if (connection instanceof JarURLConnection) {
-				collectFromJar((JarURLConnection) connection, lookup, filter, out);
+			if (root.openConnection() instanceof JarURLConnection jar) {
+				collectFromJar(jar, lookup, filter, out);
 			} else if ("file".equals(root.getProtocol())) {
 				collectFromDir(root, filter, out);
 			} else {

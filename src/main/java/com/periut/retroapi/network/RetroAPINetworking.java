@@ -42,22 +42,18 @@ public class RetroAPINetworking {
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "block_data"), true, false);
 
 	// Cubic (cave) biome cells (server -> client): chunkX, chunkZ, count, then per cell a cellY and the
-	// biome's id STRING. Deliberately its own channel rather than a section on the chunk packet:
-	// WorldChunkPacketMixin is disabled under StationAPI (StationAPI owns chunk packets there), so a
-	// cbio section riding it would silently stop syncing in exactly the configuration RetroAPI has to
-	// support. Ids are strings because each side allocates runtime ids from its own registration order.
+	// biome's id STRING. Its own channel rather than a chunk-packet section because
+	// WorldChunkPacketMixin is disabled under StationAPI. Ids are strings because each side allocates
+	// runtime ids from its own registration order.
 	public static final NamespacedIdentifier CUBIC_BIOME_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "cubic_biome"), true, false);
 
-	// Block entity sync (server -> client): x, y, z, then the block entity's sync NBT. b1.7.3's protocol
-	// has no generic block-entity packet at all (the only one that carries block-entity data is the sign
-	// packet), so a modded block entity's server-side state could never reach the client except by
-	// masquerading as a container. Sent on chunk send and on every setBlockDirty for block entities that
-	// implement RetroSyncedBlockEntity. See RetroBlockEntities.sync.
+	// Block entity sync (server -> client): x, y, z, then the block entity's sync NBT (b1.7.3 has no
+	// generic block-entity packet). Sent on chunk send and on every setBlockDirty for block entities
+	// that implement RetroSyncedBlockEntity. See RetroBlockEntities.sync.
 	// Also client -> server, as a two-int chunk position: "I have this chunk now, what is in it?".
-	// Volunteering the state as the chunk goes out cannot stand on its own - at join the client's
-	// channels are not up yet and OSL discards the send, and later it can beat the chunk it describes -
-	// so the client asks once the chunk is actually in its world.
+	// Volunteering the state as the chunk goes out is not enough - at join the client's channels are
+	// not up yet and OSL discards the send, and later it can beat the chunk it describes.
 	public static final NamespacedIdentifier BLOCK_ENTITY_SYNC_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "block_entity_sync"), true, true);
 
@@ -70,8 +66,7 @@ public class RetroAPINetworking {
 	// Mod configs, both ways (see com.periut.retroapi.config.ConfigSync). Server -> client: whether this
 	// player may edit the server's settings, then every Scope.WORLD option as a key/value pair, sent on
 	// join and again whenever an operator changes one. Client -> server: one key/value pair, an
-	// operator's edit - which the server re-checks against its own op list before applying, because the
-	// "may edit" flag it sent is for drawing the screen and never for deciding anything.
+	// operator's edit, which the server re-checks against its own op list before applying.
 	public static final NamespacedIdentifier CONFIG_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "config"), true, true);
 
@@ -81,11 +76,9 @@ public class RetroAPINetworking {
 	public static final NamespacedIdentifier GAMEMODE_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "gamemode"), true, false);
 
-	// Creative flight, both ways. Client -> server: the double-tap of the jump key is only visible on
-	// the client, so the client asks and the server decides - it checks the player's mode before
-	// agreeing. Server -> client: a single boolean saying whether that player is now flying, sent back
-	// after a toggle and again when they join, because a client's own physics is what actually holds it
-	// in the air and it cannot guess a state the server has been keeping since their last session.
+	// Creative flight, both ways. Client -> server: a toggle request (the jump double-tap is only
+	// visible client-side); the server checks the player's mode before agreeing. Server -> client: a
+	// boolean saying whether that player is now flying, sent after a toggle and on join.
 	public static final NamespacedIdentifier FLIGHT_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "flight"), true, true);
 
@@ -100,17 +93,15 @@ public class RetroAPINetworking {
 	public static final NamespacedIdentifier COMMAND_BLOCK_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "command_block"), false, true);
 
-	// World sound bridge (server -> client): b1.7.3's protocol has NO sound packet - vanilla's
-	// ServerWorldEventListener.playSound is an empty method, so every world.playSound on a dedicated
-	// server is silently dropped (mob attack sounds, custom block sounds...). The bridge sends
-	// sound id + position + volume/pitch to players in hearing range; the client plays it locally.
+	// World sound bridge (server -> client): b1.7.3 has NO sound packet (vanilla's
+	// ServerWorldEventListener.playSound is empty), so world.playSound on a dedicated server reaches
+	// nobody. Sends sound id + position + volume/pitch to players in hearing range.
 	public static final NamespacedIdentifier PLAY_SOUND_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "play_sound"), true, false);
 
-	// World particle bridge (server -> client): the same story as sounds. b1.7.3 has no particle packet
-	// and vanilla's ServerWorldEventListener.addParticle is empty, so a world.addParticle on a dedicated
-	// server reaches nobody. The bridge sends name + position + velocity to players in range; the client
-	// replays it through its own world, which routes registered names to RetroAPI particle factories.
+	// World particle bridge (server -> client): same as sounds (no particle packet in b1.7.3). Sends
+	// name + position + velocity to players in range; the client replays it through its own world,
+	// which routes registered names to RetroAPI particle factories.
 	public static final NamespacedIdentifier PARTICLE_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "particle"), true, false);
 }

@@ -18,15 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Draws container labels before the items rather than after, so item stacks stop being painted
  * underneath the "Inventory" text. From UniTweaks.
  *
- * <p>"Before" is a depth-buffer claim, not a call-order one: the early call lands after the slot loop
- * but while {@code GL_DEPTH_TEST} is still on, so the items have already written depth and the text is
- * rejected wherever one covers it.
+ * <p>"Before" is a depth-buffer claim, not a call-order one: the early call lands after the slot
+ * loop but while {@code GL_DEPTH_TEST} is still on, so the text is rejected wherever an item covers
+ * it.
  *
- * <p>It also lands while the item LIGHTING is still on, which vanilla always turns off before calling
- * drawForeground - so foreground text comes out shaded. Nothing is done about that here, because this
- * mixin is skipped whenever UniTweaks is installed and UniTweaks' own copy of this fix has the same
- * behaviour: a screen that cares has to be robust to being drawn lit however it was reached. See
- * {@code RetroCreativeScreen.drawForeground}.
+ * <p>It also lands while item LIGHTING is still on, so foreground text comes out shaded.
+ * UniTweaks' copy of this fix (which replaces this mixin when installed) behaves the same, so
+ * screens must tolerate being drawn lit - see {@code RetroCreativeScreen.drawForeground}.
  */
 @Mixin(HandledScreen.class)
 public abstract class HandledScreenMixin {

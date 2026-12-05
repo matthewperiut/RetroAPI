@@ -8,14 +8,13 @@ import org.lwjgl.input.Keyboard;
 /**
  * A modal overlay drawn on top of a {@link ListScreen}.
  *
- * <p>Anything a row cannot say in twelve pixels happens here instead of on a screen of its own:
- * picking one of several values, typing a string, dragging a number. A separate {@code Screen} would
- * work too - that is what the string editor used to be - but pushing and popping a screen loses the
- * list's scroll position and makes changing three settings in a row feel like navigating a menu tree.
+ * <p>Anything a row cannot say in twelve pixels happens here instead of on a screen of its own
+ * (which would lose the list's scroll position): picking one of several values, typing a string,
+ * dragging a number.
  *
- * <p>Subclasses draw through {@link ListScreen}'s handed-out primitives (all of which end up in
- * {@code Tessellator.INSTANCE}) rather than touching GL, and size themselves against the screen in
- * {@link #layout}, which runs every frame so a resize or a GUI scale change is picked up for free.
+ * <p>Subclasses draw through {@link ListScreen}'s handed-out primitives rather than touching GL, and
+ * size themselves against the screen in {@link #layout}, which runs every frame so a resize or a GUI
+ * scale change is picked up for free.
  */
 @Environment(EnvType.CLIENT)
 public abstract class Popup {
@@ -57,13 +56,8 @@ public abstract class Popup {
 	public void tick() {}
 
 	/**
-	 * Centred horizontally, sitting at the bottom of the screen.
-	 *
-	 * <p>Not in the middle, because the middle is where the thing being changed usually is. Dragging
-	 * the render scale is the clearest case - the whole point is to watch the world resample while you
-	 * do it, and a box parked over the centre of the view hides exactly what you are judging. The
-	 * bottom edge is the one part of the screen nothing important occupies while a config screen is
-	 * open, and it is also where the list's own footer already sat, so the eye is already there.
+	 * Centred horizontally, sitting at the bottom of the screen - not in the middle, because that is
+	 * where the thing being changed usually is (dragging the render scale means watching the world).
 	 */
 	protected void placeAtBottom(ListScreen screen) {
 		x = Math.max(2, (screen.screenWidth() - width) / 2);
@@ -71,11 +65,8 @@ public abstract class Popup {
 	}
 
 	/**
-	 * The box, its border and the title strip - everything every popup has in common.
-	 *
-	 * <p>No full-screen dim behind it. The box is opaque black with a border, which is all it needs to
-	 * be legible, and dimming the rest would defeat the reason it moved to the bottom of the screen in
-	 * the first place.
+	 * The box, its border and the title strip - everything every popup has in common. Deliberately no
+	 * full-screen dim behind it: that would hide what the popup sits at the bottom to keep visible.
 	 */
 	protected void drawFrame(ListScreen screen) {
 		screen.gFill(x, y, x + width, y + height, ListScreen.PANEL_BG);
@@ -123,15 +114,5 @@ public abstract class Popup {
 			buttons[i].width = i == buttons.length - 1 ? x + width - PAD - buttons[i].x : each;
 			buttons[i].height = BUTTON_HEIGHT;
 		}
-	}
-
-	protected boolean clickButtons(Button[] buttons, int mouseX, int mouseY) {
-		for (Button button : buttons) {
-			if (button.enabled && button.contains(mouseX, mouseY)) {
-				button.action.run();
-				return true;
-			}
-		}
-		return false;
 	}
 }

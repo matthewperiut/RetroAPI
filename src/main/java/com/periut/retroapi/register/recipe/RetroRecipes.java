@@ -130,18 +130,14 @@ public final class RetroRecipes {
 	 * recipes (and larger recipes over smaller), treating RetroAPI's own recipe classes
 	 * like their vanilla counterparts.
 	 *
-	 * <p>Vanilla sorts its recipe list at {@code CraftingRecipeManager.<init>} via an inner
-	 * comparator that does {@code instanceof ShapedRecipe}/{@code ShapelessRecipe} checks.
-	 * Because {@link RetroShapedRecipe}/{@link RetroShapelessRecipe} are neither, freshly
-	 * appended RetroAPI recipes would be mis-ordered. Rather than mixin the brittle
-	 * mapping-hash synthetic comparator class (and depend on mixinextras), RetroAPI
-	 * re-sorts the list here, after registration, with a RetroAPI-aware comparator that
-	 * reproduces vanilla's ordering.</p>
+	 * <p>Vanilla sorts once at {@code CraftingRecipeManager.<init>} with {@code instanceof
+	 * ShapedRecipe}/{@code ShapelessRecipe} checks; {@link RetroShapedRecipe}/{@link RetroShapelessRecipe}
+	 * are neither, so the list is re-sorted here, after registration, with a RetroAPI-aware
+	 * comparator that reproduces vanilla's ordering.</p>
 	 */
 	public static void sortCraftingRecipes() {
 		if (hasStationAPI()) return; // StationAPI owns sorting when present
-		List<CraftingRecipe> recipes = getCraftingRecipes();
-		recipes.sort(RETRO_RECIPE_COMPARATOR);
+		getCraftingRecipes().sort(RETRO_RECIPE_COMPARATOR);
 	}
 
 	/**
@@ -151,17 +147,9 @@ public final class RetroRecipes {
 	 * {@link RetroShapelessRecipe} like {@link ShapelessRecipe}.
 	 */
 	private static final Comparator<CraftingRecipe> RETRO_RECIPE_COMPARATOR = (a, b) -> {
-		boolean aShapeless = isShapeless(a);
-		boolean bShapeless = isShapeless(b);
-		boolean aShaped = isShaped(a);
-		boolean bShaped = isShaped(b);
-		if (aShapeless && bShaped) return 1;
-		if (bShapeless && aShaped) return -1;
-		int sizeA = a.getSize();
-		int sizeB = b.getSize();
-		if (sizeB < sizeA) return -1;
-		if (sizeB > sizeA) return 1;
-		return 0;
+		if (isShapeless(a) && isShaped(b)) return 1;
+		if (isShapeless(b) && isShaped(a)) return -1;
+		return Integer.compare(b.getSize(), a.getSize());
 	};
 
 	private static boolean isShaped(CraftingRecipe r) {
@@ -190,10 +178,7 @@ public final class RetroRecipes {
 
 	@SuppressWarnings("unchecked")
 	private static List<CraftingRecipe> getCraftingRecipes() {
-		// Vanilla CraftingRecipeManager.getRecipes() is public, but the accessor keeps the
-		// generic type tight and avoids depending on the vanilla method's raw signature.
-		CraftingRecipeManager manager = CraftingRecipeManager.getInstance();
-		return ((CraftingManagerAccessor) manager).retroapi$getRecipes();
+		return ((CraftingManagerAccessor) CraftingRecipeManager.getInstance()).retroapi$getRecipes();
 	}
 
 	/**
@@ -207,8 +192,7 @@ public final class RetroRecipes {
 			StationBridges.get().addSmeltingRecipe(inputId, output);
 			return;
 		}
-		SmeltingRecipeManager manager = SmeltingRecipeManager.getInstance();
-		((SmeltingManagerAccessor) manager).retroapi$getRecipes().put(inputId, output);
+		((SmeltingManagerAccessor) SmeltingRecipeManager.getInstance()).retroapi$getRecipes().put(inputId, output);
 	}
 
 	/**
@@ -270,8 +254,8 @@ public final class RetroRecipes {
 			fuelProbe = new FurnaceBlockEntity();
 		}
 		int vanilla = ((FurnaceFuelAccessor) fuelProbe).retroapi$getFuelTime(stack);
-		// Belt-and-braces: under StationAPI our FurnaceBlockEntityMixin is disabled, so FUEL_MAP
-		// entries aren't in the furnace's table, still honor them here.
+		// Under StationAPI our FurnaceBlockEntityMixin is disabled, so FUEL_MAP entries aren't in the
+		// furnace's table; still honor them here.
 		return Math.max(vanilla, getFuelTime(stack.getItem().id));
 	}
 }

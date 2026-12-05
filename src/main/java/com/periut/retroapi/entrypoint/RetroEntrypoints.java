@@ -60,8 +60,7 @@ public final class RetroEntrypoints {
 			try {
 				call.accept(container.getEntrypoint());
 			} catch (Throwable t) {
-				// Naming the mod here is the whole point: a registration failure deep inside RetroAPI is
-				// otherwise indistinguishable from a RetroAPI bug.
+				// Name the mod: otherwise its failure is indistinguishable from a RetroAPI bug.
 				throw new RuntimeException("Mod '" + modId + "' failed in its '" + key + "' entrypoint", t);
 			}
 		}

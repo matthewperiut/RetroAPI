@@ -25,9 +25,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * fix, which the source mods folded into the same override, and a crash guard for a damaged slab
  * item whose meta exceeds {@link SlabBlock#names}.length.
  *
- * <p>An override rather than an inject: {@code SlabBlockItem} does not declare {@code useOnBlock},
- * it inherits it from {@code BlockItem}. From AnnoyanceFix and UniTweaksTelsAddons (the merge) and
- * WhatAreYouScoring (the crash guard).
+ * <p>An override, not an inject: {@code SlabBlockItem} inherits {@code useOnBlock} from
+ * {@code BlockItem}. From AnnoyanceFix and UniTweaksTelsAddons (the merge) and WhatAreYouScoring
+ * (the crash guard).
  */
 @Mixin(SlabBlockItem.class)
 public abstract class SlabBlockItemMixin extends BlockItem {

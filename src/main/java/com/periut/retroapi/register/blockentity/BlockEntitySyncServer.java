@@ -42,15 +42,10 @@ public final class BlockEntitySyncServer {
 	/**
 	 * Everything synced within sight of a player who has just become reachable.
 	 *
-	 * <p>Vanilla sends a chunk's block entities the moment it sends the chunk, and RetroAPI hangs its own
-	 * sync off that - but at join time those chunks go out before the client has finished registering its
-	 * channels, and OSL <em>drops</em> a send to a player whose channel is not ready yet. Not queues:
-	 * drops. So the state that rode along with the first chunks was thrown away, and nothing sent it
-	 * again - which is why a spawner set to creepers came back as a pig every time you rejoined, then
-	 * corrected itself the moment anything touched it.
-	 *
-	 * <p>Called from {@code ServerConnectionEvents.PLAY_READY}, which is the first moment a send to this
-	 * player actually goes anywhere.
+	 * <p>RetroAPI's sync rides vanilla's chunk send, but at join time those chunks go out before the
+	 * client has registered its channels, and OSL <em>drops</em> (does not queue) a send to a player
+	 * whose channel is not ready. So the state is sent again here, from
+	 * {@code ServerConnectionEvents.PLAY_READY}, the first moment a send to this player goes anywhere.
 	 */
 	public static void sendNearby(ServerPlayerEntity player) {
 		if (player == null || !(player.world instanceof net.minecraft.world.ServerWorld world)) {

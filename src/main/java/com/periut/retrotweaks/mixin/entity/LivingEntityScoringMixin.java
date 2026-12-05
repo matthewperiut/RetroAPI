@@ -1,11 +1,7 @@
-/*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
- */
+/* Ported from WhatAreYouScoring by Telvarost; the scoring rules are unchanged. */
 package com.periut.retrotweaks.mixin.entity;
 
 import com.periut.retrotweaks.config.Config;
-import com.periut.retrotweaks.config.Enums;
 import com.periut.retrotweaks.feature.scoring.Score;
 
 import net.minecraft.entity.Entity;
@@ -39,75 +35,38 @@ public abstract class LivingEntityScoringMixin extends Entity {
         // Only a player's kill counts, and it counts towards that player.
         if (!(entity instanceof PlayerEntity retrotweaks$killer)) return;
         Score.Fields retrotweaks$s = Score.of(retrotweaks$killer);
+        LivingEntity instance = (LivingEntity) (Object) this;
+
         if (Config.SCORING.basic.enabled) {
-            if (entity instanceof PlayerEntity) {
-                LivingEntity instance = ((LivingEntity) (Object)this);
+            if (Config.SCORING.basic.onMonsterKilled
+                    && (instance instanceof MonsterEntity || instance instanceof GhastEntity || instance instanceof SlimeEntity)) {
+                retrotweaks$s.MONSTER_MOBS_KILLED++;
+                retrotweaks$s.CurrentBasicScore = Score.calculateBasicScore(retrotweaks$s);
+            }
 
-                if (  (Config.SCORING.basic.enabled)
-                   && (Config.SCORING.basic.onMonsterKilled)
-                   && (  (instance instanceof MonsterEntity)
-                      || (instance instanceof GhastEntity)
-                      || (instance instanceof SlimeEntity)
-                      )
-                ) {
-                    if (0 == retrotweaks$s.MONSTER_MOBS_KILLED) {
-                    }
-
-                    retrotweaks$s.MONSTER_MOBS_KILLED++;
-                    retrotweaks$s.CurrentBasicScore = Score.calculateBasicScore(retrotweaks$s);
-                }
-
-                if (  (Config.SCORING.basic.enabled)
-                   && (Config.SCORING.basic.onPassiveKilled)
-                   && (  (instance instanceof AnimalEntity)
-                      || (instance instanceof SquidEntity)
-                      )
-                ) {
-                    if (0 == retrotweaks$s.PASSIVE_MOBS_KILLED) {
-                    }
-
-                    retrotweaks$s.PASSIVE_MOBS_KILLED++;
-                    retrotweaks$s.CurrentBasicScore = Score.calculateBasicScore(retrotweaks$s);
-                }
+            if (Config.SCORING.basic.onPassiveKilled
+                    && (instance instanceof AnimalEntity || instance instanceof SquidEntity)) {
+                retrotweaks$s.PASSIVE_MOBS_KILLED++;
+                retrotweaks$s.CurrentBasicScore = Score.calculateBasicScore(retrotweaks$s);
             }
         }
 
-        if (Config.SCORING.challenge404.enabled) {
-            if (entity instanceof PlayerEntity) {
-                LivingEntity instance = ((LivingEntity) (Object) this);
-
-                if (Config.SCORING.challenge404.scoreMobKills) {
-                    if (instance instanceof ZombieEntity) {
-                        if (instance instanceof PigZombieEntity) {
-                            if (0 == retrotweaks$s.ZOMBIE_PIGMAN_KILLED) {
-                            }
-                            retrotweaks$s.ZOMBIE_PIGMAN_KILLED++;
-                        } else {
-                            if (0 == retrotweaks$s.ZOMBIE_KILLED) {
-                            }
-                            retrotweaks$s.ZOMBIE_KILLED++;
-                        }
-                    } else if (instance instanceof SkeletonEntity) {
-                        if (0 == retrotweaks$s.SKELETON_KILLED) {
-                        }
-                        retrotweaks$s.SKELETON_KILLED++;
-                    } else if (instance instanceof SpiderEntity) {
-                        if (0 == retrotweaks$s.SPIDER_KILLED) {
-                        }
-                        retrotweaks$s.SPIDER_KILLED++;
-                    } else if (instance instanceof CreeperEntity) {
-                        if (0 == retrotweaks$s.CREEPER_KILLED) {
-                        }
-                        retrotweaks$s.CREEPER_KILLED++;
-                    } else if (instance instanceof GhastEntity) {
-                        if (0 == retrotweaks$s.GHAST_KILLED) {
-                        }
-                        retrotweaks$s.GHAST_KILLED++;
-                    }
-
-                    retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, world);
-                }
+        if (Config.SCORING.challenge404.enabled && Config.SCORING.challenge404.scoreMobKills) {
+            if (instance instanceof PigZombieEntity) {
+                retrotweaks$s.ZOMBIE_PIGMAN_KILLED++;
+            } else if (instance instanceof ZombieEntity) {
+                retrotweaks$s.ZOMBIE_KILLED++;
+            } else if (instance instanceof SkeletonEntity) {
+                retrotweaks$s.SKELETON_KILLED++;
+            } else if (instance instanceof SpiderEntity) {
+                retrotweaks$s.SPIDER_KILLED++;
+            } else if (instance instanceof CreeperEntity) {
+                retrotweaks$s.CREEPER_KILLED++;
+            } else if (instance instanceof GhastEntity) {
+                retrotweaks$s.GHAST_KILLED++;
             }
+
+            retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, world);
         }
     }
 }

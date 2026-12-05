@@ -13,7 +13,6 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.tree.CommandNode;
 import com.periut.retroapi.commands.client.ClientCommands;
 import com.periut.retroapi.commands.RetroCommandSource;
-import com.periut.retroapi.commands.SuggestionHelper;
 import com.periut.retroapi.text.Formatting;
 import com.periut.retroapi.text.Style;
 import com.periut.retroapi.client.gui.RetroTextField;
@@ -23,7 +22,6 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -77,11 +75,7 @@ public class CommandSuggestor extends DrawContext {
     private int inputX = 4;
     /** Top of the suggestion list, or -1 for chat's "sit just above the input bar" anchor. */
     private int listY = -1;
-    /**
-     * How many rows the list may show at once. Chat can afford ten because its list grows upwards into
-     * empty screen; a list that drops DOWN from an input has whatever is under it to worry about, which
-     * is why modern hands its command block editor a limit of seven and chat ten.
-     */
+    /** Rows shown at once. Ten for chat, whose list grows upwards; a list dropping down may need fewer. */
     private int maxVisible = MAX_VISIBLE;
 
     /** Bumped per request, so a late server answer to an older keystroke can be told apart. */
@@ -155,8 +149,7 @@ public class CommandSuggestor extends DrawContext {
         if ((commandsOnly || cursor >= 1) && (window == null || !completing)) {
             // The reader was positioned after the slash but still spans the whole input, so every
             // range - and the cursor - is an index into the text as typed.
-            // Each request carries a number so a server answer that arrives after the player has typed
-            // on is recognised as stale and dropped rather than replacing what they are looking at.
+            // The token lets a server answer to an older keystroke be recognised as stale and dropped.
             final int token = ++suggestionToken;
             pendingSuggestions = ClientCommands.suggest(parse, cursor, refined -> {
                 if (token == suggestionToken) {
@@ -200,10 +193,8 @@ public class CommandSuggestor extends DrawContext {
             return;
         }
 
-        // An empty box is not a mistake, it is a box nobody has typed in yet. Brigadier has plenty to
-        // say about the empty string - every root child fails, and it reports the first complaint,
-        // which in commandsOnly mode is a whitespace one - and modern says none of it until there is
-        // something to be wrong about.
+        // An empty box is not a mistake: Brigadier reports errors for the empty string (visible in
+        // commandsOnly mode), and modern shows none of them until something is typed.
         if (input.getText().isBlank()) {
             return;
         }
@@ -299,10 +290,8 @@ public class CommandSuggestor extends DrawContext {
             return;
         }
 
-        // Messages sit where the window would have been, so the two never overlap - and under the input
-        // they belong to, not at the screen's left edge. Chat's input starts at 4 and that is where
-        // these used to be nailed, which put a command block's parse errors half a screen from the box
-        // that caused them.
+        // Messages sit where the window would have been, so the two never overlap - and at inputX,
+        // under the input they belong to, not at the screen's left edge.
         int y = listY >= 0 ? listY : owner.height - 14 - messages.size() * ENTRY_HEIGHT;
         for (final Text message : messages) {
             final RetroTextDrawer.Line line = RetroTextDrawer.flatten(message);
@@ -359,7 +348,6 @@ public class CommandSuggestor extends DrawContext {
 
     /** The scrollable list of completions. */
     private final class Window {
-        private final Suggestions suggestions;
         private final List<Suggestion> entries;
         private final int x;
         private final int width;
@@ -368,7 +356,6 @@ public class CommandSuggestor extends DrawContext {
         private int scrollOffset;
 
         private Window(final Suggestions suggestions) {
-            this.suggestions = suggestions;
             this.entries = suggestions.getList();
 
             int widest = 0;
@@ -471,7 +458,7 @@ public class CommandSuggestor extends DrawContext {
                 renderScrollBar(top, visibleCount);
             }
 
-            renderTooltip(top, visibleCount, mouseX, mouseY);
+            renderTooltip(top);
         }
 
         private void renderScrollBar(final int top, final int visibleCount) {
@@ -485,7 +472,7 @@ public class CommandSuggestor extends DrawContext {
         }
 
         /** Shows the highlighted entry's tooltip, which is where argument descriptions surface. */
-        private void renderTooltip(final int top, final int visibleCount, final int mouseX, final int mouseY) {
+        private void renderTooltip(final int top) {
             final Suggestion suggestion = entries.get(selection);
             if (suggestion.getTooltip() == null) {
                 return;

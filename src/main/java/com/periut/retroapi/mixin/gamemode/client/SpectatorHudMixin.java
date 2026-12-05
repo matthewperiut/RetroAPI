@@ -14,12 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * A spectator has no hotbar and no crosshair, as in modern.
  *
- * <p>Beta already answers the health / armour / air question through
- * {@code InteractionManager.canBeRendered()} (see {@code StatusBarsMixin}), but the hotbar and the
- * crosshair are drawn before that check and unconditionally. They are the first three
- * {@code drawTexture} calls in {@code render}: the hotbar bar, the selected-slot highlight, and the
- * crosshair. Ordinals are safe here in a way they would not be on a moving target - this is a 2011
- * jar that will not gain a fourth draw.
+ * <p>Health, armour and air are already hidden through {@code InteractionManager.canBeRendered()}
+ * (see {@code StatusBarsMixin}), but the hotbar and crosshair are drawn before that check. They are
+ * the first three {@code drawTexture} calls in {@code render}: the hotbar, the selected-slot highlight
+ * and the crosshair. Ordinals are safe here: this is a 2011 jar that will not gain a fourth draw.
  *
  * <p>Creative deliberately keeps all of it: modern only takes the hotbar away in spectator.
  */
@@ -51,10 +49,7 @@ public class SpectatorHudMixin {
 		}
 	}
 
-	/**
-	 * The items IN the hotbar, which are not part of those three draws: vanilla loops the nine slots
-	 * and renders each through this method, so hiding the bar left the stacks floating over the world.
-	 */
+	/** The items IN the hotbar are drawn through this method, not by those three draws. */
 	@Inject(method = "renderHotbarItem", at = @At("HEAD"), cancellable = true)
 	private void retroapi$hideHotbarItems(int slot, int x, int y, float tickDelta, CallbackInfo ci) {
 		if (retroapi$isSpectator()) {

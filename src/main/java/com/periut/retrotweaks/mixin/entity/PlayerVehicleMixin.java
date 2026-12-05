@@ -23,16 +23,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Saves the player's vehicle (boat/minecart) to their own NBT on logout/save, instead of just
- * dropping it, and remounts it on login. From AnnoyanceFix ({@code PlayerBaseMixin}) and
- * UniTweaksTelsAddons ({@code vehicleloginlogoutfix.PlayerBaseMixin}), which ship the identical
- * fix - one config option covers both.
+ * dropping it, and remounts it on login. From AnnoyanceFix and UniTweaksTelsAddons.
  *
- * <p>The multiplayer half of the remount (spawning the saved vehicle on login) lives in
- * {@code ServerLoginVehicleMixin}, and vehicle removal on logout in {@code PlayerManagerVehicleMixin} -
- * both server-only, since Fabric only applies the "server" mixin set on a dedicated/hosted server,
- * never on the client process that hosts singleplayer's integrated server. The world-entities search
- * below, plus {@code WorldVehicleSpawnMixin}, is what covers singleplayer instead: it is common code,
- * applied on every environment.
+ * <p>On a server, {@code ServerLoginVehicleMixin} spawns the saved vehicle on login and
+ * {@code PlayerManagerVehicleMixin} removes it on logout; both are server-only mixins. Singleplayer
+ * is covered by the world-entities search below plus {@code WorldVehicleSpawnMixin}.
  */
 @Mixin(PlayerEntity.class)
 public abstract class PlayerVehicleMixin extends LivingEntity implements VehicleHolder {

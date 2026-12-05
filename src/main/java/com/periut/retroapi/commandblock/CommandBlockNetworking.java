@@ -12,9 +12,8 @@ import net.minecraft.world.World;
  * may use game-master blocks; this is the same half of that exchange - the checking half, which runs
  * on whichever side owns the world.
  *
- * <p>Common code, so it must stay free of client classes: the sending half lives with the screen that
- * does the sending. Reaching {@code Minecraft} from here made a dedicated server load
- * {@code ClientPlayerEntity} the first time an edit arrived, and refuse.
+ * <p>Common code, so it must stay free of client classes (a dedicated server refuses to load them):
+ * the sending half lives with the screen that does the sending.
  */
 public final class CommandBlockNetworking {
     private CommandBlockNetworking() {
@@ -54,10 +53,8 @@ public final class CommandBlockNetworking {
             }
         }
 
-        // Tell the client what it just saved. markDirty only writes the block entity to disk and offers
-        // it to vanilla's block-entity packet, which has nothing to say about anything but a sign - so
-        // on a server the edit landed, ran, and was invisible: reopening the block showed the empty
-        // command the client had made up locally, which looks exactly like the save having failed.
+        // Tell the client what it just saved: markDirty alone never reaches it (vanilla's block-entity
+        // packet only carries signs), so without this a reopened block shows a stale empty command.
         if (world.getBlockEntity(x, y, z) instanceof CommandBlockEntity saved) {
             com.periut.retroapi.register.blockentity.RetroBlockEntities.sync(saved);
         }

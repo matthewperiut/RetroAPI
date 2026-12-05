@@ -7,11 +7,9 @@ import net.minecraft.world.BlockView;
  * One overlay pass of a layered block ({@code RetroBlockAccess.overlay(...)}): a sprite plus an optional
  * tint, drawn over the block's own faces.
  *
- * <p>This is the grass-side-overlay technique generalised. Vanilla draws grass' green edge as a second
- * pass over the same cube; RetroAPI lets any block declare as many such passes as it likes, from code,
- * with no model JSON and no custom renderer. Because each pass carries its own tint, a "letter on a
- * colored backdrop" block is one base sprite plus one glyph sprite - not one baked sprite per
- * (color, letter) combination.
+ * <p>The grass-side-overlay technique generalised: any block can declare as many such passes as it
+ * likes, from code, each with its own tint - so a "letter on a colored backdrop" block is one base
+ * sprite plus one glyph sprite, not one baked sprite per (color, letter) combination.
  */
 public final class RetroBlockLayer {
 

@@ -5,8 +5,6 @@ import com.periut.retroapi.commands.optionaldep.cryonicconfig.CryonicConfigCompa
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.util.List;
-
 /**
  * State shared by the command system, and its start-up.
  *
@@ -29,7 +27,6 @@ public final class RetroCommands {
 
     // Filled in from the server, for suggestions.
     public static String[] player_names = null;
-    public static List<String> disabled_commands = List.of();
 
     public static void init() {
         // Cryonic Config is reached by reflection, so require the API to have resolved too -

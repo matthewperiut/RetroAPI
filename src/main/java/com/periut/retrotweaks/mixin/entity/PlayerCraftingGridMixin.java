@@ -19,14 +19,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Persists the player's 2x2 crafting grid contents across logout/login instead of them just
- * vanishing when the inventory screen closes. From BetaTweaks ({@code PlayerEntityMixin}) and
- * UniTweaksTelsAddons ({@code keepplayercraftinggrid.PlayerBaseMixin}), which ship the identical
- * fix - one config option covers both. The half that stops vanilla from dropping the grid's
- * contents on close lives in {@code PlayerScreenHandlerMixin}.
- *
- * <p>This is a second, independent {@code @Mixin(PlayerEntity.class)} writeNbt/readNbt pair
- * alongside {@code PlayerVehicleMixin} - deliberately not merged into it, since the two features
- * are unrelated and this keeps each mixin's target self-contained.
+ * vanishing when the inventory screen closes. From BetaTweaks and UniTweaksTelsAddons. The half
+ * that stops vanilla from dropping the grid's contents on close lives in
+ * {@code PlayerScreenHandlerMixin}.
  */
 @Mixin(PlayerEntity.class)
 public abstract class PlayerCraftingGridMixin extends LivingEntity {
@@ -62,11 +57,7 @@ public abstract class PlayerCraftingGridMixin extends LivingEntity {
 				}
 			}
 		} else {
-			// Clear all slots
-			retrotweaks$clearSlotData(tag, 0);
-			retrotweaks$clearSlotData(tag, 1);
-			retrotweaks$clearSlotData(tag, 2);
-			retrotweaks$clearSlotData(tag, 3);
+			for (int slotIndex = 0; slotIndex < 4; ++slotIndex) retrotweaks$clearSlotData(tag, slotIndex);
 		}
 	}
 

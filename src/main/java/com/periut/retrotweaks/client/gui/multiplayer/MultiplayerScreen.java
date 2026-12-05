@@ -26,14 +26,6 @@ import java.util.List;
  * The real, persistent multiplayer server list. From MojangFix's "Enable Multiplayer Server
  * Changes". Replaces vanilla's {@link net.minecraft.client.gui.screen.MultiplayerScreen}, which is
  * just a single IP text field with no memory of servers you have visited before.
- *
- * <p>Ported from
- * {@code pl.telvarost.mojangfixstationapi.client.gui.multiplayer.MultiplayerScreen}. The reference
- * dispatches its own buttons through a lambda-callback widget plus a global {@code Screen} mixin
- * (its {@code CallbackButtonWidget}/{@code ScreenMixin}) - RetroTweaks already has an equivalent for
- * screens it does not own ({@code ExtraButton}), but this screen is entirely our own, so it uses
- * plain ids and a {@code buttonClicked} override instead, the same way {@code ConfigScreen} and
- * {@code TextEditScreen} do. Behaviour is unchanged; only the button-dispatch plumbing is native.
  */
 @Environment(EnvType.CLIENT)
 public class MultiplayerScreen extends Screen {
@@ -80,15 +72,14 @@ public class MultiplayerScreen extends Screen {
 	private void loadServers() {
 		this.selectedServer = null;
 
-		try {
-			File serversFile = new File(Minecraft.getRunDirectory(), "servers.dat");
-			if (serversFile.exists()) {
-				NbtCompound nbt = NbtIo.read(new DataInputStream(new FileInputStream(serversFile)));
-				this.serversList = ServerData.load(nbt.getList("servers"));
-			} else {
-				this.serversList = new ArrayList<>();
-				this.saveServers();
-			}
+		this.serversList = new ArrayList<>();
+		File serversFile = new File(Minecraft.getRunDirectory(), "servers.dat");
+		if (!serversFile.exists()) {
+			this.saveServers();
+			return;
+		}
+		try (DataInputStream in = new DataInputStream(new FileInputStream(serversFile))) {
+			this.serversList = ServerData.load(NbtIo.read(in).getList("servers"));
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
@@ -176,10 +167,10 @@ public class MultiplayerScreen extends Screen {
 	}
 
 	public void saveServers() {
-		try {
-			NbtCompound compound = new NbtCompound();
-			compound.put("servers", ServerData.save(this.serversList));
-			NbtIo.write(compound, new DataOutputStream(new FileOutputStream(new File(Minecraft.getRunDirectory(), "servers.dat"))));
+		NbtCompound compound = new NbtCompound();
+		compound.put("servers", ServerData.save(this.serversList));
+		try (DataOutputStream out = new DataOutputStream(new FileOutputStream(new File(Minecraft.getRunDirectory(), "servers.dat")))) {
+			NbtIo.write(compound, out);
 		} catch (IOException e) {
 			e.printStackTrace();
 		}

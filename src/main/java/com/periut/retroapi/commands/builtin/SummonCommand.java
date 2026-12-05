@@ -11,7 +11,6 @@ import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
 import com.periut.retroapi.commands.argument.EntityAttributes;
 import com.periut.retroapi.commands.argument.EntityNames;
-import com.periut.retroapi.commands.argument.EntitySummonArgumentType;
 import com.periut.retroapi.entity.EntityRegistration;
 import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.text.Text;
@@ -66,7 +65,11 @@ public final class SummonCommand {
         final String id = getEntitySummon(context, "entity");
         final String name = EntityNames.displayName(id);
 
-        Entity entity = EntityRegistry.create(id, world);
+        // A factory registered through the old Retro Commands API wins, as it did there.
+        Entity entity = com.periut.retrocommands.api.SummonRegistry.create(id, world, position.x(), position.y(), position.z());
+        if (entity == null) {
+            entity = EntityRegistry.create(id, world);
+        }
         if (entity == null) {
             entity = fromRegistration(id, world, position);
         }
@@ -86,9 +89,8 @@ public final class SummonCommand {
 
         world.spawnEntity(entity);
 
-        // Modern's wording is "Summoned new %s" and stops there. The position is this mod's own
-        // addition, kept because /summon here takes coordinates that can be relative or looked-at and
-        // seeing where that landed is worth a few characters.
+        // Modern's wording stops at "Summoned new %s"; the position is this mod's addition, since the
+        // coordinates can be relative or looked-at.
         source.sendFeedback(Text.literal("Summoned new " + name + " at " + position));
         return Command.SINGLE_SUCCESS;
     }
@@ -138,9 +140,7 @@ public final class SummonCommand {
      * The mod's own factory, for a modded entity whose class has no {@code (World)} constructor.
      *
      * <p>{@code EntityRegistry.create} is reflection over exactly that one signature, so an entity
-     * that takes its spawn coordinates instead - which {@code EntityFactory} exists for - was
-     * offered by the completion, accepted by the parser, and then failed to appear. The registration
-     * already knows how to build one; asking it is the whole fix.
+     * built by an {@code EntityFactory} (which takes spawn coordinates) needs its registration asked.
      */
     private static Entity fromRegistration(final String id, final World world, final Position position) {
         final EntityRegistration registration = RetroRegistry.getEntityByStringId(id);

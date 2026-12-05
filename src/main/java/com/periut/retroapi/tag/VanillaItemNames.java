@@ -161,9 +161,7 @@ public final class VanillaItemNames {
 			return known;
 		}
 
-		// StationAPI's flattening names, same fall-through as VanillaBlockNames and for the same
-		// reason: an item tag written for StationAPI names things its way, and reading that name is
-		// a lookup, not a registration.
+		// StationAPI's flattening names, same fall-through as VanillaBlockNames.
 		final int id = VanillaIds.itemId("minecraft:" + name);
 		return id > 0 && id < Item.ITEMS.length ? Item.ITEMS[id] : null;
 	}

@@ -27,39 +27,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * tinted top, and the missing bottom face of a torch's flame quad.
  *
  * <p>Fences: the four getLuminance lookups that shade a fence's bottom-face vertices sample the
- * block below instead of the fence's own cell, so they're pushed up by one when the queried block
- * is a fence. From UniTweaks.
+ * block below instead of the fence's own cell, so they're pushed up by one for fences.
  *
- * <p>Everything in this class is a feature UniTweaks also ships, patched onto the same instructions
- * its own mixins use, so the whole class is skipped when UniTweaks is installed and its versions run
- * instead (see {@code RetroTweaksMixinPlugin.UNITWEAKS_SUPERSEDED_MIXINS}). RetroTweaks' own
- * rotated-log renderer must NOT stand down with them, which is why it lives in
- * {@link RotatedLogRenderMixin} rather than here.
+ * <p>UniTweaks patches the same instructions, so the whole class is skipped when it is installed
+ * (see {@code RetroTweaksMixinPlugin.UNITWEAKS_SUPERSEDED_MIXINS}). The rotated-log renderer must
+ * NOT stand down with it, which is why that lives in {@link RotatedLogRenderMixin}.
  */
 @Mixin(BlockRenderManager.class)
 public abstract class BlockRenderManagerMixin {
 
 	@Shadow public boolean inventoryColorEnabled;
 
-	// ------------------------------------------------------------------ grass block item, top face
+	// Grass block item, top face - the other half of "Grass Block Item Fix" (GrassBlockMixin supplies
+	// the texture). The inventory renderer multiplies the whole block by Block.getColor(meta), which
+	// GrassBlock leaves white; overriding getColor would tint all six faces, dirt sides included, so
+	// the tint goes on just before the top face and comes off after it.
 	//
-	// The other half of "Grass Block Item Fix". GrassBlockMixin gives the item the grass texture on
-	// top; without this it arrives grey, because the inventory renderer multiplies the whole block by
-	// Block.getColor(meta) and GrassBlock - unlike LeavesBlock - never overrides that, so it answers
-	// white. Overriding getColor on GrassBlock is not the fix: it is applied to all six faces at once
-	// and would turn the dirt sides green too. The tint has to go on just before the top face and come
-	// off again straight after, which is exactly what UniTweaks' own version of this fix does.
+	// The tessellator reads the GL colour at draw(), not when vertices are submitted, so the tint is
+	// removed after the draw() following renderTopFace. A flag tracks this rather than an ordinal:
+	// render() calls renderTopFace for four block shapes.
 	//
-	// Every face is its own startQuads()/renderXFace()/draw() sequence, and the GL colour is what the
-	// tessellator reads at draw() - NOT at the point the face's vertices are handed to it. So the tint
-	// goes on before renderTopFace and comes off after the draw() that follows it, tracked with a flag
-	// rather than an ordinal: this method renders several block shapes and calls renderTopFace in four
-	// of them, so counting draw() calls would be counting the wrong ones for every shape but the cube.
-	//
-	// The colour is scaled the same way vanilla scales its own: by brightness when inventoryColorEnabled
-	// is set, and not at all when it is not. That flag is NOT a condition for tinting - ItemRenderer
-	// clears it for the inventory icon (it means "the item has a custom display colour", which a grass
-	// block does not), and gating on it is what left the icon grey.
+	// The colour is scaled like vanilla's: by brightness when inventoryColorEnabled is set, else not
+	// at all. That flag must NOT gate the tint - ItemRenderer clears it for the inventory icon.
 
 	@Unique
 	private boolean retrotweaks$grassTopTinted;
@@ -81,7 +70,7 @@ public abstract class BlockRenderManagerMixin {
 	private void retrotweaks$untintAfterGrassTop(Block block, int meta, float brightness, CallbackInfo ci) {
 		if (!retrotweaks$grassTopTinted) return;
 		retrotweaks$grassTopTinted = false;
-		// Back to the neutral the remaining faces expect: white, scaled exactly as the tint was.
+		// Back to white, scaled exactly as the tint was, for the remaining faces.
 		float scale = retrotweaks$itemColorScale(brightness);
 		GL11.glColor4f(scale, scale, scale, 1.0F);
 	}
@@ -91,48 +80,34 @@ public abstract class BlockRenderManagerMixin {
 		return this.inventoryColorEnabled ? brightness : 1.0F;
 	}
 
-	// This is to reduce the amount of instanceof checks from 4 to 1
+	// Computed once by the first of the four lookups below
 	@Unique
 	private boolean retrotweaks$isFence = false;
 
 	@WrapOperation(method = "renderSmooth", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getLuminance(Lnet/minecraft/world/BlockView;III)F", ordinal = 7))
 	private float retrotweaks$fenceLuminance1(Block block, BlockView blockView, int x, int y, int z, Operation<Float> original) {
 		retrotweaks$isFence = block instanceof FenceBlock && Config.BUGFIXES.fenceLightingFix;
-
-		if (retrotweaks$isFence) {
-			return original.call(block, blockView, x, y + 1, z);
-		}
-		return original.call(block, blockView, x, y, z);
+		return original.call(block, blockView, x, retrotweaks$isFence ? y + 1 : y, z);
 	}
 
 	@WrapOperation(method = "renderSmooth", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getLuminance(Lnet/minecraft/world/BlockView;III)F", ordinal = 8))
 	private float retrotweaks$fenceLuminance2(Block block, BlockView blockView, int x, int y, int z, Operation<Float> original) {
-		if (retrotweaks$isFence) {
-			return original.call(block, blockView, x, y + 1, z);
-		}
-		return original.call(block, blockView, x, y, z);
+		return original.call(block, blockView, x, retrotweaks$isFence ? y + 1 : y, z);
 	}
 
 	@WrapOperation(method = "renderSmooth", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getLuminance(Lnet/minecraft/world/BlockView;III)F", ordinal = 9))
 	private float retrotweaks$fenceLuminance3(Block block, BlockView blockView, int x, int y, int z, Operation<Float> original) {
-		if (retrotweaks$isFence) {
-			return original.call(block, blockView, x, y + 1, z);
-		}
-		return original.call(block, blockView, x, y, z);
+		return original.call(block, blockView, x, retrotweaks$isFence ? y + 1 : y, z);
 	}
 
 	@WrapOperation(method = "renderSmooth", at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getLuminance(Lnet/minecraft/world/BlockView;III)F", ordinal = 10))
 	private float retrotweaks$fenceLuminance4(Block block, BlockView blockView, int x, int y, int z, Operation<Float> original) {
-		if (retrotweaks$isFence) {
-			return original.call(block, blockView, x, y + 1, z);
-		}
-		return original.call(block, blockView, x, y, z);
+		return original.call(block, blockView, x, retrotweaks$isFence ? y + 1 : y, z);
 	}
 
 	/**
-	 * The tilted-torch flame quad (the top diamond of a wall/standing torch) has no bottom face,
-	 * so looking up at a wall torch from below shows a gap straight through it. Adds the missing
-	 * quad after the flame's fourth vertex. From UniTweaks.
+	 * The tilted-torch flame quad has no bottom face, so a wall torch seen from below shows a gap.
+	 * Adds the missing quad after the flame's fourth vertex. From UniTweaks.
 	 */
 	@Inject(method = "renderTiltedTorch", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/render/Tessellator;vertex(DDDDD)V", ordinal = 3, shift = At.Shift.AFTER))
@@ -146,8 +121,7 @@ public abstract class BlockRenderManagerMixin {
 	) {
 		if (!Config.BUGFIXES.torchBottomFaceFix) return;
 
-		// UniTweaks reads this from StationAPI's block atlas; RetroTweaks has no dynamic atlas, so
-		// use vanilla terrain.png's fixed height (the value Util.atlasHeight also defaults to).
+		// Vanilla terrain.png's fixed height (no dynamic atlas here).
 		float shift = 4F / 256F;
 
 		tessellator.vertex(x + l + xTilt, y, z - l + zTilt, f17, e + shift);

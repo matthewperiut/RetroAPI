@@ -17,8 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * "Back to title screen" (from a disconnect) and "Cancel" (while connecting) both go straight back
  * to {@link MultiplayerScreen} instead of the title screen, so backing out of a failed connection
  * lands you back on the server list rather than the main menu. From MojangFix's "Enable Multiplayer
- * Server Changes" ({@code mixin/client/multiplayer/ReturnToMainMenuMixin}, ported unchanged - the
- * name is the reference's, not vanilla behaviour it is restoring).
+ * Server Changes" (the class name is MojangFix's).
  */
 @Mixin({DisconnectedScreen.class, ConnectScreen.class})
 public class ReturnToMainMenuMixin {

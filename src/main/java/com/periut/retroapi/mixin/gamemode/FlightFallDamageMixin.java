@@ -11,14 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Anyone who may fly takes no fall damage, which is modern's rule rather than a special case for
  * creative.
  *
- * <p>Modern's {@code Player.causeFallDamage} returns early on {@code abilities.mayfly}, and that single
- * line is why a creative player never breaks their legs - not the game mode itself. Backporting it the
- * same way means a survival player handed flight by {@code /fly} is protected on the way down too,
- * including the landing after they switch flight off mid-air, and taking the permission away puts the
- * ground back to being dangerous immediately.
- *
- * <p>Only the damage is skipped. The distance is still counted, so the fall stats a player accrues are
- * the ones they actually fell.
+ * <p>Modern's {@code Player.causeFallDamage} returns early on {@code abilities.mayfly}; doing the
+ * same means a survival player given {@code /fly} is protected too, including the landing after they
+ * switch flight off mid-air, and loses the protection the moment the permission is taken away.
  */
 @Mixin(PlayerEntity.class)
 public class FlightFallDamageMixin {

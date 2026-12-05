@@ -1,16 +1,12 @@
 package com.periut.retroapi.client.texture;
 
 /**
- * The single source of truth for how a textured face is projected onto the texture:
- * given a face and a position on it (in block space, 0..16), it returns the world-aligned
- * (u, v). This is the projection the model path uses for uvlock, factored out so the SAME
- * mapping can drive other render paths (e.g. beta's vanilla face renderers) and everything,
- * walls, stairs, model blocks, agrees on where the texture sits.
+ * The single source of truth for projecting a point on a face (block space, 0..16) to a
+ * world-aligned (u, v). The model path uses it for uvlock, and other render paths can share
+ * it, so walls, stairs and model blocks agree on where the texture sits and seams line up.
  *
  * <p>Faces use the model convention: 0=down, 1=up, 2=north(-z), 3=south(+z), 4=west(-x),
- * 5=east(+x). The mapping is world-aligned: the texture is "painted on the world" so two
- * faces at the same world position show the same texture column, which is what makes the
- * seams line up across a multi-box shape like a wall or a stair.</p>
+ * 5=east(+x).</p>
  */
 public final class RetroFaceUv {
 

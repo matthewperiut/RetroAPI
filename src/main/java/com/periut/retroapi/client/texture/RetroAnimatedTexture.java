@@ -10,12 +10,10 @@ import java.nio.ByteBuffer;
  * pack's sprite size) and a frame clock, and uploads the current frame into the atlas
  * texture with {@code glTexSubImage2D} when it changes.
  *
- * <p>Design note: vanilla's {@code DynamicTexture} pipeline hardcodes 16px sprites and the
- * 256px atlas in {@code TextureManager.tick} (a soup of literal 16s with three different
- * meanings, which {@code @ModifyConstant} cannot tell apart). Rather than patch that, RetroAPI
- * drives its animators itself from a {@code tick()} tail hook in {@code TextureManagerMixin},
- * computing exact offsets from the slot and sprite size. Same upload call, same timing,
- * correct on any atlas size and any HD pack.</p>
+ * <p>Vanilla's {@code DynamicTexture} pipeline hardcodes 16px sprites and the 256px atlas in
+ * {@code TextureManager.tick} (literal 16s with three meanings that {@code @ModifyConstant}
+ * cannot tell apart), so RetroAPI drives its animators itself from a {@code tick()} tail hook
+ * in {@code TextureManagerMixin}, computing exact offsets from the slot and sprite size.</p>
  */
 public class RetroAnimatedTexture {
 

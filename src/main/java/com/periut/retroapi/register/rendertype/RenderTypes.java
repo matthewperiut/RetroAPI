@@ -6,7 +6,7 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 /**
  * Constants for all vanilla block render types in Beta 1.7.3.
  * <p>
- * Use these with {@link RetroBlockAccess#retroapi$setRenderType} or pass to
+ * Use these with {@link RetroBlockAccess#renderType} or pass to
  * {@link RenderType#resolve} to get the numeric ID.
  */
 public final class RenderTypes {

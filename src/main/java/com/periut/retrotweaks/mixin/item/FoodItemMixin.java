@@ -21,9 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * by the size the fish was caught at (FishinFoodTweaks), and an eating/burp sound (UniTweaks, More
  * Sounds).
  *
- * <p>Uses {@code random.eat}/{@code random.burp}, not the custom sounds UniTweaks bundled under its
- * own namespace - RetroTweaks adds no assets, so a sound it cannot supply would simply be silent, same
- * as {@code MoreSoundsMixin} and {@code ChestSoundMixin} from this same feature.
+ * <p>Uses {@code random.eat}/{@code random.burp}, not UniTweaks' custom sounds: RetroTweaks adds no
+ * assets, so those would be silent.
  */
 @Mixin(FoodItem.class)
 public class FoodItemMixin {
@@ -46,10 +45,8 @@ public class FoodItemMixin {
 
 	// FISHINFOODTWEAKS DISABLED - re-enable by uncommenting this whole method.
 	//
-	// Only THIS injector is FishinFoodTweaks; the two above it are not (disableEatingAtMaxHealth is a
-	// Gameplay option, the eating sound is a Sounds one), which is why this file is commented out
-	// method-by-method rather than being switched off wholesale in RetroTweaksMixinPlugin the way the
-	// fish-only mixins are.
+	// Only this injector is FishinFoodTweaks, so it is commented out here rather than the whole class
+	// being switched off in RetroTweaksMixinPlugin like the fish-only mixins.
 	//
 	// @WrapOperation(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;heal(I)V"))
 	// private void retrotweaks$fishHealsBySize(PlayerEntity player, int amount, Operation<Void> original,

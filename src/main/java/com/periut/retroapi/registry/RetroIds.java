@@ -1,11 +1,9 @@
 package com.periut.retroapi.registry;
 
 /**
- * Single source of truth for RetroAPI's id-space constants. These are deliberately centralized
- * because the values are <em>coupled across multiple mixins</em>: an encode site and a decode
- * site (or several array-sizing sites) must agree exactly, and a silent drift between them is a
- * whole class of bug (e.g. a break-particle packing where the send side shifted metadata by one
- * amount and the receive side unpacked by another, corrupting cross-block particles).
+ * Single source of truth for RetroAPI's id-space constants. Centralized because the values are
+ * <em>coupled across multiple mixins</em>: an encode site and a decode site (or several
+ * array-sizing sites) must agree exactly.
  *
  * <p>All fields are compile-time constants, so referencing them from a mixin inlines the literal
  * at compile time - no runtime class-load of {@code RetroIds} is triggered, which keeps the very

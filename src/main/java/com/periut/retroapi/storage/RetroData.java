@@ -6,9 +6,7 @@ import net.minecraft.nbt.NbtCompound;
 /**
  * Somewhere to keep things, for mods and for RetroAPI itself.
  *
- * <p>Beta gives a mod exactly two places to persist anything: entity NBT and block entities. Neither
- * answers "how many times has anyone slept in this world", "does this player own the ability, even
- * after dying" or "how long has this player been on fire this life". This is those three places:
+ * <p>Beta gives a mod only entity NBT and block entities to persist anything. This adds:
  *
  * <ul>
  *   <li>{@link #world()} - one compound per world. Survives everything short of deleting the save.</li>
@@ -63,13 +61,8 @@ public final class RetroData {
 	 * }</pre>
 	 *
 	 * <p>Kept in the region's own sidecar rather than in {@code data.dat}, so it loads and unloads with
-	 * the region the way chunk data should - a world with data on a hundred thousand chunks does not
-	 * read all of it to answer a question about one.
-	 *
-	 * <p>The compound is created on first ask, so it is never null and a caller never has to check. On
-	 * a client connected to a server there is no world folder and this hands back a scratch compound
-	 * that is never written, exactly as the other accessors do - ask the server for anything a client
-	 * needs to see.
+	 * the region. Created on first ask, so never null. On a client connected to a server this is a
+	 * scratch compound that is never written, like the other accessors.
 	 */
 	public static NbtCompound chunk(net.minecraft.world.World world, int chunkX, int chunkZ) {
 		return chunk(world == null || world.dimension == null ? 0 : world.dimension.id, chunkX, chunkZ);

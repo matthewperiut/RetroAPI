@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.periut.retroapi.RetroAPI;
+import com.periut.retroapi.register.block.RetroTexture;
 import com.periut.retroapi.register.block.RetroTextures;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 
@@ -29,7 +30,7 @@ import java.util.Map;
 public final class RetroModelLoader {
 
 	private static final Map<String, RetroModel> CACHE = new HashMap<>();
-	private static final Map<String, com.periut.retroapi.register.block.RetroTexture> TEXTURES_BY_ID = new HashMap<>();
+	private static final Map<String, RetroTexture> TEXTURES_BY_ID = new HashMap<>();
 	private static final Map<String, String> EMBEDDED_PARENTS = new HashMap<>();
 
 	private static final String[] FACE_NAMES = {"down", "up", "north", "south", "west", "east"};
@@ -99,9 +100,8 @@ public final class RetroModelLoader {
 		for (Map.Entry<String, String> entry : textureVars.entrySet()) {
 			String value = follow(entry.getValue(), textureVars);
 			if (value == null || value.startsWith("#")) {
-				// A texture variable that never bottomed out in a real texture: a typo, or a
-				// parent expecting a #variable this model never supplied. Say so loudly; the
-				// faces using it would otherwise just render as a silent missing texture.
+				// Never bottomed out in a real texture (a typo, or a parent's #variable this
+				// model never supplied): warn, or the faces render as a silent missing texture.
 				RetroAPI.LOGGER.warn("Model '{}': texture variable '#{}' did not resolve (chains to '{}'); faces using it will be untextured",
 					reference, entry.getKey(), entry.getValue());
 				continue;
@@ -126,8 +126,8 @@ public final class RetroModelLoader {
 		return value;
 	}
 
-	private static com.periut.retroapi.register.block.RetroTexture textureFor(String id) {
-		com.periut.retroapi.register.block.RetroTexture existing = TEXTURES_BY_ID.get(id);
+	private static RetroTexture textureFor(String id) {
+		RetroTexture existing = TEXTURES_BY_ID.get(id);
 		if (existing != null) {
 			return existing;
 		}
@@ -135,22 +135,19 @@ public final class RetroModelLoader {
 		String ns = colon >= 0 ? id.substring(0, colon) : "minecraft";
 		String path = colon >= 0 ? id.substring(colon + 1) : id;
 
-		// Vanilla references ("minecraft:block/cobblestone") resolve straight to the
-		// vanilla atlas sprite by name, like StationAPI and modern versions; models
-		// copied from modern packs just work, no PNG re-shipping. Unknown names fall
-		// through to the file path below (so a mod CAN override by shipping the file).
+		// Vanilla references ("minecraft:block/cobblestone") resolve straight to the vanilla
+		// atlas sprite by name, so models copied from modern packs work without re-shipping
+		// PNGs. Unknown names fall through to the file path below (a mod CAN ship the file).
 		if ("minecraft".equals(ns)) {
 			Integer sprite = VanillaTextureNames.blockSprite(path);
 			if (sprite != null) {
-				com.periut.retroapi.register.block.RetroTexture vanilla =
-					RetroTextures.vanillaTexture(NamespacedIdentifiers.from(ns, path), sprite);
+				RetroTexture vanilla = RetroTextures.vanillaTexture(NamespacedIdentifiers.from(ns, path), sprite);
 				TEXTURES_BY_ID.put(id, vanilla);
 				return vanilla;
 			}
-			// A minecraft: block-texture name beta has no sprite for, usually a newer-pack
-			// name with no beta equivalent. It is not fatal (the model still bakes, that
-			// face just shows the missing texture), but it is almost never intended, so warn
-			// rather than dropping it silently. (item/ names are resolved on the item path.)
+			// A minecraft: block name with no beta sprite (usually a newer-pack name): not
+			// fatal, that face shows the missing texture, but rarely intended, so warn.
+			// (item/ names are resolved on the item path.)
 			if (!path.startsWith("item/")) {
 				RetroAPI.LOGGER.warn("Texture '{}' is a minecraft: name with no beta sprite; that face will render as a missing texture", id);
 			}
@@ -160,8 +157,7 @@ public final class RetroModelLoader {
 		// "block/", so strip a leading block/ but keep deeper folders intact.
 		String registered = path.startsWith("block/") ? path.substring("block/".length())
 			: path.startsWith("blocks/") ? path.substring("blocks/".length()) : path; // pre-flattening plural
-		com.periut.retroapi.register.block.RetroTexture tex =
-			RetroTextures.addBlockTexture(NamespacedIdentifiers.from(ns, registered));
+		RetroTexture tex = RetroTextures.addBlockTexture(NamespacedIdentifiers.from(ns, registered));
 		TEXTURES_BY_ID.put(id, tex);
 		return tex;
 	}
@@ -246,14 +242,7 @@ public final class RetroModelLoader {
 		return element;
 	}
 
-	/**
-	 * Vanilla's default UVs: the element bounds projected onto the face plane. The EAST
-	 * face needs its u flipped relative to west: its corner winding (FACE_CORNERS) runs z
-	 * the opposite way, so the plain {from[2]..to[2]} that is world-aligned on west comes
-	 * out MIRRORED on east (u = max - worldZ instead of worldZ). Flipping u here makes a
-	 * non-rotated east face read world-aligned, the same as the rotated faces relockUvs
-	 * produces, so the two agree. (This showed up as the wall's +x side looking offset.)
-	 */
+	/** Vanilla's default UVs: the element bounds projected onto the face plane. */
 	private static float[] deriveUv(int face, float[] from, float[] to) {
 		switch (face) {
 			case 0: case 1: return new float[]{from[0], from[2], to[0], to[2]};
@@ -309,18 +298,24 @@ public final class RetroModelLoader {
 			return JsonParser.parseString(embedded).getAsJsonObject();
 		}
 
-		String[] candidates = {
+		return readFirstJson("model",
 			"/assets/" + ns + "/retroapi/models/" + path + ".json",
 			"/assets/" + ns + "/models/" + path + ".json",
-			"/assets/" + ns + "/stationapi/models/" + path + ".json",
-		};
+			"/assets/" + ns + "/stationapi/models/" + path + ".json");
+	}
+
+	/**
+	 * Parses the first of {@code candidates} (classpath resources) that exists; null when none
+	 * does or the first one found fails to read. {@code what} names the kind in the error log.
+	 */
+	static JsonObject readFirstJson(String what, String... candidates) {
 		for (String candidate : candidates) {
 			try (InputStream is = RetroModelLoader.class.getResourceAsStream(candidate)) {
 				if (is != null) {
 					return JsonParser.parseReader(new InputStreamReader(is, StandardCharsets.UTF_8)).getAsJsonObject();
 				}
 			} catch (Exception e) {
-				RetroAPI.LOGGER.error("Failed to read model {}: {}", candidate, e.toString());
+				RetroAPI.LOGGER.error("Failed to read " + what + " {}: {}", candidate, e.toString());
 				return null;
 			}
 		}

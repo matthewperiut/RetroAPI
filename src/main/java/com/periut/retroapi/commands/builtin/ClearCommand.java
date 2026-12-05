@@ -25,9 +25,7 @@ import static com.periut.retroapi.commands.argument.ItemArgumentType.item;
 
 /**
  * {@code /clear [targets] [item] [maxCount]} - modern Minecraft's inventory clear.
- *
- * <p>This name used to mean "clear the chat window" in this mod. Modern wins the name; the chat
- * version now lives at {@code /clearchat}.
+ * Clearing the chat window is {@code /clearchat}.
  */
 public final class ClearCommand {
     private ClearCommand() {

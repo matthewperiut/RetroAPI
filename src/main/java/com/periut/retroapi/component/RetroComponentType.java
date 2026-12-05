@@ -7,12 +7,11 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
  * A typed, persistent piece of data that can live on an ItemStack, the beta port of
  * modern Minecraft's {@code DataComponentType}.
  *
- * <p>Beta ItemStacks have NO nbt of their own, just id/count/damage, so "extra data on
- * an item" did not exist before. This (with {@link RetroComponents}) adds it the modern
- * way: instead of poking raw nbt tags, you declare a typed component once and then
- * {@code get}/{@code set} it on any stack. The {@link Serializer} is the equivalent of
- * the modern {@code persistent(codec)} call; it says how the value is written to and read
- * from nbt for saving (and, on a dedicated server, the network).</p>
+ * <p>Beta ItemStacks have NO nbt of their own, just id/count/damage. This (with
+ * {@link RetroComponents}) adds extra data the modern way: declare a typed component once,
+ * then {@code get}/{@code set} it on any stack. The {@link Serializer} (modern's
+ * {@code persistent(codec)}) says how the value is written to and read from nbt for saving
+ * (and, on a dedicated server, the network).</p>
  *
  * @param <T> the value type this component holds
  */
@@ -42,11 +41,10 @@ public final class RetroComponentType<T> {
 
 	/**
 	 * A default value is handed out to every stack that has not set one, so a MUTABLE default must not be
-	 * shared: a mod that does {@code get(stack, LIST).add(x)} would be writing into the one instance every
-	 * other stack also reads, and the value would appear on every item at once. Collections and maps are
-	 * therefore copied per read; anything else (a boxed number, a String, a record) is immutable in
-	 * practice and shared safely. Register a {@link com.periut.retroapi.component.RetroComponents#registerSupplied}
-	 * default for a mutable type of your own.
+	 * shared ({@code get(stack, LIST).add(x)} would write into every other stack too). Collections and
+	 * maps are therefore copied per read; anything else is assumed immutable and shared. Register a
+	 * {@link com.periut.retroapi.component.RetroComponents#registerSupplied} default for a mutable type
+	 * of your own.
 	 */
 	@SuppressWarnings("unchecked")
 	private static <T> java.util.function.Supplier<T> defaultSupplierFor(T value) {

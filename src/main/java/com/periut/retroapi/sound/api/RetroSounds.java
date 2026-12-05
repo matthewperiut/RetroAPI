@@ -6,14 +6,12 @@ import net.minecraft.client.sound.Sound;
 import java.net.URL;
 
 /**
- * Public, optional API for RetroAPI-native mods that want to register a sound programmatically rather
- * than relying purely on the autoloader. The autoloader covers 100% of Aether's needs with zero code;
- * this is convenience sugar.
+ * Public, optional API for registering a sound programmatically rather than relying purely on the
+ * autoloader.
  *
  * <p>Client-only. The three channels map to vanilla's {@code SoundManager} per-channel
- * {@code SoundEntry} holders. Registration is only possible after the {@code SoundManager} has been
- * initialized (i.e. once the game's sound system has loaded); calling before then is a no-op and
- * returns {@code null}.</p>
+ * {@code SoundEntry} holders. Registration is only possible once the game's sound system has loaded;
+ * calling before then is a no-op and returns {@code null}.</p>
  */
 public final class RetroSounds {
 	private RetroSounds() {
@@ -39,10 +37,7 @@ public final class RetroSounds {
 	 */
 	public static Sound register(SoundChannel channel, String pathId, URL ogg) {
 		CustomSoundMap map = SoundChannelAccess.get(channel);
-		if (map == null) {
-			return null;
-		}
-		return map.retroapi$putSound(pathId, ogg);
+		return map == null ? null : map.retroapi$putSound(pathId, ogg);
 	}
 
 	/**

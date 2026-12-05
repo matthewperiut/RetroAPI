@@ -1,11 +1,7 @@
 /*
- * Ported from MiscTweaks-StationAPI. When modernArmorDefensePoints is enabled, ArmorStatsMixin
- * gives armor items modern protection points instead of vanilla's shared protection table. This
- * mixin is the companion half: it makes the HUD armor bar's count (PlayerInventory.
- * getTotalArmorDurability()) reflect those protection points too, instead of vanilla's
- * damage-fraction formula. It does that by forcing ItemStack.getDamage2() to 0 for every armor
- * piece read inside getTotalArmorDurability, which collapses the wear term of the formula so the
- * result is driven purely by maxProtection.
+ * Companion to ArmorStatsMixin's modernArmorDefensePoints (from MiscTweaks): makes the HUD armor
+ * bar (PlayerInventory.getTotalArmorDurability()) reflect protection points alone, by reading
+ * every armor piece's damage as 0 so the wear term of vanilla's formula drops out.
  */
 package com.periut.retrotweaks.mixin.entity;
 
@@ -28,9 +24,6 @@ public abstract class PlayerInventoryArmorMixin {
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getDamage2()I")
 	)
 	private int retrotweaks$modernArmorDurability(ItemStack instance, Operation<Integer> original) {
-		if (Config.EQUIPMENT.modernArmorDefensePoints) {
-			return 0;
-		}
-		return original.call(instance);
+		return Config.EQUIPMENT.modernArmorDefensePoints ? 0 : original.call(instance);
 	}
 }

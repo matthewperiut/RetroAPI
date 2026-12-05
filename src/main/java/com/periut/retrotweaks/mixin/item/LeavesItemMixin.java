@@ -13,8 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * {@link com.periut.retrotweaks.mixin.block.LeavesBlockMixin}, which reads the bit back to
  * skip decay when {@code Config.BLOCKS.playerPlacedLeafPersistence} is enabled.
  *
- * <p>Vanilla's {@code getPlacementMetadata} already ORs in bit 0x8 here (a decay-scan trigger,
- * unrelated to persistence), so bit 0x4 is otherwise untouched and free to reuse.
+ * <p>Vanilla's {@code getPlacementMetadata} ORs in bit 0x8 (a decay-scan trigger); bit 0x4 is free.
  */
 @Mixin(LeavesBlockItem.class)
 public abstract class LeavesItemMixin extends BlockItem {

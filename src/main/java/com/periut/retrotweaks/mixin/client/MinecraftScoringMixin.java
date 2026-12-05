@@ -1,11 +1,9 @@
 /*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
+ * Ported from WhatAreYouScoring by Telvarost, minus the achievement pages it registered.
  */
 package com.periut.retrotweaks.mixin.client;
 
 import com.periut.retrotweaks.config.Config;
-import com.periut.retrotweaks.config.Enums;
 import com.periut.retrotweaks.feature.scoring.Score;
 
 import net.fabricmc.api.EnvType;

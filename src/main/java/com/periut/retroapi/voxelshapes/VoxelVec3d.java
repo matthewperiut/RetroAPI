@@ -67,8 +67,7 @@ public record VoxelVec3d(double x, double y, double z) {
         );
     }
 
-    // Yes, this was ripped directly from StationAPI.
-    // Why do you ask?
+    // Taken from StationAPI.
     public VoxelVec3d normalize() {
         double d = Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
         if (d < 1.0E-4) {

@@ -14,17 +14,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * One break at a time while the button is held in creative - the multiplayer half.
  *
- * <p>Beta breaks a held-down block through <b>two</b> paths, and a creative player, who breaks
- * everything in one hit, gets hit by both. {@code Minecraft.tick} re-fires {@code handleMouseClick}
- * every {@code tps / 4} ticks - five - which goes to {@code attackBlock} and destroys the block
- * outright. Separately, {@code handleMouseDown} calls {@code processBlockBreakingAction} EVERY tick,
- * and for a one-hit block that path also ends at {@code attackBlock}. Two breakers running at
- * different rates is why the rhythm came out fast and uneven however the second one was paced.
+ * <p>Beta breaks a held-down block through <b>two</b> paths, and a one-hit creative break is hit by
+ * both: {@code Minecraft.tick} re-fires {@code handleMouseClick} every {@code tps / 4} (five) ticks,
+ * which reaches {@code attackBlock}; and {@code handleMouseDown} calls
+ * {@code processBlockBreakingAction} EVERY tick, which for a one-hit block also ends at
+ * {@code attackBlock}. Two breakers at different rates give a fast, uneven rhythm.
  *
- * <p>So the second one stands down: in creative this method does nothing, and the five-tick click
- * repeat beta already has becomes the whole cadence - within a tick of modern's own
- * {@code destroyDelay = 5} between creative breaks. Survival is untouched, and the breaking particles
- * still come, because {@code handleMouseDown} spawns those itself rather than through this call.
+ * <p>So in creative this method does nothing and the five-tick click repeat is the whole cadence,
+ * within a tick of modern's {@code destroyDelay = 5}. Survival is untouched, and breaking particles
+ * still come because {@code handleMouseDown} spawns those itself.
  *
  * <p>Split from its singleplayer twin because each manager declares the method separately.
  */

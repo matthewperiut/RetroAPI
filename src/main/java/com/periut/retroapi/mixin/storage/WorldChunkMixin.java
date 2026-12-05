@@ -1,6 +1,5 @@
 package com.periut.retroapi.mixin.storage;
 
-import com.periut.retroapi.register.block.RetroBlockAccess;
 import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
 import com.periut.retroapi.storage.ExtendedBlocksAccess;
@@ -12,7 +11,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkNibbleArray;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -66,16 +64,11 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		int index = ChunkExtendedBlocks.toIndex(x, y, z);
 
 		if (rawId >= 256) {
-			// Re-setting a position to the extended block it already holds is not a change, and must
-			// not be run through the replace path below. That path is destructive in two ways: it
-			// calls remove(), which drops the position's xmeta and block data (its state, and whatever
-			// a mod attached to it - a clad block's cladding among them), and it clears the position
-			// through vanilla first, which every other listener on setBlock reads as the block
-			// becoming air. Neither is recoverable afterwards, and a dedicated server re-sets blocks
-			// at their own id constantly: the clicked position is sent back as a block change on every
-			// single right-click, so applying one must leave the block exactly as it was. The vanilla
-			// byte array already holds 0 here and the block's opacity has not changed, so there is
-			// nothing to clear and no heightmap or lighting work to redo.
+			// Re-setting a position to the extended block it already holds must NOT take the replace
+			// path below: that path calls remove() (dropping the position's xmeta and block data) and
+			// clears through vanilla first (which listeners read as the block becoming air). A server
+			// re-sends the clicked position as a block change on every right-click, so this is common.
+			// The byte array already holds 0 and opacity is unchanged: no heightmap/light work needed.
 			if (retroapi$extendedBlocks.hasEntry(index)
 					&& retroapi$extendedBlocks.getBlockId(index) == rawId) {
 				retroapi$extendedBlocks.set(index, rawId, 0);
@@ -176,9 +169,9 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 
 			// Store the extended block with metadata
 			retroapi$extendedBlocks.set(index, rawId, meta);
-			// The vanilla META NIBBLE has no 256-id limitation, so it stays the source of truth for
-			// extended-block meta too: getBlockMeta and the vanilla "Data" NBT round-trip work
-			// natively (the vanilla-clear above either zeroed it or skipped it; write explicitly).
+			// The vanilla meta nibble stays the source of truth for extended-block meta too, so
+			// getBlockMeta and the vanilla "Data" NBT round-trip work natively. Write it explicitly:
+			// the vanilla clear above either zeroed it or skipped it.
 			this.meta.set(x, y, z, meta);
 
 			// Update heightmap and lighting to match vanilla's setBlockWithMetadataAt flow
@@ -219,8 +212,8 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 
 	/**
 	 * Post-placement meta changes (crop growth, machine state...) go through setBlockMeta and write
-	 * the vanilla nibble (which extended blocks now share) - mirror the new value into the extended
-	 * map so the sidecar and the MP chunk_ext packet stay in sync.
+	 * the vanilla nibble - mirror the new value into the extended map so the sidecar and the MP
+	 * chunk_ext packet stay in sync.
 	 */
 	@Inject(method = "setBlockMeta", at = @At("TAIL"))
 	private void retroapi$syncExtendedMeta(int x, int y, int z, int newMeta, CallbackInfo ci) {
@@ -280,13 +273,6 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		}
 	}
 
-	@Unique
-	private static boolean retroapi$isRetroApiBlock(int blockId) {
-		if (blockId <= 0 || blockId >= Block.BLOCKS.length) return false;
-		Block block = Block.BLOCKS[blockId];
-		if (block == null) return false;
-		return RetroRegistry.getBlockRegistration(block) != null;
-	}
 
 	// --- Heightmap fixes for extended blocks ---
 
@@ -304,11 +290,9 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 	private void retroapi$adjustHeightMapForExtendedBlocks() {
 		if (retroapi$extendedBlocks.isEmpty()) return;
 
-		// On the CLIENT, only the heightmap may be fixed here - never the light arrays. This runs
-		// from populateHeightMapOnly on every chunk-data packet and from the chunk_ext receive; the
-		// server's authoritative light arrives in those same packets, and rewriting columns with
-		// our vertical-only estimate made blocks flash bright in dark spaces before client-side
-		// engine updates converged them back down.
+		// On the CLIENT only the heightmap may be fixed here, never the light arrays: the server's
+		// authoritative light arrives in the same packets, and overwriting it with our vertical-only
+		// estimate makes blocks flash bright in dark spaces.
 		boolean fixLight = world == null || !world.isRemote;
 
 		// Track which columns need sky light recalculation
@@ -374,9 +358,8 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		}
 
 		// Below heightmap: seed with vertical attenuation, then hand the span to the vanilla light
-		// engine - the engine reads getBlockId (extended-aware via our inject), so it repropagates
-		// HORIZONTAL light correctly. The vertical-only seed alone left covered air pockets
-		// (portal interiors, overhangs, caves through modded terrain) pitch black.
+		// engine (extended-aware via our getBlockId inject) to repropagate HORIZONTAL light; the
+		// vertical-only seed alone leaves covered air pockets pitch black.
 		int light = 15;
 		int lowest = hmHeight;
 		for (int y = hmHeight - 1; y >= 0; y--) {
@@ -400,13 +383,11 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 	}
 
 	/**
-	 * Extended-aware port of vanilla {@code Chunk.updateHeightMap}. Vanilla's version scans the raw
-	 * byte array (extended cells read as air), so it never sees extended terrain - but everything
-	 * else it does is ESSENTIAL and was missing here before: filling/zeroing the changed span,
-	 * queueing the span to the sky-light engine, the walk-down attenuation seed, and the 3x3
-	 * column engine update over the attenuation zone. Without those queued updates the light
-	 * below changed extended terrain never converges - dark pockets inside portals / under
-	 * modded terrain ("entity goes black, view dims" while standing in a non-opaque block).
+	 * Extended-aware port of vanilla {@code Chunk.updateHeightMap} (vanilla's scans the raw byte
+	 * array, where extended cells read as air). Every step is ESSENTIAL: filling/zeroing the changed
+	 * span, queueing it to the sky-light engine, the walk-down attenuation seed, and the 3x3 column
+	 * engine update over the attenuation zone - without them the light below changed extended
+	 * terrain never converges (dark pockets inside portals / under modded terrain).
 	 */
 	@Unique
 	private void retroapi$updateHeightMapForColumn(int localX, int localZ) {

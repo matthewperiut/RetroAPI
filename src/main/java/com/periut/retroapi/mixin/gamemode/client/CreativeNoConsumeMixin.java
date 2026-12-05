@@ -14,10 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Creative spends nothing it places, eats or empties - client side.
  *
- * <p>The base manager, not the singleplayer and multiplayer ones: both override these two methods to
- * send their packets and then call {@code super}, so the body that actually spends the stack is here
- * and one mixin covers all three. See {@link CreativeItemUse} for what is put back and why a bucket
- * needs more than the count.
+ * <p>On the base manager: the singleplayer and multiplayer ones override these two methods and call
+ * {@code super}, so the body that spends the stack is here. See {@link CreativeItemUse}.
  */
 @Mixin(InteractionManager.class)
 public class CreativeNoConsumeMixin {

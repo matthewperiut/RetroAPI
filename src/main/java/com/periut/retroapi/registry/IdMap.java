@@ -2,13 +2,21 @@ package com.periut.retroapi.registry;
 
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
+import com.periut.retroapi.storage.SidecarIo;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtIo;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.io.*;
-import java.util.*;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class IdMap {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/IdMap");
@@ -23,9 +31,9 @@ public class IdMap {
 		}
 		try (FileInputStream fis = new FileInputStream(file)) {
 			NbtCompound root = NbtIo.readCompressed(fis);
-
-			// NbtCompound has no key iteration API in b1.7.3, so use manual NBT key extraction
-			loadFromNbt(root);
+			loadSection(root, "blocks", blockIds);
+			loadSection(root, "items", itemIds);
+			loadSection(root, "dimensions", dimensionIds);
 
 			LOGGER.debug("Loaded ID map with {} blocks and {} items", blockIds.size(), itemIds.size());
 		} catch (IOException e) {
@@ -33,129 +41,38 @@ public class IdMap {
 		}
 	}
 
-	private void loadFromNbt(NbtCompound root) {
-		if (root.contains("blocks")) {
-			NbtCompound blocks = root.getCompound("blocks");
-			for (String key : getKeys(blocks)) {
-				int id = blocks.getInt(key);
-				String[] parts = key.split(":", 2);
-				if (parts.length == 2) {
-					blockIds.put(NamespacedIdentifiers.from(parts[0], parts[1]), id);
-				}
-			}
+	private static void loadSection(NbtCompound root, String name, Map<NamespacedIdentifier, Integer> into) {
+		if (!root.contains(name)) {
+			return;
 		}
-		if (root.contains("items")) {
-			NbtCompound items = root.getCompound("items");
-			for (String key : getKeys(items)) {
-				int id = items.getInt(key);
-				String[] parts = key.split(":", 2);
-				if (parts.length == 2) {
-					itemIds.put(NamespacedIdentifiers.from(parts[0], parts[1]), id);
-				}
-			}
-		}
-		if (root.contains("dimensions")) {
-			NbtCompound dimensions = root.getCompound("dimensions");
-			for (String key : getKeys(dimensions)) {
-				int id = dimensions.getInt(key);
-				String[] parts = key.split(":", 2);
-				if (parts.length == 2) {
-					dimensionIds.put(NamespacedIdentifiers.from(parts[0], parts[1]), id);
-				}
+		NbtCompound section = root.getCompound(name);
+		for (NbtElement element : section.values()) {
+			String key = element.getKey();
+			String[] parts = key.split(":", 2);
+			if (parts.length == 2) {
+				into.put(NamespacedIdentifiers.from(parts[0], parts[1]), section.getInt(key));
 			}
 		}
 	}
 
-	@SuppressWarnings("unchecked")
-	private static java.util.Set<String> getKeys(NbtCompound compound) {
-		// NbtCompound.getValues() returns Collection<NbtElement>, but the internal map
-		// has String keys. We need to write and re-read to get keys, or use reflection.
-		// For simplicity, write to byte array and re-read with key tracking.
-		java.util.Set<String> keys = new java.util.HashSet<>();
-		try {
-			ByteArrayOutputStream baos = new ByteArrayOutputStream();
-			DataOutputStream dos = new DataOutputStream(baos);
-			NbtCompound wrapper = new NbtCompound();
-			wrapper.put("d", compound);
-			NbtIo.write(wrapper, dos);
-			dos.flush();
-
-			DataInputStream dis = new DataInputStream(new ByteArrayInputStream(baos.toByteArray()));
-			// Read root compound tag
-			byte rootType = dis.readByte(); // 10 = compound
-			dis.readUTF(); // root name
-
-			// Read inner compound "d"
-			byte innerType = dis.readByte(); // 10 = compound
-			dis.readUTF(); // "d"
-
-			// Now read all entries in the inner compound
-			while (true) {
-				byte type = dis.readByte();
-				if (type == 0) break; // end tag
-				String name = dis.readUTF();
-				keys.add(name);
-				skipNbtValue(dis, type);
-			}
-		} catch (IOException e) {
-			// Should not happen with byte arrays
+	private static NbtCompound toSection(Map<NamespacedIdentifier, Integer> ids) {
+		NbtCompound section = new NbtCompound();
+		for (Map.Entry<NamespacedIdentifier, Integer> entry : ids.entrySet()) {
+			section.putInt(entry.getKey().toString(), entry.getValue());
 		}
-		return keys;
-	}
-
-	private static void skipNbtValue(DataInputStream dis, byte type) throws IOException {
-		switch (type) {
-			case 1 -> dis.readByte();
-			case 2 -> dis.readShort();
-			case 3 -> dis.readInt();
-			case 4 -> dis.readLong();
-			case 5 -> dis.readFloat();
-			case 6 -> dis.readDouble();
-			case 7 -> { int len = dis.readInt(); dis.skipBytes(len); }
-			case 8 -> dis.readUTF();
-			case 9 -> {
-				byte listType = dis.readByte();
-				int count = dis.readInt();
-				for (int i = 0; i < count; i++) {
-					skipNbtValue(dis, listType);
-				}
-			}
-			case 10 -> {
-				while (true) {
-					byte t = dis.readByte();
-					if (t == 0) break;
-					dis.readUTF(); // key
-					skipNbtValue(dis, t);
-				}
-			}
-		}
+		return section;
 	}
 
 	public void save(File file) {
 		NbtCompound root = new NbtCompound();
-
-		NbtCompound blocks = new NbtCompound();
-		for (Map.Entry<NamespacedIdentifier, Integer> entry : blockIds.entrySet()) {
-			blocks.putInt(entry.getKey().toString(), entry.getValue());
-		}
-		root.put("blocks", blocks);
-
-		NbtCompound items = new NbtCompound();
-		for (Map.Entry<NamespacedIdentifier, Integer> entry : itemIds.entrySet()) {
-			items.putInt(entry.getKey().toString(), entry.getValue());
-		}
-		root.put("items", items);
-
-		NbtCompound dimensions = new NbtCompound();
-		for (Map.Entry<NamespacedIdentifier, Integer> entry : dimensionIds.entrySet()) {
-			dimensions.putInt(entry.getKey().toString(), entry.getValue());
-		}
-		root.put("dimensions", dimensions);
+		root.put("blocks", toSection(blockIds));
+		root.put("items", toSection(itemIds));
+		root.put("dimensions", toSection(dimensionIds));
 
 		// Synchronous but ATOMIC (tmp+rename): a torn id_map.dat would scramble every modded id
 		// in the world on the next load, so this file must never be truncate-overwritten in place.
 		try {
-			com.periut.retroapi.storage.SidecarIo.writeNow(file, com.periut.retroapi.storage.SidecarIo.snapshot(root));
+			SidecarIo.writeNow(file, SidecarIo.snapshot(root));
 			LOGGER.debug("Saved ID map with {} blocks and {} items", blockIds.size(), itemIds.size());
 		} catch (IOException e) {
 			LOGGER.error("Failed to save ID map", e);
@@ -208,21 +125,12 @@ public class IdMap {
 			activeItems.add(reg.getId());
 		}
 
-		int removedBlocks = 0, removedItems = 0;
-		Iterator<NamespacedIdentifier> it = blockIds.keySet().iterator();
-		while (it.hasNext()) {
-			if (!activeBlocks.contains(it.next())) {
-				it.remove();
-				removedBlocks++;
-			}
-		}
-		it = itemIds.keySet().iterator();
-		while (it.hasNext()) {
-			if (!activeItems.contains(it.next())) {
-				it.remove();
-				removedItems++;
-			}
-		}
+		int removedBlocks = blockIds.size();
+		blockIds.keySet().retainAll(activeBlocks);
+		removedBlocks -= blockIds.size();
+		int removedItems = itemIds.size();
+		itemIds.keySet().retainAll(activeItems);
+		removedItems -= itemIds.size();
 
 		if (removedBlocks > 0 || removedItems > 0) {
 			LOGGER.debug("Purged {} stale block and {} stale item entries from ID map", removedBlocks, removedItems);

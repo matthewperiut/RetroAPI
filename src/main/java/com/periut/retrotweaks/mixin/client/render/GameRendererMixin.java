@@ -40,17 +40,12 @@ public class GameRendererMixin {
 	private float retrotweaks$getSleepingRotation(ClientPlayerEntity player) {
 		if (player.sleepingPos != null) {
 			int bedMeta = player.world.getBlockMeta(player.sleepingPos.x, player.sleepingPos.y, player.sleepingPos.z);
-			int bedDirection = BedBlock.getDirection(bedMeta);
-			switch (bedDirection) {
-				case 0:
-					return 180.0F;
-				case 1:
-					return 270.0F;
-				case 2:
-					return 0.0F;
-				case 3:
-					return 90.0F;
-			}
+			return switch (BedBlock.getDirection(bedMeta)) {
+				case 0 -> 180.0F;
+				case 1 -> 270.0F;
+				case 3 -> 90.0F;
+				default -> 0.0F;
+			};
 		}
 
 		return 0.0F;

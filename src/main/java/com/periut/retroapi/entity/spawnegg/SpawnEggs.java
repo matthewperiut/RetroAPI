@@ -13,15 +13,12 @@ import java.util.Map;
 /**
  * The spawn eggs, one per mob beta has, in the order modern's Spawn Eggs tab lists them.
  *
- * <p>Registered under {@code minecraft:} for the same reason the command blocks are: these are
- * vanilla items beta happens not to have yet. The one departure from modern's naming is the pigman:
- * modern renamed that mob to the zombified piglin long after beta, and in a beta world it is still a
- * pigman, so the egg is {@code minecraft:pigman_spawn_egg} and reads "Pigman Spawn Egg".
+ * <p>Registered under {@code minecraft:} like the command blocks: vanilla items beta happens not to
+ * have yet. The one departure from modern's naming is {@code minecraft:pigman_spawn_egg} ("Pigman
+ * Spawn Egg"): in a beta world the zombified piglin is still a pigman.
  *
- * <p>The textures are modern's own per-mob sprites - since 1.21 modern draws each egg from its own
- * file rather than tinting one template twice, so there is nothing to recolour here.
- *
- * <p>No egg for Giant or Monster: modern has none either, and both are mobs beta never spawns.
+ * <p>The textures are modern's own per-mob sprites, so there is nothing to recolour. No egg for Giant
+ * or Monster: modern has none either, and beta never spawns them.
  */
 public final class SpawnEggs {
     private SpawnEggs() {
@@ -73,7 +70,7 @@ public final class SpawnEggs {
             return;
         }
 
-        EGGS.forEach((name, entityId) -> registerFor(vanilla(name), entityId,
+        EGGS.forEach((name, entityId) -> registerFor(NamespacedIdentifiers.from("minecraft", name), entityId,
             NamespacedIdentifiers.from("retroapi", name)));
     }
 
@@ -96,10 +93,9 @@ public final class SpawnEggs {
     /**
      * The same, with a {@code 0xRRGGBB} multiply over the sprite.
      *
-     * <p>{@link #DEFAULT_TEXTURE} is drawn greyscale precisely so this works: a mob with no egg art of
-     * its own still gets one shaded in its own colours rather than thirteen identical grey eggs. The
-     * tint is a render-time pass ({@link RetroItemAccess#overlay(NamespacedIdentifier, int)}) rather
-     * than a stitched layer, because a flattened layer cannot be coloured afterwards.
+     * <p>{@link #DEFAULT_TEXTURE} is drawn greyscale so this works. The tint is a render-time pass
+     * ({@link RetroItemAccess#overlay(NamespacedIdentifier, int)}) rather than a stitched layer,
+     * because a flattened layer cannot be coloured afterwards.
      *
      * @param tint {@code 0xRRGGBB}, or {@link #NO_TINT} to leave the sprite alone
      */
@@ -119,9 +115,5 @@ public final class SpawnEggs {
         final Item egg = access.register(itemId);
         REGISTERED.put(itemId.identifier(), egg);
         return egg;
-    }
-
-    private static NamespacedIdentifier vanilla(final String name) {
-        return NamespacedIdentifiers.from("minecraft", name);
     }
 }

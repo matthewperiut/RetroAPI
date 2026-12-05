@@ -12,33 +12,20 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Client-side sound autoloader. Mirrors StationAPI's {@code station-audio-loader-v0} scanner but with
- * a clean classpath walk ({@link RetroResourceWalker}) in the {@code LangLoader} style.
+ * Client-side sound autoloader, mirroring StationAPI's {@code station-audio-loader-v0} scanner.
  *
  * <p>Scans every loaded mod for files under
  * {@code assets/<modid>/{stationapi/sounds,sounds}/{sound,streaming,music}/...} and registers each one
- * as a named sound event via the {@link CustomSoundMap} duck cast on vanilla's per-channel
- * {@code Sounds} holders. The path->event id derivation lives in vanilla's own
- * {@code Sounds.load(String, File)} clone (see {@code SoundsMixin#retroapi$putSound}).</p>
- *
- * <p>Conventions (Wave-0 C3): scan BOTH the StationAPI layout {@code stationapi/sounds/} (so Aether's
- * assets need zero moves) AND the RetroAPI-native {@code sounds/} layout, preferring the StationAPI
- * layout. A sound appearing under both roots is registered once (de-duped by derived event id).</p>
- *
- * <p>This subsystem is purely client-side: no networking, no persistence, no id assignment, and it
- * never writes to the world folder.</p>
+ * as a named sound event via the {@link CustomSoundMap} duck cast on vanilla's per-channel holders
+ * (the path->event id derivation is in {@code SoundsMixin#retroapi$putSound}). Both the StationAPI
+ * layout {@code stationapi/sounds/} and the RetroAPI-native {@code sounds/} layout are scanned, the
+ * StationAPI one first; a sound under both roots is registered once (de-duped by derived event id).</p>
  */
 public final class SoundAutoLoader {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/Sound");
 
-	/**
-	 * Asset roots, in precedence order. The StationAPI-compat layout is scanned first so Aether's
-	 * existing {@code assets/aether/stationapi/sounds/...} assets work unchanged; the native
-	 * {@code sounds/} layout lets future RetroAPI-only mods drop the {@code stationapi} segment.
-	 */
+	/** Asset roots, in precedence order: StationAPI-compat layout first, then the native one. */
 	private static final String[] ROOTS = {"stationapi/sounds", "sounds"};
-
-	private static final String[] CHANNELS = {"sound", "streaming", "music"};
 
 	/** Keep .ogg/.wav only - vanilla's paulscode codecs are OGG + WAV (no mp3 codec). */
 	private static final Predicate<String> AUDIO =
@@ -82,13 +69,9 @@ public final class SoundAutoLoader {
 	/**
 	 * Scan one mod's <em>native</em> {@code sounds/<channel>} root only and feed each discovered sound
 	 * to {@code sink}. This is the StationAPI-present path: {@code station-audio-loader-v0} already scans
-	 * the {@code stationapi/sounds/<channel>} root for every mod, so RetroAPI only needs to contribute
-	 * the native {@code sounds/} layout. Any file that also exists under {@code stationapi/sounds/} is
-	 * skipped here (StationAPI already registered it) to avoid a duplicate weighted entry.
-	 *
-	 * <p>Event ids are derived identically to {@link #scan} (and to StationAPI's loader): the channel
-	 * folder is the split point, slashes become dots at insert time, lowercased. Called from
-	 * {@code StationSoundBridgeMixin}; sink writes go through StationAPI's own {@code CustomSoundMap}.</p>
+	 * {@code stationapi/sounds/<channel>} for every mod, so any file that also exists there is skipped
+	 * to avoid a duplicate weighted entry. Event ids are derived identically to {@link #scan}. Called
+	 * from {@code StationSoundBridgeMixin}; sink writes go through StationAPI's own {@code CustomSoundMap}.
 	 *
 	 * @return the number of sounds handed to {@code sink}
 	 */

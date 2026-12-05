@@ -19,14 +19,10 @@ import org.spongepowered.asm.mixin.injection.At;
  * four fixed tiers to RetroTweaks' own slider stops while the render distance option is enabled. From
  * UniTweaks' {@code mixin.tweaks.renderdistance.MinecraftMixin}.
  *
- * <p>{@code Minecraft.tick()} handles that key with the only call to {@code GameOptions.setInt} inside
- * it: {@code this.options.setInt(Option.RENDER_DISTANCE, ±1)}, which only ever cycles the four values
- * {@code WorldRenderer.reload()} understands on its own ({@code GameOptions.viewDistance}, 0..3) - see
- * {@code WorldRendererMixin} for how those stop mattering once this option is on. Wrapping that call
- * site steps {@link ModOptions#renderDistance} through its own stops instead
- * ({@link ModOptions#cycleRenderDistance()}), and calls {@code save()} itself: skipping vanilla's
- * {@code setInt} also skips the {@code save()} call at the end of it, which is what would otherwise
- * have persisted the change (through {@code GameOptionsMixin}'s own hook on that same method).
+ * <p>{@code Minecraft.tick()} handles that key with its only call to {@code GameOptions.setInt},
+ * which cycles vanilla's four {@code viewDistance} values (see {@code WorldRendererMixin}). Wrapping
+ * that call steps {@link ModOptions#renderDistance} through its own stops instead, and calls
+ * {@code save()} itself because skipping vanilla's {@code setInt} also skips the save at its end.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(Minecraft.class)

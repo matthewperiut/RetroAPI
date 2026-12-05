@@ -38,7 +38,7 @@ public record Line(VoxelVec3d start, VoxelVec3d end) {
 
     public boolean coincidesWith(Line other) {
         return (start.equals(other.start) && end.equals(other.end)) ||
-                (start.equals(other.end) && start.equals(other.start));
+                (start.equals(other.end) && end.equals(other.start));
     }
 
     public boolean partiallyCoincidesWith(Line other) {

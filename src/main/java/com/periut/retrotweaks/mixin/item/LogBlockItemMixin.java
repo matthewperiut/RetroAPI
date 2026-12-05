@@ -14,9 +14,9 @@ import org.spongepowered.asm.mixin.Mixin;
 /**
  * Records the axis a log was placed along. See {@link com.periut.retrotweaks.mixin.block.LogBlockMixin}.
  *
- * <p>An override rather than an inject: {@code LogBlockItem} does not declare {@code useOnBlock},
- * it inherits it from {@code BlockItem}. Vanilla places the block first, then this sets the axis
- * bits on it - which is one step back along the face that was clicked.
+ * <p>An override, not an inject: {@code LogBlockItem} inherits {@code useOnBlock} from
+ * {@code BlockItem}. Vanilla places the block first, then this sets the axis bits on it, one step
+ * out from the face that was clicked.
  */
 @Mixin(LogBlockItem.class)
 public abstract class LogBlockItemMixin extends BlockItem {

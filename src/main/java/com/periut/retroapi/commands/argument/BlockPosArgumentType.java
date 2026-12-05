@@ -38,7 +38,7 @@ public class BlockPosArgumentType implements ArgumentType<PosArgument> {
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
-        return PositionSuggestions.suggest(builder, true, PositionSuggestions.lookedAtBlock(context));
+        return PositionSuggestions.suggest(builder, PositionSuggestions.lookedAtBlock(context));
     }
 
     @Override

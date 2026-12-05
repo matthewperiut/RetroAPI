@@ -25,9 +25,8 @@ public abstract class OptionsScreenMixin extends Screen {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void retrotweaks$addConfigButton(CallbackInfo ci) {
-		// Vanilla's five options fill two columns and leave the right half of the third row empty
-		// (Difficulty sits alone on the left). Dropping the button there means nothing vanilla has
-		// to move, so the screen still looks like the screen people know.
+		// Vanilla leaves the right half of the third row empty (Difficulty sits alone on the left),
+		// so the button goes there and nothing vanilla has to move.
 		List<ButtonWidget> buttons = this.buttons;
 		buttons.add(new ExtraButton(
 			this.width / 2 - 155 + 160,

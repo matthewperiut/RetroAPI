@@ -56,9 +56,8 @@ public class BedBlockMixin {
 	}
 
 	/**
-	 * From WhatAreYouScoring's BedBlockMixin: mark the 404 Challenge Score "never slept" bit the
-	 * moment a bed successfully puts the player to sleep. The achievement it also granted is not
-	 * carried over, as it needs an achievement registry API RetroTweaks does not depend on.
+	 * From WhatAreYouScoring: mark the 404 Challenge Score "never slept" bit the moment a bed
+	 * successfully puts the player to sleep.
 	 */
 	@Inject(
 		method = "onUse",
@@ -69,12 +68,10 @@ public class BedBlockMixin {
 		)
 	)
 	private void retrotweaks$scoreOnSleep(World world, int x, int y, int z, PlayerEntity player, CallbackInfoReturnable<Boolean> cir) {
-		if (Config.SCORING.challenge404.enabled) {
-			if (null != player) {
-				Score.Fields retrotweaks$s = Score.of(player);
-				retrotweaks$s.OTHER_BITFIELD |= Score.Fields.HAS_PLAYER_SLEPT;
-				retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, world);
-			}
+		if (Config.SCORING.challenge404.enabled && player != null) {
+			Score.Fields retrotweaks$s = Score.of(player);
+			retrotweaks$s.OTHER_BITFIELD |= Score.Fields.HAS_PLAYER_SLEPT;
+			retrotweaks$s.Current404Score = Score.calculate404ChallengeScore(retrotweaks$s, world);
 		}
 	}
 }

@@ -13,9 +13,8 @@ import org.spongepowered.asm.mixin.Mixin;
 /**
  * A ghast's own fireball kills it outright, so deflecting one is a real kill. From MiscTweaks.
  *
- * <p>Reworked: MiscTweaks copied the whole of {@code damage} into an override to change one number,
- * which would silently drift from vanilla and stamp on any other mod touching ghast damage. Raising
- * the damage before handing it to vanilla does the same job in one line.
+ * <p>Raises the damage and hands it to vanilla, rather than replacing {@code damage}, so other
+ * mods touching ghast damage still apply.
  */
 @Mixin(GhastEntity.class)
 public abstract class GhastEntityMixin extends FlyingEntity {

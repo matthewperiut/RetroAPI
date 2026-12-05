@@ -1,6 +1,6 @@
 package com.periut.retrotweaks.feature.scoring.achievement;
 
-import com.periut.retrotweaks.compat.ApiBridge;
+import com.periut.retroapi.achievement.AchievementPage;
 import com.periut.retrotweaks.feature.scoring.Score;
 
 import net.minecraft.achievement.Achievement;
@@ -10,8 +10,8 @@ import net.minecraft.item.Item;
 
 /**
  * "WAYS: Basic" - WhatAreYouScoring's {@code WaysBasicAchievements}/{@code WaysBasicAchievementPage},
- * ported onto RetroAPI's registry. Every field is {@code null} until {@link #register()} runs (which
- * only happens when RetroAPI is present - see {@link com.periut.retrotweaks.feature.scoring.achievement.ScoreAchievements#init()}).
+ * ported onto RetroAPI's registry. Every field is {@code null} until {@link #register()} runs (see
+ * {@link ScoreAchievements#init()}).
  */
 final class WaysBasicAchievements {
 
@@ -23,30 +23,19 @@ final class WaysBasicAchievements {
 	static Achievement monsterKills;
 	static Achievement passiveKills;
 
-	/** The registered page, kept so {@link ScoreAchievements#applyPageVisibility()} can hide or
-	 *  show it long after registration - the setting is a screen toggle, not a launch flag. */
-	static Object page;
+	/** Kept so {@link ScoreAchievements#applyPageVisibility()} can hide or show it after registration. */
+	static AchievementPage page;
 
 	static void register() {
-		page = ApiBridge.newAchievementPage("retrotweaks", "waysbasic");
-		if (page == null) return;
+		page = ScoreAchievements.newPage("waysbasic");
 
-		start = ApiBridge.registerAchievement("retrotweaks", "start_basic", "retrotweaks.start_basic",
-			0, 0, Item.BOOK, null);
-		blocksPlaced = ApiBridge.registerAchievement("retrotweaks", "block_placed", "retrotweaks.block_placed",
-			2, 0, Block.COBBLESTONE, start);
-		blocksRemoved = ApiBridge.registerAchievement("retrotweaks", "block_removed", "retrotweaks.block_removed",
-			0, 2, Block.DIRT, start);
-		monsterKills = ApiBridge.registerAchievement("retrotweaks", "monster_mob_killed", "retrotweaks.monster_mob_killed",
-			0, -2, Item.BONE, start);
-		passiveKills = ApiBridge.registerAchievement("retrotweaks", "passive_mob_killed", "retrotweaks.passive_mob_killed",
-			-2, 0, Item.LEATHER, start);
+		start = ScoreAchievements.register("start_basic", 0, 0, Item.BOOK, null);
+		blocksPlaced = ScoreAchievements.register("block_placed", 2, 0, Block.COBBLESTONE, start);
+		blocksRemoved = ScoreAchievements.register("block_removed", 0, 2, Block.DIRT, start);
+		monsterKills = ScoreAchievements.register("monster_mob_killed", 0, -2, Item.BONE, start);
+		passiveKills = ScoreAchievements.register("passive_mob_killed", -2, 0, Item.LEATHER, start);
 
-		java.util.List<Achievement> present = new java.util.ArrayList<>();
-		for (Achievement a : new Achievement[]{ start, blocksPlaced, blocksRemoved, monsterKills, passiveKills }) {
-			if (a != null) present.add(a);
-		}
-		ApiBridge.addAchievementsToPage(page, present.toArray(new Achievement[0]));
+		page.addAchievements(start, blocksPlaced, blocksRemoved, monsterKills, passiveKills);
 	}
 
 	/** Mirrors WhatAreYouScoring's {@code WaysBasicAchievements.updateAchievementCounts()}. */

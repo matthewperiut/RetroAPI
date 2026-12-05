@@ -10,9 +10,8 @@ import org.lwjgl.input.Keyboard;
  * own {@code SliderWidget} uses, so the same popup drives a {@code ConfigTree} option, one of
  * RetroTweaks' added video options and RetroDragon's render scale without knowing what any of them are.
  *
- * <p>A slider in a twelve-pixel row would be a two-pixel-tall track that nobody could hit, which is why
- * numbers open this instead of being dragged in place. That buys a bigger track, a readable value, and
- * arrow keys for the cases where an exact number matters and a drag will not reliably land on it.
+ * <p>A popup rather than an in-row slider because a twelve-pixel row has no room for a hittable
+ * track; this also gives a readable value and arrow keys for landing on an exact number.
  */
 @Environment(EnvType.CLIENT)
 public final class SliderPopup extends Popup {
@@ -93,8 +92,7 @@ public final class SliderPopup extends Popup {
 		float fraction = clamp(model.fraction());
 		screen.gFill(trackX, trackY, trackX + trackWidth, trackY + TRACK_HEIGHT, ListScreen.BOX_BG);
 		int handleX = trackX + Math.round(fraction * (trackWidth - HANDLE_WIDTH));
-		// Everything left of the handle is filled in, so the value is readable at a glance from the bar
-		// alone rather than only from the number above it.
+		// Everything left of the handle is filled in, so the bar alone shows the value.
 		screen.gFill(trackX + 1, trackY + 1, handleX, trackY + TRACK_HEIGHT - 1, 0xFF303030);
 		boolean hot = dragging || hits(mouseX, mouseY, trackX, trackY, trackWidth, TRACK_HEIGHT);
 		screen.gFill(handleX, trackY, handleX + HANDLE_WIDTH, trackY + TRACK_HEIGHT,
@@ -144,8 +142,7 @@ public final class SliderPopup extends Popup {
 			return;
 		}
 		if (hits(mouseX, mouseY, trackX, trackY, trackWidth, TRACK_HEIGHT)) {
-			// Once, on the grab - exactly where vanilla's own slider makes the sound, and not again for
-			// the rest of the drag, which is a stream of mouse events rather than a stream of presses.
+			// Once, on the grab, as vanilla's own slider does - not again for the rest of the drag.
 			screen.playClick();
 			dragging = true;
 			setFromMouse(mouseX);

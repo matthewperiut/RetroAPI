@@ -8,11 +8,9 @@ import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
 /**
- * The size a dropped item is drawn at, answered once for every renderer that has to ask.
- *
- * <p>Two of them do - beta's own {@code ItemRenderer} and, under StationAPI, arsenic's replacement -
- * and they must not disagree, so the rule lives here rather than in each mixin. See
- * {@code DroppedItemScaleMixin} for why the two features that want this constant became one answer.
+ * The size a dropped item is drawn at, in one place because two renderers ask (beta's own
+ * {@code ItemRenderer} and, under StationAPI, arsenic's replacement) and must not disagree.
+ * See {@code DroppedItemScaleMixin}.
  */
 @Environment(EnvType.CLIENT)
 public final class DroppedItemScale {
@@ -22,6 +20,13 @@ public final class DroppedItemScale {
 
 	/** What every version after b1.7.3 draws a dropped item at, and what the tweak restores. */
 	private static final float MODERN = 0.25F;
+
+	/**
+	 * Whether dropped blocks without a declared scale use the modern size. Off unless something sets
+	 * it (RetroTweaks wires its "dropped item size fix" option here), so RetroAPI never references
+	 * RetroTweaks and can ship without it.
+	 */
+	public static java.util.function.BooleanSupplier modernByDefault = () -> false;
 
 	/**
 	 * @param stack   the dropped stack, which may be null
@@ -43,7 +48,7 @@ public final class DroppedItemScale {
 		if (declared > 0.0F) {
 			return declared;
 		}
-		return com.periut.retrotweaks.config.Config.BUGFIXES.droppedItemSizeFix ? MODERN : -1.0F;
+		return modernByDefault.getAsBoolean() ? MODERN : -1.0F;
 	}
 
 	/** What {@link RetroBlockAccess#droppedItemScale(float)} was told, or {@code -1} for anything else. */

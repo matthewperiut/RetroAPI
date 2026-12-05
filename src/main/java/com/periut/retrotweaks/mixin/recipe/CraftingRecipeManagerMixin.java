@@ -27,14 +27,11 @@ public class CraftingRecipeManagerMixin {
 	 * Combining two damaged tools, weapons or armor pieces of the same kind repairs them, as in modern
 	 * Minecraft.
 	 *
-	 * <p>This runs before the recipe list is consulted because it is not a recipe: it matches any
-	 * pair of damaged items of one type, which vanilla's fixed ingredient lists cannot express.
-	 * Originally from UniTweaks by way of AnnoyanceFix.
+	 * <p>Runs before the recipe list is consulted because it is not a recipe: it matches any pair of
+	 * damaged items of one type. From UniTweaks by way of AnnoyanceFix.
 	 *
-	 * <p>Armor and weapons/tools are two separate config switches rather than one, so the flag is
-	 * picked from the class of the pair actually in the grid - {@code ArmorItem} means armor, anything
-	 * else damageable means a weapon or tool. A player who wants only one of the two gets only that one
-	 * instead of having to take both.
+	 * <p>Armor and weapons/tools have separate config switches; {@code ArmorItem} means armor,
+	 * anything else damageable a weapon or tool.
 	 */
 	@Inject(method = "craft", at = @At("HEAD"), cancellable = true)
 	private void retrotweaks$repairInCraftingGrid(CraftingInventory inventory, CallbackInfoReturnable<ItemStack> cir) {

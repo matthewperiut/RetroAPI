@@ -29,12 +29,11 @@ import java.util.Map;
  * <h2>Editing a server's config</h2>
  *
  * <p>A {@code WORLD} option shown to a player on a server is the SERVER's setting, so an operator
- * editing it is editing the server. That is exactly what happens: the server tells each player on
- * join whether they may ({@link #canEditServerConfig()}), the screen marks every such row with a red
- * asterisk so nobody changes the whole server's rules thinking they changed their own, and an edit is
- * sent back on the same channel. The server re-checks that the sender is an operator before applying
- * anything - the flag is for the screen, never for the decision - then saves and broadcasts the new
- * value to everyone connected.
+ * editing it is editing the server: the server tells each player on join whether they may
+ * ({@link #canEditServerConfig()}), the screen marks every such row with a red asterisk, and an edit
+ * is sent back on the same channel. The server re-checks that the sender is an operator before
+ * applying anything - the flag is for the screen, never for the decision - then saves and broadcasts
+ * the new value to everyone connected.
  */
 public final class ConfigSync {
 
@@ -117,7 +116,11 @@ public final class ConfigSync {
 	public static Map<String, ConfigTree.Option> worldOptions() {
 		final Map<String, ConfigTree.Option> options = new LinkedHashMap<>();
 		for (final RetroConfig config : RetroConfigs.all()) {
-			collect(config.id(), config.tree(), "", options);
+			ConfigTree.forEachOption(config.tree(), option -> {
+				if (option.scope == Scope.WORLD) {
+					options.put(keyOf(config, option), option);
+				}
+			});
 		}
 		return options;
 	}
@@ -175,18 +178,5 @@ public final class ConfigSync {
 	 */
 	private static Object vanillaValue(final ConfigTree.Option option) {
 		return option.kind == ConfigTree.Kind.BOOLEAN ? Boolean.FALSE : option.defaultValue;
-	}
-
-	private static void collect(final String modId, final ConfigTree node, final String prefix,
-			final Map<String, ConfigTree.Option> out) {
-		if (node instanceof ConfigTree.Option option) {
-			if (option.scope == Scope.WORLD) {
-				out.put(modId + ":" + prefix, option);
-			}
-			return;
-		}
-		for (final ConfigTree child : ((ConfigTree.Category) node).children) {
-			collect(modId, child, prefix.isEmpty() ? child.key : prefix + "." + child.key, out);
-		}
 	}
 }

@@ -17,15 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Ctrl + the drop key throws the whole stack rather than one item. From InventoryTweaks.
  *
- * <p>Done as two synthetic slot clicks - pick the stack up, then click outside the window - because
- * that is the only path the server already understands; a new packet would need the server to run
- * RetroTweaks too.
+ * <p>Done as two synthetic slot clicks - pick the stack up, then click outside the window - so a
+ * vanilla server understands it without a new packet.
  *
- * <p>Targets both PlayerEntity (true singleplayer, via SingleplayerInteractionManager) and
- * MultiplayerClientPlayerEntity (any real multiplayer connection), because
- * MultiplayerClientPlayerEntity#dropSelectedItem is a full override that sends a packet directly
- * and never calls super - matching InventoryTweaks-StationAPI's and MouseTweaks-StationAPI's
- * PlayerMixin, which both mix into the networked player subclass as well as the base class.
+ * <p>Targets both PlayerEntity (singleplayer) and MultiplayerClientPlayerEntity, whose
+ * dropSelectedItem is a full override that never calls super.
  */
 @Mixin({MultiplayerClientPlayerEntity.class, PlayerEntity.class})
 public class PlayerDropStackMixin {

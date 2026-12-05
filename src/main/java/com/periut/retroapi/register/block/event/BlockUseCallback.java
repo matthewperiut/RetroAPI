@@ -9,14 +9,11 @@ import net.ornithemc.osl.core.api.events.Event;
  * Fired when a player right-clicks a block, BEFORE the block's own {@code onUse} runs - the safe way to
  * give right-click behavior to a block that never declared any.
  *
- * <p>This exists because the obvious approach is a trap. Beta's {@code CropBlock} (and most blocks) does
- * not override {@code onUse} at all, so "add right-click harvest to crops" tempts you into mixing a fresh
- * {@code onUse} INTO {@code CropBlock}. That method then shadows {@code Block.onUse}, and every other
- * mod's {@code @Inject} into {@code Block.onUse} silently stops running for crops. The block worked, and
- * you broke someone else's mod from three dependencies away, with no error anywhere.
+ * <p>The obvious alternative is a trap: most beta blocks (e.g. {@code CropBlock}) do not override
+ * {@code onUse}, and mixing a fresh {@code onUse} INTO such a class shadows {@code Block.onUse}, so
+ * every other mod's {@code @Inject} into {@code Block.onUse} silently stops running for that block.
  *
- * <p>Listeners here compose instead. Register as many as you like, from as many mods as you like; they
- * run in registration order until one stops the chain:
+ * <p>Listeners here compose instead; they run in registration order until one stops the chain:
  *
  * <pre>
  * BlockUseCallback.EVENT.register((player, world, held, x, y, z, face) -&gt; {
@@ -30,8 +27,8 @@ import net.ornithemc.osl.core.api.events.Event;
  * <p><b>Where it fires.</b> On the side that actually decides the interaction: the client in
  * singleplayer (b1.7.3 singleplayer IS the client, there is no integrated server) and the dedicated
  * server in multiplayer. It is NOT fired by the multiplayer client's optimistic local copy, so a
- * listener never runs twice for one click and never has to guess which call is the real one. Guard world
- * writes with {@code !world.isRemote} anyway if your listener could ever be reached from client code.
+ * listener never runs twice for one click. Guard world writes with {@code !world.isRemote} anyway if
+ * your listener could ever be reached from client code.
  *
  * <p>Fires for EVERY block, including ones that do override {@code onUse} (chests, furnaces, doors), and
  * fires first - so returning anything but {@link Result#PASS} also lets you replace or veto vanilla

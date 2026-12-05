@@ -8,21 +8,18 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * The creative inventory's container - a port of modern's {@code ItemPickerMenu}.
  *
- * <p>This is a <b>real</b> {@link ScreenHandler} with real {@link Slot}s, which is what makes the
- * screen behave like every other container in the game: vanilla draws the slots and their items,
- * vanilla carries the stack on the cursor, vanilla draws the tooltips, and the player's own hotbar
- * is genuinely their hotbar rather than a picture of one.
+ * <p>A real {@link ScreenHandler} with real {@link Slot}s, so vanilla draws the slots, carries the
+ * cursor stack and draws the tooltips, and the hotbar is the player's actual hotbar.
  *
- * <p>Slot geometry is modern's: the 45 picker slots at {@code (9, 18)} on an 18-pixel pitch, the
- * player's hotbar at {@code y=112}, and the destroy slot at {@code (173, 112)}.
- *
- * <p>The picker slots are bottomless. Taking from one hands out a <em>copy</em> and leaves the slot
- * as it was, which is modern's behaviour and the whole point of the mode.
+ * <p>Slot geometry is modern's: 45 picker slots at {@code (9, 18)} on an 18-pixel pitch, the hotbar
+ * at {@code y=112}, the destroy slot at {@code (173, 112)}. Picker slots are bottomless: taking from
+ * one hands out a <em>copy</em> and leaves the slot as it was.
  */
 public class CreativeScreenHandler extends ScreenHandler {
 
@@ -47,9 +44,7 @@ public class CreativeScreenHandler extends ScreenHandler {
         showPicker();
     }
 
-    /**
-     * The item-picking layout: 45 bottomless slots, the player's hotbar, and the destroy slot.
-     */
+    /** The item-picking layout: 45 bottomless slots and the player's hotbar. */
     public void showPicker() {
         inventoryTab = false;
         slots.clear();
@@ -94,13 +89,9 @@ public class CreativeScreenHandler extends ScreenHandler {
 
     /** Adds the destroy slot where modern has one, and rebuilds the slot id -> inventory index table. */
     private void finishLayout() {
-        // The bin belongs to the inventory tab and only to it: modern builds it inside that tab's
-        // branch of selectTab and throws the slot list away again on the way out, so on an item tab
-        // there is nothing at (173, 112) to click - which is also what the item panel's own texture
-        // says, since it draws plain panel there while the inventory panel draws the bin.
-        //
-        // A plain Slot would refuse a stack it cannot stack onto, and refusing is the one thing this
-        // slot must never do: anything dropped here is meant to disappear.
+        // The bin exists only on the inventory tab, as in modern (the item panel's texture draws none).
+        // A DestroySlot, not a plain Slot: a plain one refuses stacks it cannot stack onto, and the
+        // bin must never refuse.
         destroySlotId = -1;
         if (inventoryTab) {
             addSlot(new DestroySlot(destroy, 0, 173, 112));
@@ -108,23 +99,21 @@ public class CreativeScreenHandler extends ScreenHandler {
         }
 
         inventoryIndexBySlot = new int[slots.size()];
-        for (int id = 0; id < slots.size(); id++) {
-            inventoryIndexBySlot[id] = -1;
-        }
+        Arrays.fill(inventoryIndexBySlot, -1);
 
-        // Everything that is not a picker slot and not the destroy slot belongs to the player, and
-        // the id -> index table is how a click on one gets reported to the server.
+        // Every slot that is neither picker nor bin is the player's; this table is how a click on
+        // one gets reported to the server.
         int inventorySlot = 0;
         for (int id = 0; id < slots.size(); id++) {
             if (id == destroySlotId || getSlot(id) instanceof PickerSlot) {
                 continue;
             }
-            inventoryIndexBySlot[id] = inventoryIndexAt(id, inventorySlot++);
+            inventoryIndexBySlot[id] = inventoryIndexAt(inventorySlot++);
         }
     }
 
-    /** The player-inventory index a slot id addresses, in the order the layouts add them. */
-    private int inventoryIndexAt(final int slotId, final int ordinal) {
+    /** The player-inventory index of the nth player slot, in the order the layouts add them. */
+    private int inventoryIndexAt(final int ordinal) {
         if (!inventoryTab) {
             return ordinal;                       // picker layout: nine hotbar slots, 0..8
         }
@@ -155,12 +144,9 @@ public class CreativeScreenHandler extends ScreenHandler {
     }
 
     /**
-     * Vanilla's click handling, with two creative differences: the picker is bottomless, and the
-     * destroy slot swallows whatever lands in it.
-     *
-     * <p>Anything that ends up changing the player's own inventory is sent to the server, which is
-     * what modern's {@code ServerboundSetCreativeModeSlotPacket} does - a creative client is trusted
-     * only after the server has re-checked that it really is in creative.
+     * Vanilla's click handling, except the picker is bottomless and the destroy slot swallows whatever
+     * lands in it. Changes to the player's own inventory are sent to the server (modern's
+     * {@code ServerboundSetCreativeModeSlotPacket}), which re-checks that the sender is in creative.
      */
     @Override
     public ItemStack onSlotClick(final int slotId, final int button, final boolean shift, final PlayerEntity clicker) {
@@ -169,8 +155,7 @@ public class CreativeScreenHandler extends ScreenHandler {
         }
 
         if (destroySlotId >= 0 && slotId == destroySlotId) {
-            // Modern checks the bin before anything else, and a shift-click on it empties the whole
-            // inventory rather than just the cursor.
+            // As in modern, a shift-click on the bin empties the whole inventory, not just the cursor.
             if (shift) {
                 clearInventory();
             } else {
@@ -185,14 +170,12 @@ public class CreativeScreenHandler extends ScreenHandler {
     }
 
     /**
-     * A click on one of the bottomless slots, which is modern's {@code slot.container == CONTAINER}
-     * branch of {@code CreativeModeInventoryScreen.slotClicked} and nothing else.
+     * A click on a bottomless slot - modern's {@code slot.container == CONTAINER} branch of
+     * {@code CreativeModeInventoryScreen.slotClicked}.
      *
-     * <p>The counts are the part worth naming: a plain click hands out <em>the picker stack's own
-     * count</em>, which is one, and a shift-click hands out a full stack. Holding the same item
-     * already, a left click adds one to it - or fills it to the top with shift - and a right click
-     * takes one off. Holding anything else, the picker is a bin: a left click throws the lot away, a
-     * right click a single item.
+     * <p>Empty cursor: a plain click takes <em>the picker stack's own count</em> (one), shift a full
+     * stack. Holding the same item: left adds one (shift fills it), right takes one off. Holding
+     * anything else, the picker is a bin: left discards the lot, right a single item.
      */
     private ItemStack clickPicker(final ItemStack template, final int button, final boolean shift,
                                   final PlayerInventory inventory) {
@@ -260,10 +243,8 @@ public class CreativeScreenHandler extends ScreenHandler {
             return true;
         }
 
-        // One of the player's own slots. Modern answers a number key over those too, and with a plain
-        // swap rather than a copy - it is the inventory's own stack being moved to hand, so an empty
-        // hovered slot swaps just as happily as a full one, and whatever sat in the target hotbar slot
-        // goes back where the hovered stack came from rather than being refused.
+        // One of the player's own slots: modern does a plain swap rather than a copy, so an empty
+        // hovered slot swaps too, and the target hotbar slot's old stack goes where the hovered one was.
         if (slotId == destroySlotId || slotId >= inventoryIndexBySlot.length) {
             return false;
         }
@@ -308,12 +289,9 @@ public class CreativeScreenHandler extends ScreenHandler {
     }
 
     /**
-     * Shift-click.
-     *
-     * <p>Two different things, as in modern. On an item tab the picker is a bin, so shift-clicking
-     * one of your own slots <em>destroys</em> what is in it. On the inventory tab there is no bin and
-     * the tab is an inventory screen, so it does what every inventory screen does: moves the stack
-     * between the hotbar and the three rows above it.
+     * Shift-click, as in modern: on an item tab the picker is a bin, so shift-clicking one of your own
+     * slots <em>destroys</em> its stack; on the inventory tab it moves the stack between the hotbar and
+     * the three storage rows.
      */
     @Override
     public ItemStack quickMove(final int slotId) {
@@ -332,8 +310,7 @@ public class CreativeScreenHandler extends ScreenHandler {
             return null;
         }
 
-        // Hotbar <-> storage. The hotbar is the last nine player slots in this layout, so anything
-        // before them is storage, and each is the other's destination.
+        // Hotbar <-> storage: the hotbar is the last nine player slots, everything from 4 up to it is storage.
         final int firstHotbar = slots.size() - 1 - COLUMNS;
         final ItemStack moving = slot.getStack();
         final ItemStack before = moving.copy();
@@ -349,7 +326,7 @@ public class CreativeScreenHandler extends ScreenHandler {
         }
         slot.markDirty();
 
-        // Everything that moved has to be told to the server, both ends of it.
+        // Both ends of the move have to reach the server.
         for (int id = 0; id < slots.size(); id++) {
             syncPlayerInventory(id);
         }
@@ -357,39 +334,27 @@ public class CreativeScreenHandler extends ScreenHandler {
     }
 
     /**
-     * Tells the server what a player-inventory slot now holds.
-     *
-     * <p>Keyed off the slot id rather than off the slot's own inventory, because beta's {@code Slot}
-     * keeps its index private and there is nothing to ask.
+     * Tells the server what a player-inventory slot now holds. Keyed off the slot id because beta's
+     * {@code Slot} keeps its index private.
      */
     private void syncPlayerInventory(final int slotId) {
-        if (slotId < 0 || slotId >= inventoryIndexBySlot.length) {
-            return;
-        }
-        final int index = inventoryIndexBySlot[slotId];
-        if (index < 0) {
-            return;
-        }
-        final CreativeSync sync = CreativeSync.Holder.get();
-        if (sync != null) {
-            sync.setSlot(index, player.inventory.getStack(index));
+        if (slotId >= 0 && slotId < inventoryIndexBySlot.length && inventoryIndexBySlot[slotId] >= 0) {
+            sync(inventoryIndexBySlot[slotId]);
         }
     }
 
-    /** The bin: takes anything, keeps nothing. */
     /**
      * True for a slot this screen owns outright: a bottomless picker template, or the bin.
      *
-     * <p>For anything else that patches container screens generically. The player's own inventory is
-     * on this screen too, and behaves exactly as it does anywhere else - dragging a stack across it,
-     * splitting one, shift-clicking it - so a tweak that stands down on the whole screen loses those
-     * for no reason. These two are the slots where the usual rules genuinely do not apply: taking from
-     * a picker MINTS a stack rather than moving one, and the bin destroys whatever it is given.
+     * <p>For code that patches container screens generically: the player's own slots here behave as
+     * they do anywhere else, so only these two need standing down for - a picker MINTS a stack rather
+     * than moving one, and the bin destroys whatever it is given.
      */
     public static boolean isCreativeSlot(final Slot slot) {
         return slot instanceof PickerSlot || slot instanceof DestroySlot;
     }
 
+    /** The bin: takes anything, keeps nothing. */
     private static final class DestroySlot extends Slot {
         private DestroySlot(final Inventory inventory, final int index, final int x, final int y) {
             super(inventory, index, x, y);

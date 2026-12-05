@@ -4,7 +4,6 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
 import com.periut.retroapi.commands.SuggestionHelper;

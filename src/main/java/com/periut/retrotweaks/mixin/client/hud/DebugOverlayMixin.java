@@ -23,9 +23,6 @@ import java.time.Duration;
 /**
  * Extra lines on the F3 debug overlay: play time, light level, biome, day count, slime chunk.
  * From UniTweaksTelsAddons.
- *
- * <p>Each line costs a little work, so the shared lookups (chunk, world properties, biome) are only
- * done when at least one of the options that needs them is on.
  */
 @Mixin(InGameHud.class)
 public class DebugOverlayMixin {

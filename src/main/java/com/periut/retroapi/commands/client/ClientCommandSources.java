@@ -1,6 +1,5 @@
 package com.periut.retroapi.commands.client;
 
-import com.periut.retroapi.commands.RetroCommands;
 import com.periut.retroapi.commands.client.gui.RetroChatHud;
 import com.periut.retroapi.commands.Position;
 import com.periut.retroapi.commands.RetroCommandSource;
@@ -23,19 +22,9 @@ public final class ClientCommandSources {
     public static RetroCommandSource create(final Minecraft minecraft) {
         final ClientPlayerEntity player = minecraft.player;
 
-        // Fully privileged, on both sides of the wire, because this source only ever parses, colours and
-        // completes - it never runs anything.
-        //
-        // Filtering here as well as on the server was worse than useless: the tree a server sends has
-        // already had everything this player may not use removed, so a second filter can only take away
-        // MORE, and it did - a client whose op status had not arrived (or had arrived wrong) parsed
-        // /gamerule against a tree it had quietly pruned and reported "Unknown command" for a command
-        // the server was cheerfully suggesting. Modern does not second-guess the tree either.
-        //
-        // Nothing is granted by this: a command still travels to the server, which builds its own source
-        // and re-checks the rights before running a thing.
-        final int level = RetroCommandSource.LEVEL_OWNER;
-
+        // Fully privileged: this source only parses, colours and completes. The tree a server sends is
+        // already trimmed to what this player may use, so filtering again here could only wrongly hide
+        // commands (e.g. when op status has not arrived yet). The server re-checks rights when it runs.
         return new RetroCommandSource(
             message -> RetroChatHud.getInstance().addMessage(message),
             player,
@@ -44,7 +33,7 @@ public final class ClientCommandSources {
             player == null ? 0.0f : player.yaw,
             player == null ? 0.0f : player.pitch,
             player == null ? "client" : player.name,
-            level,
+            RetroCommandSource.LEVEL_OWNER,
             null,
             true).withLookedAtBlock(lookedAtBlock(minecraft));
     }

@@ -206,11 +206,6 @@ public class RetroChatHud {
     }
 
     private int bottomY() {
-        final Minecraft minecraft = minecraft();
-        if (minecraft == null || minecraft.currentScreen == null) {
-            return scaledHeight() - 40;
-        }
-        // With the chat screen open the input box owns the bottom of the screen.
         return scaledHeight() - 40;
     }
 

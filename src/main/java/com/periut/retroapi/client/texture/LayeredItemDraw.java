@@ -36,25 +36,23 @@ public final class LayeredItemDraw {
 		if (stack == null || stack.getItem() == null) {
 			return null;
 		}
-		// Per-stack layers win: an item that computes its look from components should be able to override
-		// whatever was declared at registration.
+		// Per-stack layers (computed from components) win over what was declared at registration.
 		if (stack.getItem() instanceof RetroLayeredTexture) {
 			List<RetroTextureLayer> layers = ((RetroLayeredTexture) stack.getItem()).getTextureLayers(stack);
 			if (layers != null && !layers.isEmpty()) {
 				return layers;
 			}
 		}
-		// Static layers from RetroItemAccess.overlay(id, tint)/layer(...). This is what lets ANY item -
-		// including a subclass the mod does not own - carry tinted layers without implementing an interface.
+		// Static layers from RetroItemAccess.overlay(id, tint)/layer(...): works for ANY item, even a
+		// subclass the mod does not own, without implementing an interface.
 		List<RetroTextureLayer> declared =
 			((com.periut.retroapi.register.item.RetroItemAccess) stack.getItem()).getDeclaredLayers();
 		return declared.isEmpty() ? null : declared;
 	}
 
 	public static void begin(RetroTextureLayer layer) {
-		// resolvedSpriteId() reads a RetroTexture handle's CURRENT atlas index (or the raw id), so a custom
-		// texture captured at registration still draws the resolved sprite - the same render-time resolution
-		// the vanilla-sprite layers get. See RetroTextureLayer.
+		// resolvedSpriteId() reads a RetroTexture handle's CURRENT atlas index (or the raw id), so a
+		// texture captured at registration still draws the resolved sprite. See RetroTextureLayer.
 		forcedSprite = layer.resolvedSpriteId();
 		forcedTint = layer.tint();
 	}

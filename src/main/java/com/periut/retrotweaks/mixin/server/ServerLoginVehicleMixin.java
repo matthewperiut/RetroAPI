@@ -17,8 +17,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Spawns a joining player's saved vehicle back in and remounts them, for real multiplayer/hosted
- * connections. From AnnoyanceFix's {@code server.ServerPacketHandlerMixin} and UniTweaksTelsAddons's
- * identical {@code vehicleloginlogoutfix.ServerLoginNetworkHandlerMixin}.
+ * connections. From AnnoyanceFix and UniTweaksTelsAddons.
  *
  * <p>Player data (including the vehicle name/tag saved by {@code PlayerVehicleMixin}) is loaded
  * earlier in {@code accept}, before this runs; this only has to recreate the entity and mount it.

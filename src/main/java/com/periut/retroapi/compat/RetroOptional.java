@@ -7,11 +7,9 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 /**
  * The bits of RetroAPI a mod can drive without depending on RetroAPI.
  *
- * <p>RetroAPI gives a mod a creative tab and spawn eggs whether or not that mod asked, which is the
- * point - but a mod that wants to say something about it should not have to take a hard dependency to
- * do so, or it stops being optional. So everything here takes and returns nothing but {@code String}
- * and {@code void}: no RetroAPI type appears in any signature, which is what makes the caller's
- * reflection three lines instead of a page of {@code Class.forName} on types it cannot name.
+ * <p>RetroAPI gives every mod a creative tab and spawn eggs automatically; this lets a mod opt out
+ * without a hard dependency. Signatures use only {@code String} and primitives - no RetroAPI type -
+ * so the caller's reflection stays trivial:
  *
  * <pre>{@code
  * if (FabricLoader.getInstance().isModLoaded("retroapi")) {

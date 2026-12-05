@@ -3,7 +3,6 @@ package com.periut.retrotweaks.mixin.entity;
 import com.periut.retrotweaks.config.Config;
 
 import net.minecraft.block.Block;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.item.Item;
 
@@ -27,8 +26,7 @@ public abstract class PigEntityMixin {
 	private void retrotweaks$pigDrops(CallbackInfoReturnable<Integer> cir) {
 		PigEntity self = (PigEntity) (Object) this;
 		if (Config.MOBS.pigSaddleDropFix && isSaddled()) {
-			// Dropped separately rather than replacing the porkchop - vanilla only supports one
-			// drop id, and losing the meat to get the saddle back would be a worse trade.
+			// Dropped separately: vanilla supports only one drop id, and the porkchop must stay.
 			self.dropItem(Item.SADDLE.id, 1);
 		}
 		if (Config.GAMEPLAY.oldFeatures.pigsDropBrownMushrooms) {

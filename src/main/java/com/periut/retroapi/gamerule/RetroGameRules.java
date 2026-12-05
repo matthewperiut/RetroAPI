@@ -1,6 +1,8 @@
 package com.periut.retroapi.gamerule;
 
 import com.periut.retroapi.storage.RetroData;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.nbt.NbtCompound;
 
 import java.util.ArrayList;
@@ -82,9 +84,8 @@ public final class RetroGameRules {
      * Whether the creative screen shows the Operator Utilities tab - command blocks, bedrock, the
      * things a world's owner hands out rather than a player finds.
      *
-     * <p>Modern gates that tab on a client option plus a permission level. Beta has neither, so it is
-     * a rule instead: the server owns it, it travels with the world, and it is off by default the same
-     * way modern's option is. Turn it on with {@code /gamerule operatorItemsTab true}.
+     * <p>Modern gates that tab on a client option plus a permission level; beta has neither, so it is
+     * a rule instead. Turn it on with {@code /gamerule operatorItemsTab true}.
      */
     public static final RetroGameRule OPERATOR_ITEMS_TAB = registerBoolean("operatorItemsTab", false);
 
@@ -194,7 +195,7 @@ public final class RetroGameRules {
         section().putString(key, normalised);
         // Only a dedicated server has clients to tell; touching the sync class anywhere else would
         // load ServerPlayerEntity in an environment that may not have it.
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
+        if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
             GameRuleSync.broadcast(key, normalised);
         }
         return true;

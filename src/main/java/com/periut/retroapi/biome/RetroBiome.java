@@ -1,6 +1,8 @@
 package com.periut.retroapi.biome;
 
+import com.periut.retroapi.entity.RetroSpawnGroups;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.SpawnGroup;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.EntitySpawnGroup;
 
@@ -20,16 +22,16 @@ public class RetroBiome extends Biome {
 
 	public void addPassive(Class<? extends LivingEntity> entityClass, int weight) {
 		this.spawnablePassive.add(new EntitySpawnGroup(entityClass, weight));
-		com.periut.retroapi.entity.RetroSpawnGroups.assign(entityClass, net.minecraft.entity.SpawnGroup.CREATURE);
+		RetroSpawnGroups.assign(entityClass, SpawnGroup.CREATURE);
 	}
 
 	public void addMonster(Class<? extends LivingEntity> entityClass, int weight) {
 		this.spawnableMonsters.add(new EntitySpawnGroup(entityClass, weight));
-		com.periut.retroapi.entity.RetroSpawnGroups.assign(entityClass, net.minecraft.entity.SpawnGroup.MONSTER);
+		RetroSpawnGroups.assign(entityClass, SpawnGroup.MONSTER);
 	}
 
 	public void addWaterCreature(Class<? extends LivingEntity> entityClass, int weight) {
 		this.spawnableWaterCreatures.add(new EntitySpawnGroup(entityClass, weight));
-		com.periut.retroapi.entity.RetroSpawnGroups.assign(entityClass, net.minecraft.entity.SpawnGroup.WATER_CREATURE);
+		RetroSpawnGroups.assign(entityClass, SpawnGroup.WATER_CREATURE);
 	}
 }

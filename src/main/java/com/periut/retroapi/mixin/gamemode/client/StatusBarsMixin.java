@@ -12,10 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * No hearts, armour or air bubbles in creative or spectator.
  *
- * <p>Beta already asks one question before drawing the whole status-bar block -
- * {@code InteractionManager.canBeRendered()} - which is the same hook modern uses for exactly this
- * ({@code hasStatusBars}). Answering it is therefore the entire fix: one branch, no HUD surgery, and
- * anything else that respects the same question comes along for free.
+ * <p>Beta asks {@code InteractionManager.canBeRendered()} before drawing the whole status-bar block
+ * (the same hook as modern's {@code hasStatusBars}), so answering it is the entire change.
  */
 @Mixin(InteractionManager.class)
 public class StatusBarsMixin {
@@ -23,10 +21,8 @@ public class StatusBarsMixin {
 	@Inject(method = "canBeRendered", at = @At("HEAD"), cancellable = true)
 	private void retroapi$hideStatusBarsInCreative(CallbackInfoReturnable<Boolean> cir) {
 		Object game = FabricLoader.getInstance().getGameInstance();
-		if (!(game instanceof Minecraft minecraft) || minecraft.player == null) {
-			return;
-		}
-		if (RetroGameModes.get(minecraft.player.name).isInvulnerable()) {
+		if (game instanceof Minecraft minecraft && minecraft.player != null
+			&& RetroGameModes.get(minecraft.player.name).isInvulnerable()) {
 			cir.setReturnValue(false);
 		}
 	}

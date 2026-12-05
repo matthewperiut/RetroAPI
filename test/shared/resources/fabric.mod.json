@@ -8,6 +8,9 @@
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
+		"init": [
+			"com.periut.retroapi.testmod.OslContent"
+		],
 		"retroapi": [
 			"com.periut.retroapi.testmod.TestMod"
 		],

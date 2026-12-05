@@ -2,7 +2,6 @@ package com.periut.retroapi.stationapi;
 
 import com.periut.retroapi.entity.client.RetroEntityRenderers;
 import com.periut.retroapi.register.block.RetroTextures;
-import com.periut.retroapi.register.recipe.event.RecipeRegistrationCallback;
 import com.periut.retroapi.storage.RetroBlockData;
 import com.periut.retroapi.tag.RetroMining;
 import net.mine_diver.unsafeevents.listener.EventListener;
@@ -18,7 +17,6 @@ import net.modificationstation.stationapi.api.util.Identifier;
 import net.modificationstation.stationapi.api.event.entity.player.IsPlayerUsingEffectiveToolEvent;
 import net.modificationstation.stationapi.api.event.entity.player.PlayerStrengthOnBlockEvent;
 import net.modificationstation.stationapi.api.event.achievement.AchievementRegisterEvent;
-import net.modificationstation.stationapi.api.event.recipe.RecipeRegisterEvent;
 import net.modificationstation.stationapi.api.mod.entrypoint.Entrypoint;
 import net.modificationstation.stationapi.api.mod.entrypoint.EventBusPolicy;
 import net.modificationstation.stationapi.api.util.Namespace;
@@ -45,12 +43,9 @@ public class StationAPIRegistryForwarder {
 	/**
 	 * Fires RetroAPI's own {@code AchievementRegistrationCallback} from StationAPI's achievement event.
 	 *
-	 * <p>Without StationAPI, {@code RetroAPI.init} runs that callback itself. With it, RetroAPI hands
-	 * registration over wholesale and deliberately does not fire its block, item or achievement events -
-	 * so every mod registering achievements through RetroAPI's API simply registered none, and anything
-	 * built on them (the WAYS pages and the button that opens them) was missing on exactly the installs
-	 * that had StationAPI. This is the missing half of that handover: StationAPI decides WHEN, RetroAPI's
-	 * own API still decides what.
+	 * <p>Without StationAPI, {@code RetroAPI.init} runs that callback itself. With it, RetroAPI does not
+	 * fire its block, item or achievement events, so this is what lets mods registering achievements
+	 * through RetroAPI's API still register them: StationAPI decides WHEN, RetroAPI's API decides what.
 	 *
 	 * <p>Latched, because StationAPI's event is dispatched from a resource-reload path that can run more
 	 * than once, and registering the same achievement twice would allocate it a second id.
@@ -87,33 +82,6 @@ public class StationAPIRegistryForwarder {
 		}
 	}
 
-	/**
-	 * Bridges StationAPI's recipe-register event to RetroAPI's RecipeRegistrationCallback so
-	 * a single mod listener works in both worlds. RetroAPI's own recipe mixins are disabled
-	 * when StationAPI is present, so the callback would otherwise never fire. We fire it once
-	 * (on CRAFTING_SHAPED) - RetroRecipes.addShaped/addShapeless then delegate to StationAPI's
-	 * CraftingRegistry. The vanilla type lookup is null for non-vanilla recipe ids; guard it.
-	 */
-	@EventListener
-	public void onRecipeRegister(RecipeRegisterEvent event) {
-		if (RecipeRegisterEvent.Vanilla.CRAFTING_SHAPED == RecipeRegisterEvent.Vanilla.fromType(event.recipeId)) {
-			LOGGER.info("Bridging StationAPI RecipeRegisterEvent -> RetroAPI RecipeRegistrationCallback");
-			RecipeRegistrationCallback.EVENT.invoker().run();
-		}
-	}
-
-	/**
-	 * The two mining questions, answered by RetroAPI core's {@link RetroMining} - the same class beta's own
-	 * {@code PlayerEntity} hooks call, because these must agree.
-	 *
-	 * <p>Not gated on the block being RetroAPI-registered. The rules are about TAGS, and a tag holds
-	 * whatever a mod put in it: a modded pickaxe on vanilla stone is the same question as a vanilla
-	 * pickaxe on a modded ore. Gating on registration is what left the whole tag system, and with it every
-	 * {@code .mineable(...)} declaration, doing nothing at all under StationAPI.
-	 *
-	 * <p>The result providers wrap rather than replace, so the answer already assembled - vanilla's, plus
-	 * anything another mod contributed ahead of this - is what RetroAPI's rules are applied on top of.
-	 */
 	@EventListener
 	public void onIsPlayerUsingEffectiveTool(IsPlayerUsingEffectiveToolEvent event) {
 		Boolean harvests = RetroMining.canHarvest(event.player, event.blockState.getBlock());
@@ -126,9 +94,7 @@ public class StationAPIRegistryForwarder {
 	 * Drops a position's {@link com.periut.retroapi.storage.RetroBlockData} when the block there changes.
 	 *
 	 * <p>RetroAPI does this from {@code Chunk.setBlock}, which StationAPI's {@code FlattenedChunk} does not
-	 * go through - it writes states into its own sections and announces it here instead. Without this the
-	 * data outlives the block it described: break a clad block, put a plain one back, and it stands there
-	 * wearing the dead block's cladding.
+	 * go through - it announces writes here instead. Without this the data outlives the block it described.
 	 *
 	 * <p>The event is posted before the write, which is what the check needs: the id it compares against is
 	 * the one still standing.

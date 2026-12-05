@@ -24,11 +24,8 @@ public class MultiplayerClientPlayerEntityMixin {
     void tick(CallbackInfo ci) {
         boolean sprinting = ((EntitySprinting) (Object) this).isSprinting();
         if (sprinting != wasSprinting) {
-            if (sprinting) {
-                this.networkHandler.sendPacket(new ClientCommandC2SPacket((Entity) (Object) this, MovementConstants.START_RUNNING_COMMAND));
-            } else {
-                this.networkHandler.sendPacket(new ClientCommandC2SPacket((Entity) (Object) this, MovementConstants.STOP_RUNNING_COMMAND));
-            }
+            this.networkHandler.sendPacket(new ClientCommandC2SPacket((Entity) (Object) this,
+                    sprinting ? MovementConstants.START_RUNNING_COMMAND : MovementConstants.STOP_RUNNING_COMMAND));
         }
         wasSprinting = sprinting;
     }

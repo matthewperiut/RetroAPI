@@ -1,7 +1,6 @@
 package com.periut.retroapi.mixin.commands.feature;
 
 import com.periut.retroapi.gamemode.RetroFlight;
-import com.periut.retroapi.gamemode.RetroGameMode;
 import com.periut.retroapi.gamemode.RetroGameModes;
 import com.periut.retroapi.mixin.commands.access.EntityAccessor;
 import net.minecraft.entity.Entity;
@@ -17,21 +16,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Flight: creative, spectator and {@code /noclip}, all three.
  *
- * <p>{@code LivingEntity.travel} is the right place and the only tidy one. It is where beta turns movement
- * input into velocity and calls {@code move}, and it already receives the two input axes as arguments, so
- * cancelling it and doing the movement here takes over exactly the physics that should be taken over -
- * gravity, friction, water drag, ladders, slipperiness - and nothing else. Everything upstream of it (input
- * collection, portals, the sneak camera offset) still runs.
+ * <p>{@code LivingEntity.travel} is where beta turns movement input into velocity and calls
+ * {@code move}; cancelling it and moving here takes over exactly the physics (gravity, friction, water
+ * drag, ladders) and nothing upstream of it.
  *
- * <p><b>The physics are modern's, not a constant-speed glide.</b> Input accelerates, air friction bleeds
- * speed off, and letting go coasts to a stop - which is what makes flight feel like flight rather than like
- * being dragged. The numbers are modern's own: {@code 0.05} of acceleration per tick (doubled while
- * sprinting), {@code 0.91} horizontal friction and {@code 0.6} vertical, giving the same ~11 blocks/second
- * top speed. {@code /noclip} and spectator scale the acceleration by their scroll-wheel throttle.
+ * <p>The physics are modern's: {@code 0.05} of acceleration per tick (doubled while sprinting),
+ * {@code 0.91} horizontal friction and {@code 0.6} vertical, giving the same ~11 blocks/second top
+ * speed. {@code /noclip} and spectator scale the acceleration by their scroll-wheel throttle.
  *
- * <p>Placed on {@code LivingEntity} rather than the client player class because {@code travel} is declared
- * here, and because the check has to hold on both sides: a server that does not know the player is flying
- * simulates the same move with collision and shoves them back out of the wall.
+ * <p>On {@code LivingEntity} because {@code travel} is declared here, and because it has to hold on
+ * both sides: a server that does not know the player is flying simulates the move with collision and
+ * shoves them back out of the wall.
  */
 @Mixin(LivingEntity.class)
 public abstract class NoclipMovementMixin {
@@ -54,11 +49,9 @@ public abstract class NoclipMovementMixin {
         Entity self = (Entity) (Object) this;
 
         if (!RetroFlight.isFlying(player)) {
-            // Self-healing, and the fix for the worst way this could go wrong: nothing in beta ever sets
-            // noClip on a PLAYER, so a player who has it set got it from here. Leaving spectator (or
-            // /noclip, or a disconnect mid-flight) used to leave the flag on forever - gravity applied,
-            // terrain ignored, no way back. Clearing it whenever a player is not flying means even a world
-            // saved in that state repairs itself on the next tick.
+            // Self-healing: nothing in beta sets noClip on a player, so one who has it got it from here.
+            // Clearing it whenever they are not flying means leaving spectator or /noclip (or a world
+            // saved mid-flight) can never leave the flag stuck on.
             if (self.noClip) {
                 self.noClip = false;
             }
@@ -94,10 +87,8 @@ public abstract class NoclipMovementMixin {
 
         retroapi$updateWalkAnimation(self);
 
-        // Touching down ends flight, as it does in modern - for a survival player given wings by /fly
-        // just as much as for a creative one, because the whole point of that permission is that it
-        // feels the same. A spectator has nothing to land on and /noclip is explicitly toggled, so
-        // neither is affected.
+        // Touching down ends flight, as in modern (also for a survival player given /fly). Spectator
+        // and /noclip are unaffected.
         if (!ghost && self.onGround) {
             RetroGameModes.setFlying(player.name, false);
         }
@@ -108,11 +99,8 @@ public abstract class NoclipMovementMixin {
     /**
      * The tail of {@code LivingEntity.travel}, which cancelling that method skips.
      *
-     * <p>It is what drives the limbs: the swing speed chases the distance actually covered this tick and
-     * the swing progress accumulates it. Skipped, both keep the values they held the instant flight
-     * began, so the model hangs in whatever half-step it was mid-stride on - the frozen, glitchy pose.
-     * Modern animates a flying player from the same movement delta, which is why they run through the
-     * air rather than glide rigid, and why coming to a hover settles them back to standing.
+     * <p>It drives the limbs from the distance covered this tick; skipped, the model freezes in
+     * whatever half-step it was in when flight began.
      */
     private static void retroapi$updateWalkAnimation(final Entity self) {
         if (!((Object) self instanceof LivingEntity living)) {

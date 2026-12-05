@@ -13,17 +13,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Makes a co-installed UniTweaks behave like RetroTweaks would.
+ * Picks RetroTweaks-like STARTING values in a freshly generated UniTweaks config.
  *
- * <p>When UniTweaks is present RetroTweaks disables the features it shares with it (that happens in
- * {@link com.periut.retrotweaks.config.ConfigManager}, driven by
- * {@link com.periut.retroapi.config.Opt#source()}). Two UniTweaks features were dropped
- * from RetroTweaks entirely rather than ported - the main menu panorama and the in-game version text -
- * so a fresh UniTweaks install would still switch them on and the pair would not look like one mod.
- * The armor-slot icons fix ({@code armorIconsFix}) gets the same treatment for a different reason:
- * it is on by default in UniTweaks but is not a look RetroTweaks wants out of the box, so a fresh
- * install starts with it off. In every case the row stays fully editable in UniTweaks' own screen -
- * this only picks the STARTING value.
+ * <p>Two UniTweaks features were dropped from RetroTweaks rather than ported (main menu panorama,
+ * in-game version text), and its armor-slot icons fix is not a look RetroTweaks wants by default, so
+ * all three start off. The rows stay fully editable in UniTweaks' own screen.
  *
  * <p>Only a <i>fresh</i> UniTweaks config is touched. If its config already existed when the game
  * started, the user has settings there and RetroTweaks leaves them completely alone.

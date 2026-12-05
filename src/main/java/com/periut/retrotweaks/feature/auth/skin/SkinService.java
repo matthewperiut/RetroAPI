@@ -1,5 +1,7 @@
 package com.periut.retrotweaks.feature.auth.skin;
 
+import com.periut.retrotweaks.RetroTweaks;
+import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.auth.profile.GameProfile;
 import com.periut.retrotweaks.feature.auth.profile.PlayerProfile;
 import com.periut.retrotweaks.feature.auth.profile.provider.MineToolsProfileProvider;
@@ -10,8 +12,10 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.PlayerEntity;
 
-import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -33,42 +37,34 @@ public class SkinService {
         PlayerEntitySkinData skinData = (PlayerEntitySkinData) player;
 
         if (playerProfile == null) {
-            // Fallback to Steve skin and default model
-            com.periut.retrotweaks.RetroTweaks.LOGGER.debug("Profile not found for player {}, using default skin.", player.name);
+            RetroTweaks.LOGGER.debug("Profile not found for player {}, using default skin.", player.name);
             skinData.setTextureModel("default");
         } else {
-            // Apply fetched profile data
-            skinData.setTextureModel(playerProfile.getTextureModel());
-            player.skinUrl = playerProfile.getSkinUrl();
+            skinData.setTextureModel(playerProfile.textureModel());
+            player.skinUrl = playerProfile.skinUrl();
             // Capes are a separate option: some players want the modern skin but not the cape.
-            if (com.periut.retrotweaks.config.Config.MULTIPLAYER.renderCapes) {
-                player.capeUrl = player.playerCapeUrl = playerProfile.getCapeUrl();
+            if (Config.MULTIPLAYER.renderCapes) {
+                player.capeUrl = player.playerCapeUrl = playerProfile.capeUrl();
             }
         }
 
-        // Notify the world renderer to update the player entity
+        // Makes the world renderer pick up the new skin/cape URLs.
         ((Minecraft) FabricLoader.getInstance().getGameInstance()).worldRenderer.notifyEntityAdded(player);
     }
 
     private boolean updatePlayer(PlayerEntity player) {
-        if (profiles.containsKey(player.name)) {
-            PlayerProfile profile = profiles.get(player.name);
-            updatePlayer(player, profile);
-            return true;
-        }
-
-        return false;
+        if (!profiles.containsKey(player.name)) return false;
+        updatePlayer(player, profiles.get(player.name));
+        return true;
     }
 
     private void initOffline(PlayerEntity player) {
-        UUID uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + player.name).getBytes(StandardCharsets.UTF_8));
-        PlayerEntitySkinData skinData = (PlayerEntitySkinData) player;
-        skinData.setTextureModel("default"); // Default texture model for offline players
+        ((PlayerEntitySkinData) player).setTextureModel("default");
     }
 
     /** Fetches and applies this player's skin and cape, unless the option is off. */
     public void init(PlayerEntity player) {
-        if (!com.periut.retrotweaks.config.Config.MULTIPLAYER.fetchSkins) return;
+        if (!Config.MULTIPLAYER.fetchSkins) return;
         if (updatePlayer(player)) return;
 
         initOffline(player);
@@ -78,14 +74,14 @@ public class SkinService {
                 init(player.name);
                 updatePlayer(player);
             } catch (Exception e) {
-                com.periut.retrotweaks.RetroTweaks.LOGGER.error("Error initializing profile for player {}", player.name, e);
+                RetroTweaks.LOGGER.error("Error initializing profile for player {}", player.name, e);
                 initOffline(player);
             }
         })).start();
     }
 
     public void init(String name) {
-        if (!com.periut.retrotweaks.config.Config.MULTIPLAYER.fetchSkins) return;
+        if (!Config.MULTIPLAYER.fetchSkins) return;
         if (profiles.containsKey(name)) return;
 
         ReentrantLock lock = locks.computeIfAbsent(name, k -> new ReentrantLock());
@@ -100,7 +96,7 @@ public class SkinService {
                 try {
                     gameProfile = provider.get(name).get();
                 } catch (Exception e) {
-                    com.periut.retrotweaks.RetroTweaks.LOGGER.warn("Profile lookup failed using {} for player {}: {}", provider.getClass().getSimpleName(), name, e.getMessage());
+                    RetroTweaks.LOGGER.warn("Profile lookup failed using {} for player {}: {}", provider.getClass().getSimpleName(), name, e.getMessage());
                     continue;
                 }
 
@@ -112,18 +108,18 @@ public class SkinService {
                             gameProfile.getModel() != null ? gameProfile.getModel() : "default"
                     );
 
-                    com.periut.retrotweaks.RetroTweaks.LOGGER.debug("[{}] Downloaded profile: {} ({})", provider.getProviderName(), gameProfile.getName(), gameProfile.getId());
+                    RetroTweaks.LOGGER.debug("[{}] Downloaded profile: {} ({})", provider.getProviderName(), gameProfile.getName(), gameProfile.getId());
                     profiles.put(name, playerProfile);
                 } catch (Exception e) {
-                    com.periut.retrotweaks.RetroTweaks.LOGGER.error("[{}] Failed to map GameProfile to PlayerProfile for player {}: {}", provider.getProviderName(), name, e.getMessage());
+                    RetroTweaks.LOGGER.error("[{}] Failed to map GameProfile to PlayerProfile for player {}: {}", provider.getProviderName(), name, e.getMessage());
                     continue;
                 }
 
                 return;
             }
 
-            // No profile found; fallback to offline profile
-            com.periut.retrotweaks.RetroTweaks.LOGGER.debug("No profile found for player {}, using offline fallback.", name);
+            // Cached as null so the lookup is not repeated; updatePlayer falls back to the default skin.
+            RetroTweaks.LOGGER.debug("No profile found for player {}, using offline fallback.", name);
             profiles.put(name, null);
         } finally {
             lock.unlock();

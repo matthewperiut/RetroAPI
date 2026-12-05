@@ -13,34 +13,26 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Puts a partial block's texture where a whole block's texture would be, on the two faces beta draws
- * mirrored.
+ * Puts a partial block's texture where a whole block's texture would be, on the two faces beta
+ * draws mirrored.
  *
- * <h2>The bug</h2>
- * Every face method picks its texture coordinates from the block's bounding box, so a box covering half
- * the block gets half the texture. That is right, and on four of the six faces it is also where you would
- * expect it. On the other two it is not, because those two emit their horizontal coordinate reversed:
+ * <p>Every face method picks texture coordinates from the block's bounding box, but two emit their
+ * horizontal coordinate reversed:
  *
  * <pre>
  * renderEastFace  (-Z): the vertex at maxX is given the U computed from minX
  * renderSouthFace (+X): the vertex at minZ is given the U computed from maxZ
  * </pre>
  *
- * On a full cube that only mirrors the tile, which is invisible on a symmetric texture and is a beta quirk
- * old enough to count as the intended look. On a <em>partial</em> box it also picks the wrong half: a
- * stair's upper step, spanning x 0.5 to 1, is drawn with texture columns 8 to 16, while a whole block in
- * that same space shows columns 0 to 8 there, because it is mirrored too. The step's texture does not line
- * up with the block beside it, and the seam is plainly visible along the side of every staircase.
+ * On a full cube that only mirrors the tile (a beta quirk kept as the intended look). On a
+ * <em>partial</em> box it also picks the wrong half: a stair's upper step (x 0.5 to 1) shows
+ * columns 8 to 16 where a whole block shows 0 to 8, a visible seam along every staircase.
  *
- * <h2>The fix</h2>
- * Keep the mirroring, and pick the sub-rectangle that the mirroring implies: a point at {@code c} across
- * the block shows column {@code 16 - 16c}. Written that way a full face comes out with byte-identical
- * coordinates to vanilla's, epsilon and all, so nothing about ordinary blocks changes, and a partial face
- * lands where its neighbours are.
+ * <p>The fix keeps the mirroring and picks the sub-rectangle it implies: a point at {@code c}
+ * across the block shows column {@code 16 - 16c}. A full face keeps vanilla's exact coordinates.
  *
- * <p>Redirecting the vertex call rather than patching the local it comes from: the coordinate is then
- * derived from the vertex's own position, which is unambiguous, instead of from a local variable slot
- * whose index is a compiler detail.
+ * <p>The vertex call is redirected, rather than the local patched, so the coordinate derives from
+ * the vertex's own position instead of a compiler-dependent local slot.
  */
 @Mixin(BlockRenderManager.class)
 @Environment(EnvType.CLIENT)
@@ -96,12 +88,9 @@ public abstract class PartialFaceUvMixin {
 		boolean atMin = Math.abs(local - min) <= Math.abs(local - max);
 		double pixel = atMin ? (16.0 - min * 16.0 - 0.01) : (16.0 - max * 16.0);
 
-		// Through RetroAtlas, never by hand. Vanilla's own coordinates in these methods are written
-		// against a 256 pixel sheet of 16 pixel tiles, and RetroAPI rewrites those constants for the
-		// expanded atlas it actually stitches (and stands aside for StationAPI's, which is sized
-		// dynamically). Hand-rolling the vanilla arithmetic here computed coordinates for a sheet that
-		// is not the one being sampled: the tile came out at a fraction of its size, tucked into a
-		// corner of where it belonged, with the rest of the sheet showing through around it.
+		// Through RetroAtlas, never by hand: vanilla's arithmetic here assumes a 256px sheet of
+		// 16px tiles, but the sheet actually sampled is RetroAPI's expanded atlas (or StationAPI's
+		// dynamically sized one), so hand-rolled coordinates land in the wrong place.
 		return RetroAtlas.terrainU(tile, pixel);
 	}
 }

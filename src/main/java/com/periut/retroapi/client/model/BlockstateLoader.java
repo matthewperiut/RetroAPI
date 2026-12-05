@@ -3,7 +3,6 @@ package com.periut.retroapi.client.model;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.periut.retroapi.RetroAPI;
 import com.periut.retroapi.client.render.RetroRenderLayer;
 import com.periut.retroapi.client.render.RetroRenderLayers;
@@ -15,9 +14,6 @@ import com.periut.retroapi.state.RetroStates;
 import net.minecraft.block.Block;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -148,7 +144,7 @@ public final class BlockstateLoader {
 			}
 		}
 
-		int stateCount = stateCountOf(block);
+		int stateCount = RetroStates.stateCount(block);
 		BlockModelTable table = new BlockModelTable(stateCount);
 
 		if (json.has("variants")) {
@@ -165,9 +161,8 @@ public final class BlockstateLoader {
 					}
 				}
 				if (bestKey != null) {
-					WeightedList unit = parseUnit(variants.get(bestKey));
 					List<WeightedList> units = new ArrayList<>();
-					units.add(unit);
+					units.add(parseUnit(variants.get(bestKey)));
 					table.byState[index] = units;
 				}
 			}
@@ -191,10 +186,9 @@ public final class BlockstateLoader {
 			}
 		}
 
-		// Load EVERY referenced model now, not lazily: model loading is what registers the
-		// model's textures, and texture slots must exist before the atlas composites at the
-		// first terrain.png load. A model first loaded at render time would sit on an empty
-		// (fully transparent) atlas slot and the block would draw invisible.
+		// Load EVERY referenced model now, not lazily: loading registers the model's textures,
+		// and their slots must exist before the atlas composites at the first terrain.png load,
+		// or the block sits on an empty (transparent) atlas slot and draws invisible.
 		for (List<WeightedList> units : table.byState) {
 			if (units == null) {
 				continue;
@@ -210,9 +204,8 @@ public final class BlockstateLoader {
 		return table;
 	}
 
-	private static int stateCountOf(Block block) {
-		return RetroStates.stateCount(block);
-	}
+
+
 
 	private static RetroProperty<?> parseProperty(String name, JsonElement spec) {
 		if (spec.isJsonPrimitive() && "boolean".equals(spec.getAsString())) {
@@ -222,8 +215,7 @@ public final class BlockstateLoader {
 			JsonObject range = spec.getAsJsonObject();
 			return RetroIntProperty.of(name, range.get("min").getAsInt(), range.get("max").getAsInt());
 		}
-		// Array of value names: a string-enum property expressed as an int-indexed list is
-		// awkward, so model it as a NAMED property backed by the value list.
+		// Array of value names: a string-enum property backed by the value list.
 		JsonArray array = spec.getAsJsonArray();
 		List<String> values = new ArrayList<>();
 		for (JsonElement value : array) {
@@ -337,21 +329,9 @@ public final class BlockstateLoader {
 	}
 
 	private static JsonObject readJson(String ns, String name) {
-		String[] candidates = {
+		return RetroModelLoader.readFirstJson("blockstate",
 			"/assets/" + ns + "/retroapi/blockstates/" + name + ".json",
 			"/assets/" + ns + "/blockstates/" + name + ".json",
-			"/assets/" + ns + "/stationapi/blockstates/" + name + ".json",
-		};
-		for (String candidate : candidates) {
-			try (InputStream is = BlockstateLoader.class.getResourceAsStream(candidate)) {
-				if (is != null) {
-					return JsonParser.parseReader(new InputStreamReader(is, StandardCharsets.UTF_8)).getAsJsonObject();
-				}
-			} catch (Exception e) {
-				RetroAPI.LOGGER.error("Failed to read blockstate {}: {}", candidate, e.toString());
-				return null;
-			}
-		}
-		return null;
+			"/assets/" + ns + "/stationapi/blockstates/" + name + ".json");
 	}
 }

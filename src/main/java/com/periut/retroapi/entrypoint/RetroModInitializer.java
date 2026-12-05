@@ -15,9 +15,8 @@ package com.periut.retroapi.entrypoint;
  *
  * <h2>Why not just use {@code init}?</h2>
  * The loader's {@code init} stage runs every mod's initializer in an <em>unspecified order</em>, so a mod
- * built on RetroAPI can - and intermittently does - initialize <em>before</em> RetroAPI has set up the
- * platform its registration calls rely on. That is the root of the "sometimes my recipes/blocks are just
- * missing" class of bug. Content registered from {@code initRetro()} is always ordered:
+ * built on RetroAPI can initialize <em>before</em> RetroAPI has set up the platform its registration
+ * calls rely on. Content registered from {@code initRetro()} is always ordered:
  *
  * <ul>
  *   <li>after RetroAPI's block/item registries, tag defaults, and lang files are ready;</li>
@@ -51,9 +50,8 @@ public interface RetroModInitializer {
 	 * <p><b>Anything that REFERENCES another mod's content belongs in a registration callback instead,
 	 * not here.</b> Every mod's {@code initRetro()} runs before any callback fires, but they run in mod
 	 * load order relative to each other - so a recipe or an achievement icon built here that names another
-	 * mod's item works or fails depending on which mod loaded first, which surfaces as an intermittent
-	 * crash that moves around when you add an unrelated dependency. The callbacks exist precisely to give
-	 * that a defined order:
+	 * mod's item works or fails depending on which mod loaded first. The callbacks give that a defined
+	 * order:
 	 *
 	 * <pre>
 	 * RecipeRegistrationCallback.EVENT.register(() -&gt; { ... });        // after ALL blocks and items

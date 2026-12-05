@@ -8,6 +8,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -62,7 +63,7 @@ public final class CubicBiomeSyncServer {
 		}
 		// Snapshot: the packet may be written after this returns while generation keeps mutating the
 		// live map.
-		Map<Integer, Integer> cells = new java.util.LinkedHashMap<>(extended.getCubicBiomeMap());
+		Map<Integer, Integer> cells = new LinkedHashMap<>(extended.getCubicBiomeMap());
 		int chunkX = chunk.x;
 		int chunkZ = chunk.z;
 		ServerPlayNetworking.send(player, RetroAPINetworking.CUBIC_BIOME_CHANNEL, buf -> {

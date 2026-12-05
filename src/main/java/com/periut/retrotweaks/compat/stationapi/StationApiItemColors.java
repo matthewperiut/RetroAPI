@@ -12,16 +12,13 @@ import net.modificationstation.stationapi.api.item.ItemConvertible;
 /**
  * Tints grass and tall grass as ITEMS when StationAPI is drawing them.
  *
- * <p>StationAPI's arsenic renderer replaces every item render path in the game, so the two mixins
- * that fix this on a bare install ({@code TallPlantColorMixin} and {@code BlockRenderManagerMixin}'s
- * grass-top section) are never reached there. Its own renderer asks a colour registry instead - and
- * while it registers providers for BLOCKS in the world, it ships none for items, which is why a grass
- * block in the inventory comes out grey under it. This fills that gap with the same colour the world
- * already uses.
+ * <p>StationAPI's arsenic renderer replaces every item render path, so the mixins that fix this on a
+ * bare install ({@code TallPlantColorMixin}, {@code BlockRenderManagerMixin}'s grass-top section) are
+ * never reached there. Its renderer asks a colour registry instead, which ships providers for BLOCKS
+ * but none for items; this fills that gap with the colour the world already uses.
  *
  * <p>The tint only reaches a face whose model declares a {@code tintindex}, which no vanilla block
- * model does; the item models shipped alongside this are what supply it, and they are ITEM models, so
- * world rendering is untouched:
+ * model does; the ITEM models shipped alongside this supply it (world rendering is untouched):
  * <ul>
  *   <li>{@code assets/minecraft/stationapi/models/item/grass_block.json} - the grass block, tinted on
  *       its top face and its side overlay, exactly where the world tints it.
@@ -32,10 +29,8 @@ import net.modificationstation.stationapi.api.item.ItemConvertible;
  *
  * <p><b>This class is the only one in RetroTweaks allowed to import a StationAPI type.</b> It is
  * reached solely through the {@code stationapi:event_bus_client} entrypoint key in fabric.mod.json,
- * which a loader with no StationAPI installed never asks for - so on a bare install it is never
- * loaded and its missing types never matter. It compiles against signature-only stubs rather than the
- * real artifact; see {@code src/stapiStub}. Same arrangement, and the same reasoning, as
- * {@code compat.retroapi.RetroTweaksRetroInitializer}.
+ * which a loader with no StationAPI installed never asks for, so its missing types never matter. It
+ * compiles against signature-only stubs rather than the real artifact; see {@code src/stapiStub}.
  */
 public final class StationApiItemColors {
 
@@ -49,10 +44,8 @@ public final class StationApiItemColors {
 			(stack, tintIndex) -> {
 				// The player's CHOSEN value, not the effective Config field: with UniTweaks installed
 				// the option is suppressed ("UniTweaks provides this"), but under StationAPI UniTweaks
-				// provides nothing - arsenic replaces the item render path its mixins patch, which is
-				// why UniTweaks 0.29.0 ships its own grass_block model renamed to .jsonx (disabled).
-				// The models RetroTweaks ships load regardless, so a suppressed provider answering
-				// white here is what turned the grass block item grey on UniTweaks+StationAPI installs.
+				// provides nothing (arsenic replaces the item render path its mixins patch), and a
+				// suppressed provider answering white would turn the grass block item grey.
 				if (!ConfigManager.chosenBoolean("bugfixes.grassBlockItemFix", true)) return 0xFFFFFF;
 				// Meta 0 of the tall-plant block is the dead shrub, which stays brown - the same
 				// exception TallPlantColorMixin makes on the non-StationAPI path, so the two agree.

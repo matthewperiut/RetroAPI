@@ -7,13 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * One entry in the server list: a name and an address. From MojangFix.
- *
- * <p>Ported from {@code pl.telvarost.mojangfixstationapi.client.gui.multiplayer.ServerData}, which
- * used Lombok's {@code @Getter}/{@code @Setter}/{@code @RequiredArgsConstructor}/{@code @NonNull}
- * for this class - RetroTweaks does not depend on Lombok, so those are spelled out by hand here.
- */
+/** One entry in the server list: a name and an address, neither ever null. From MojangFix. */
 public class ServerData {
 
 	private String name;

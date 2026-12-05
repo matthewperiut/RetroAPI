@@ -1,7 +1,9 @@
 package com.periut.retroapi.client.texture;
 
+import com.periut.retroapi.client.model.ItemModelLoader;
 import com.periut.retroapi.register.block.RetroTexture;
 import com.periut.retroapi.register.block.RetroTextures;
+import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -26,13 +28,9 @@ public class AtlasExpander {
 	public static int terrainSpriteSize = 16;
 	public static int itemSpriteSize = 16;
 
-	/** Live animators, rebuilt on every composite (initial load, reload, pack switch). */
 	/**
-	 * Sprites whose image could not be loaded, by identifier.
-	 *
-	 * <p>A sprite with no image used to be skipped in silence, leaving its atlas slot transparent -
-	 * which in game is an item that draws as an empty or garbled square with nothing in any log to say
-	 * why. Recording them turns "why is my item blue" into a list of names.
+	 * Sprites whose image could not be loaded, by identifier, so an empty or garbled atlas slot
+	 * is diagnosable instead of silent.
 	 */
 	public static final List<String> missingTextures = new ArrayList<>();
 
@@ -40,6 +38,7 @@ public class AtlasExpander {
 	public static BufferedImage lastTerrainAtlas;
 	public static BufferedImage lastItemAtlas;
 
+	/** Live animators, rebuilt on every composite (initial load, reload, pack switch). */
 	public static final List<RetroAnimatedTexture> terrainAnimators = new ArrayList<>();
 	public static final List<RetroAnimatedTexture> itemAnimators = new ArrayList<>();
 
@@ -89,14 +88,14 @@ public class AtlasExpander {
 		atlas.getGraphics().drawImage(original, 0, 0, null);
 
 		for (RetroTexture tex : textures) {
-			// Derived item slot whose base is a vanilla sprite (e.g. apple + overlay): copy
-			// the vanilla base in from this very atlas, then stack the overlays. There is no
-			// PNG to load for these, so handle them before the file path below.
+			int col = tex.id % ATLAS_COLUMNS;
+			int row = tex.id / ATLAS_COLUMNS;
+
+			// Derived item slot with a vanilla base sprite (e.g. apple + overlay): no PNG to
+			// load; copy the vanilla base from this very atlas, then stack the overlays.
 			if (!isTerrain) {
-				Integer vanillaBase = com.periut.retroapi.client.model.ItemModelLoader.vanillaBaseSlot(tex);
+				Integer vanillaBase = ItemModelLoader.vanillaBaseSlot(tex);
 				if (vanillaBase != null) {
-					int col = tex.id % ATLAS_COLUMNS;
-					int row = tex.id / ATLAS_COLUMNS;
 					blitAtlasSlot(atlas, vanillaBase, col, row, spriteSize);
 					applyItemOverlays(atlas, tex, col, row, spriteSize);
 					continue;
@@ -106,7 +105,6 @@ public class AtlasExpander {
 			String texturePath = folder + "/" + tex.getIdentifier().identifier();
 			BufferedImage texture = loadTexture(tex.getIdentifier().namespace(), texturePath);
 			if (texture == null) {
-				// Loud, not silent: the slot stays empty either way, but now it is diagnosable.
 				missingTextures.add(folder + "/" + tex.getIdentifier());
 				LOGGER.warn("No image for {} texture {} (looked for assets/{}/textures/{}.png); "
 					+ "its atlas slot {} will draw empty",
@@ -115,8 +113,6 @@ public class AtlasExpander {
 			}
 
 			AnimationMetadata animation = resolveAnimation(tex, texturePath, texture);
-			int col = tex.id % ATLAS_COLUMNS;
-			int row = tex.id / ATLAS_COLUMNS;
 
 			if (animation != null && texture.getHeight() >= texture.getWidth() * 2) {
 				// Vertical strip of square frames: composite frame 0, queue the animator.
@@ -167,16 +163,15 @@ public class AtlasExpander {
 
 	/** Composites an item's overlay layers (layer1+) onto its slot: vanilla layers blit from the atlas, modded layers load their PNG. */
 	private static void applyItemOverlays(BufferedImage atlas, RetroTexture tex, int col, int row, int spriteSize) {
-		java.util.List<net.ornithemc.osl.core.api.util.NamespacedIdentifier> overlays =
-			com.periut.retroapi.client.model.ItemModelLoader.overlaysFor(tex);
+		List<NamespacedIdentifier> overlays = ItemModelLoader.overlaysFor(tex);
 		if (overlays == null) {
 			return;
 		}
-		for (net.ornithemc.osl.core.api.util.NamespacedIdentifier overlayId : overlays) {
+		for (NamespacedIdentifier overlayId : overlays) {
 			// Vanilla overlay layers ("minecraft:item/apple") blit straight from the
 			// vanilla region of this very atlas (slot positions are unchanged).
 			Integer vanillaSlot = "minecraft".equals(overlayId.namespace())
-				? com.periut.retroapi.client.model.ItemModelLoader.vanillaSprite(overlayId.identifier())
+				? ItemModelLoader.vanillaSprite(overlayId.identifier())
 				: null;
 			if (vanillaSlot != null) {
 				blitAtlasSlot(atlas, vanillaSlot, col, row, spriteSize);

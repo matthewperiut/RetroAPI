@@ -1,29 +1,21 @@
-/*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
- */
+/* Ported from WhatAreYouScoring by Telvarost; the scoring rules are unchanged. */
 package com.periut.retrotweaks.mixin.entity;
 
 import com.periut.retrotweaks.config.Config;
-import com.periut.retrotweaks.config.Enums;
 import com.periut.retrotweaks.feature.scoring.Score;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.stat.Stat;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerEntity.class)
 public abstract class PlayerScoringMixin extends LivingEntity {
-
-    @Shadow public abstract void incrementStat(Stat stat);
 
     public PlayerScoringMixin(World world) {
         super(world);
@@ -33,35 +25,23 @@ public abstract class PlayerScoringMixin extends LivingEntity {
     public void retrotweaks$onKilledBy(Entity adversary, CallbackInfo ci) {
         Score.Fields retrotweaks$s = Score.of((PlayerEntity) (Object) this);
 
-        /** - Calculate score and reset score fields */
+        // Calculates the score and resets the score fields.
         Score.resetFieldsOnDeath(retrotweaks$s, this.world, false);
 
         if (Config.SCORING.difficultyDeathMultiplier) {
-            /** - Get basic score */
-            int currentScoreBasic = retrotweaks$s.CurrentBasicScore;
-            /** - Get days survived */
-            int currentScoreDays = retrotweaks$s.CurrentDaysScore;
-            /** - Get 404 challenge score */
-            int currentScore404 = retrotweaks$s.Current404Score;
-
-            double saveScoreMultiplier;
-
-            if (0 == this.world.difficulty) {
-                saveScoreMultiplier = 1;
-            } else if (1 == this.world.difficulty) {
-                saveScoreMultiplier = 0.75;
-            } else if (2 == this.world.difficulty) {
-                saveScoreMultiplier = 0.5;
-            } else {
-                saveScoreMultiplier = 0;
-            }
+            double saveScoreMultiplier = switch (this.world.difficulty) {
+                case 0 -> 1;
+                case 1 -> 0.75;
+                case 2 -> 0.5;
+                default -> 0;
+            };
 
             retrotweaks$s.PrevCumulativeBasicScore = retrotweaks$s.CumulativeBasicScore;
             retrotweaks$s.PrevCumulativeDaysScore = retrotweaks$s.CumulativeDaysScore;
             retrotweaks$s.PrevCumulative404Score = retrotweaks$s.Cumulative404Score;
-            retrotweaks$s.CumulativeBasicScore = (int)((currentScoreBasic + retrotweaks$s.CumulativeBasicScore) * saveScoreMultiplier);
-            retrotweaks$s.CumulativeDaysScore = (int)((currentScoreDays + retrotweaks$s.CumulativeDaysScore) * saveScoreMultiplier);
-            retrotweaks$s.Cumulative404Score = (int)((currentScore404 + retrotweaks$s.Cumulative404Score) * saveScoreMultiplier);
+            retrotweaks$s.CumulativeBasicScore = (int)((retrotweaks$s.CurrentBasicScore + retrotweaks$s.CumulativeBasicScore) * saveScoreMultiplier);
+            retrotweaks$s.CumulativeDaysScore = (int)((retrotweaks$s.CurrentDaysScore + retrotweaks$s.CumulativeDaysScore) * saveScoreMultiplier);
+            retrotweaks$s.Cumulative404Score = (int)((retrotweaks$s.Current404Score + retrotweaks$s.Cumulative404Score) * saveScoreMultiplier);
         }
     }
 
@@ -89,10 +69,6 @@ public abstract class PlayerScoringMixin extends LivingEntity {
             if (retrotweaks$s.PREV_DAYS_PLAYED != retrotweaks$s.DAYS_PLAYED) {
                 retrotweaks$s.PREV_DAYS_PLAYED = retrotweaks$s.DAYS_PLAYED;
                 retrotweaks$s.CurrentDaysScore = Score.calculateDaysScore(retrotweaks$s);
-                if (100 <= retrotweaks$s.DAYS_PLAYED) {
-                    if (365 <= retrotweaks$s.DAYS_PLAYED) {
-                    }
-                }
             }
         }
 
@@ -141,9 +117,6 @@ public abstract class PlayerScoringMixin extends LivingEntity {
         if (Config.SCORING.days.enabled) {
             retrotweaks$s.DAYS_PLAYED    = tag.getInt("DP");
             retrotweaks$s.LAST_DEATH_DAY = tag.getInt("DL");
-
-            // WhatAreYouScoring also awarded real-time-played achievements here; those need an
-            // achievement registry and are not part of RetroTweaks.
         }
 
         if (Config.SCORING.challenge404.enabled) {

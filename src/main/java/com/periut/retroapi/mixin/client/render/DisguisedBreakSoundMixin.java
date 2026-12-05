@@ -15,23 +15,16 @@ import org.spongepowered.asm.mixin.injection.At;
  * Makes a disguised block break with the sound of what it was wearing. See
  * {@link com.periut.retroapi.register.block.RetroBlockDisguise}.
  *
- * <p>The break sound is world event 2001, and WHEN it arrives depends on who sent it. Playing alone, the
- * interaction manager fires it immediately before {@code setBlock(x, y, z, 0)}, so the block and its
- * disguise are both still standing. From a server it is a packet, and the client may well have taken the
- * block out by the time it lands. So the position is asked first and the record of what left is only the
- * fallback: reading the record alone found nothing in singleplayer, and the sound stayed wooden.
+ * <p>The break sound is world event 2001. In singleplayer it fires immediately before
+ * {@code setBlock(x, y, z, 0)}, so the block and its disguise still stand; from a server it is a
+ * packet that may land after the block is gone. So the position is asked first and the record of
+ * what left is only the fallback.
  *
- * <p>This is the fallback path, and usually does nothing.
- * {@link com.periut.retroapi.mixin.client.WorldRendererMixin} replaces the whole of case 2001 at the head
- * of the same method, in order to widen vanilla's eight bit block id, and cancels; when it applies, the
- * call wrapped here is never reached and the disguise is handled there. This one covers the case where it
- * does not apply, since that injection is optional.
- *
- * <p>Both of those are worth stating plainly, because both cost real time to find. The method is
- * {@code worldEvent}: this targeted {@code processWorldEvent} for a while, which does not exist, and
- * because the injection was optional it simply never ran. Made required, it then applied cleanly and still
- * never ran, because the code around it had been cancelled. An injection applying and an injection
- * running are two different claims, and only the first of them is ever checked for you.
+ * <p>This hook is itself a fallback: {@link com.periut.retroapi.mixin.client.WorldRendererMixin}
+ * replaces all of case 2001 at the head of the same method (to widen vanilla's eight bit block id)
+ * and cancels, handling the disguise there; the call wrapped here is only reached when that
+ * optional injection does not apply. The target method is {@code worldEvent}
+ * ({@code processWorldEvent} does not exist).
  */
 @Mixin(WorldRenderer.class)
 @Environment(EnvType.CLIENT)

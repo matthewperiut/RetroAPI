@@ -6,7 +6,6 @@ import com.periut.retroapi.commands.RetroCommandManager;
 import com.periut.retroapi.commands.RetroCommandSource;
 import com.periut.retroapi.gamerule.RetroGameRules;
 import com.periut.retroapi.util.RetroDirection;
-import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.world.World;
 
 /**
@@ -70,7 +69,7 @@ public final class CommandBlockExecutor {
             return;
         }
 
-        final boolean hasCommand = block.getCommand() != null && !block.getCommand().isEmpty();
+        final boolean hasCommand = !block.getCommand().isEmpty();
         final CommandBlockMode mode = block.getMode();
         final boolean wasConditionMet = block.wasConditionMet();
 
@@ -96,10 +95,8 @@ public final class CommandBlockExecutor {
 
     private static void execute(final World world, final int x, final int y, final int z,
             final CommandBlockEntity block, final boolean hasCommand) {
-        // A command block sits inside World.tick, so anything thrown here takes the world down with
-        // it - which is far too high a price for one bad command. Modern catches around its own
-        // execute for the same reason; this catches the walk as well, because the block that throws
-        // is not always the one the player typed into.
+        // This runs inside World.tick, so anything thrown would take the world down. The catch covers
+        // the chain walk too: the block that throws is not always this one.
         try {
             if (hasCommand) {
                 performCommand(world, x, y, z, block);
@@ -129,7 +126,7 @@ public final class CommandBlockExecutor {
         block.setSuccessCount(0);
 
         final String command = block.getCommand();
-        if (command == null || command.isEmpty()) {
+        if (command.isEmpty()) {
             return false;
         }
 

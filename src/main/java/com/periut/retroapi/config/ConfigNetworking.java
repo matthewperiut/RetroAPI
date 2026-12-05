@@ -20,9 +20,8 @@ public final class ConfigNetworking {
 	private ConfigNetworking() {
 	}
 
-	/** True once a payload has arrived this session, so the join timeout knows to stop waiting. */
-	private static boolean answered;
 	private static long joinedAt;
+	/** True from joining a server until its first payload arrives or the timeout gives up. */
 	private static boolean waiting;
 
 	/** How long to wait for a server's answer before deciding it has no configs to send. */
@@ -38,7 +37,6 @@ public final class ConfigNetworking {
 			}
 
 			context.ensureOnMainThread();
-			answered = true;
 			waiting = false;
 			apply(encoded, editable);
 		});
@@ -73,17 +71,13 @@ public final class ConfigNetworking {
 	 */
 	public static void onJoinServer() {
 		ConfigSync.applyVanillaServer();
-		answered = false;
 		waiting = true;
 		joinedAt = System.currentTimeMillis();
 	}
 
 	/** Called every client tick while connected, to give up on a server that will not answer. */
 	public static void tick() {
-		if (!waiting || answered) {
-			return;
-		}
-		if (System.currentTimeMillis() - joinedAt < HANDSHAKE_TIMEOUT_MILLIS) {
+		if (!waiting || System.currentTimeMillis() - joinedAt < HANDSHAKE_TIMEOUT_MILLIS) {
 			return;
 		}
 		waiting = false;
@@ -93,17 +87,14 @@ public final class ConfigNetworking {
 	/** Called when the player leaves a world. */
 	public static void onLeaveServer() {
 		waiting = false;
-		answered = false;
 		ConfigSync.restoreLocal();
 	}
 
 	/**
 	 * Sends an operator's edit of one server option.
 	 *
-	 * <p>The value is NOT applied locally first. A world option under server control reads the server's
-	 * value by definition, so the honest sequence is: ask, the server checks the asker is an operator,
-	 * and the answer comes back on the same channel as a broadcast to everyone - which is what moves
-	 * the row. A client that is not entitled simply sees nothing change.
+	 * <p>The value is NOT applied locally first: the server checks the asker is an operator, and its
+	 * answer comes back on the same channel as a broadcast to everyone - which is what moves the row.
 	 */
 	public static void pushServerEdit(final RetroConfig config, final ConfigTree.Option option, final Object value) {
 		if (!ClientPlayNetworking.isPlayReady(RetroAPINetworking.CONFIG_CHANNEL)) {

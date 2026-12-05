@@ -3,12 +3,10 @@ package com.periut.retroapi.world.carver;
 /**
  * Shapes terrain while a chunk is still a raw block array. Register with {@link RetroCarvers}.
  *
- * <p>A carver is not a {@link com.periut.retroapi.world.feature.RetroFeature}. A feature runs during
- * <em>decoration</em>, on a chunk that already belongs to the world, and places things - a tree, an ore
- * vein, a pond. A carver runs before any of that exists and <em>removes</em> things, across chunk
- * boundaries, from an array nobody is watching. Caves have to be carvers: they are larger than a chunk,
- * they must not trigger lighting or neighbour updates a hundred thousand times per chunk, and they have
- * to be finished before the surface pass and the heightmap look at the column.
+ * <p>Unlike a {@link com.periut.retroapi.world.feature.RetroFeature}, which places things during
+ * <em>decoration</em> on a chunk already in the world, a carver runs before that and <em>removes</em>
+ * things from the raw array: no lighting or neighbour updates, and finished before the surface pass and
+ * the heightmap look at the column.
  *
  * <pre>{@code
  * RetroCarvers.register((ctx, blocks) -> {

@@ -16,25 +16,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * after every click, including the initial click that starts a slider drag. From UniTweaks
  * (bugfixes.videosettingssliderfix).
  *
- * <p>{@code Screen.mouseClicked} calls {@code isMouseOver} on the clicked widget (which applies the
- * click position and sets {@code SliderWidget.dragging = true}), then unconditionally calls
- * {@code buttonClicked}, which vanilla ends with a full {@code init(...)} - replacing every widget,
- * including the one just marked as dragging, with a fresh instance whose {@code dragging} is false.
- * {@code Screen.selectedButton} still points at the discarded instance, so the mouse-release event
- * lands on a widget nobody renders any more. Net effect: the slider jumps to wherever the click
- * landed and then never tracks the drag - exactly the "label moves but the interface doesn't resize"
- * report for the GUI scale slider (finding #50), and the same reason none of vanilla's other
- * video-options sliders (render distance, FPS limit, brightness, fog density, cloud height) drag
- * either.
+ * <p>{@code Screen.mouseClicked} calls {@code isMouseOver} on the clicked widget (setting
+ * {@code SliderWidget.dragging = true}), then {@code buttonClicked}, which vanilla ends with a full
+ * {@code init(...)} - replacing every widget, including the one being dragged, while
+ * {@code Screen.selectedButton} still points at the discarded instance. The slider jumps to the
+ * click and then never tracks the drag.
  *
- * <p>Cancelling the {@code init(...)} call while the mouse is still down leaves the just-clicked
- * widget in place for the rest of the drag; {@code SliderWidget.renderBackground} keeps re-applying
- * the value every frame regardless, and the screen still gets laid out fresh the next time
- * {@code buttonClicked} runs on release.
+ * <p>Cancelling that {@code init(...)} while the mouse is down keeps the clicked widget for the
+ * rest of the drag; the screen is laid out fresh when {@code buttonClicked} runs on release.
  *
- * <p>Vanilla's own GUI Scale button (id 12, the four-step cycle) is excluded: it is a single
- * discrete click, not a drag, and skipping its relayout would leave the other buttons stale if that
- * click changed the scale.
+ * <p>Vanilla's GUI Scale button (id 12, a four-step cycle) is excluded: it is a discrete click,
+ * and skipping its relayout would leave the other buttons stale.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(VideoOptionsScreen.class)

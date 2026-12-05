@@ -2,6 +2,7 @@ package com.periut.retroapi.world.height;
 
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
 import com.periut.retroapi.storage.ExtendedBlocksAccess;
+import com.periut.retroapi.world.RetroWorlds;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
@@ -13,17 +14,12 @@ import java.util.Map;
  * A chunk's blocks outside vanilla's 0-127 column: dense 16x16x16 sections keyed by section index, held
  * on the chunk and persisted in the sidecar's {@code vext} section.
  *
- * <p><b>Dense, not sparse</b>, and that is the opposite choice from every other thing RetroAPI attaches
- * to a chunk. The extended-block overlay, the xmeta map and the block-data maps are all sparse because
- * they hold exceptions - a few hundred modded blocks in a chunk of vanilla terrain. An extension section
- * holds <em>terrain</em>: 4096 cells, nearly all of them stone. A sparse map of 4096 boxed entries would
- * cost roughly 50x a flat array and be slower to walk, and the gzip the sidecar already applies squashes
- * a stone-filled array to almost nothing anyway. Sections that are entirely air are never allocated and
- * never written, so a world with no extension content still costs zero.
+ * <p><b>Dense, not sparse</b>, unlike RetroAPI's other per-chunk overlays: those hold exceptions, while
+ * an extension section holds <em>terrain</em> (4096 cells, mostly stone), where a flat array is far
+ * cheaper than a map and gzips to almost nothing. Sections that are entirely air are never allocated
+ * and never written, so a world with no extension content costs zero.
  *
- * <p>Block ids are stored as 16-bit values so modded ids (&ge;256) live in the same array as vanilla ones
- * - there is no vanilla byte array here to be limited by, so the split RetroAPI needs at y0-127 simply
- * does not apply above or below it.
+ * <p>Block ids are stored as 16-bit values so modded ids (&ge;256) live in the same array as vanilla ones.
  */
 public final class RetroExtendedSections {
 
@@ -72,7 +68,7 @@ public final class RetroExtendedSections {
 
 	/** The extension sections of the chunk containing a position, or null when it is not loaded. */
 	public static RetroExtendedSections of(BlockView view, int x, int z) {
-		World world = com.periut.retroapi.world.RetroWorlds.unwrap(view);
+		World world = RetroWorlds.unwrap(view);
 		if (world == null) {
 			return null;
 		}

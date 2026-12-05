@@ -16,17 +16,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The data-component half of the ItemStack mixin, split out of {@code register.ItemStackMixin} so it can
- * stay ACTIVE under StationAPI. The OTHER half (numeric-id flattening - {@code retroapi:id} clamp/resolve)
- * clashes with StationAPI's own item serialization and stays disabled; data components are independent of
- * it and must keep working when StationAPI is present.
+ * The data-component half of the ItemStack mixin, separate from {@code register.ItemStackMixin} so it
+ * stays ACTIVE under StationAPI (the numeric-id flattening half clashes with StationAPI's own item
+ * serialization and is disabled there).
  *
  * <p>Mixes the {@link RetroComponentHolder} duck interface onto every ItemStack (the handle the static
- * {@link com.periut.retroapi.component.RetroComponents} API and the pickup/sync mixins cast to - so those
- * casts no longer crash under StationAPI), deep-copies components on {@code copy()}/{@code split()}, and
- * round-trips them through {@code retroapi:components} NBT alongside whatever id serialization is active
- * (vanilla's numeric id or StationAPI's {@code stationapi:id}). It only touches the additive
- * {@code retroapi:components} sub-tag, so it composes cleanly with StationAPI's writeNbt/readNbt.
+ * {@link com.periut.retroapi.component.RetroComponents} API and the pickup/sync mixins cast to),
+ * copies components on {@code copy()}/{@code split()}, and round-trips them through the additive
+ * {@code retroapi:components} NBT sub-tag alongside whatever id serialization is active.
  */
 @Mixin(ItemStack.class)
 public abstract class ItemStackComponentMixin implements RetroComponentHolder {

@@ -18,9 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Keeps chunk offsets in double precision so terrain stops shaking far from spawn. From UniTweaks.
  *
- * <p>Vanilla narrows the camera offset to a float before translating, and a float runs out of
- * precision well before the world border - which is what makes the Far Lands (and anywhere past a
- * few hundred thousand blocks) visibly jitter.
+ * <p>Vanilla narrows the camera offset to a float before translating, which runs out of precision
+ * past a few hundred thousand blocks and makes the Far Lands visibly jitter.
  */
 @Mixin(ChunkRenderer.class)
 public class ChunkRendererMixin {

@@ -10,15 +10,10 @@ import java.util.List;
 /**
  * What the client parses an argument with when it does not know the real type.
  *
- * <p>It eats one whitespace-delimited token, whatever is in it. That is deliberately more permissive
- * than Brigadier's own {@code word()}, which stops at the first character outside its unquoted
- * alphabet - and {@code ':'} is outside it, so {@code word()} took {@code minecraft} out of
- * {@code minecraft:diamond_block} and left {@code :diamond_block} as trailing data. The client then
- * underlined a perfectly good command in red and reported a syntax error for something the server
- * would have run without complaint.
- *
- * <p>An unknown type should cost colour and completions. It must never cost correctness, because the
- * client's parse is what decides whether the player is told their command is wrong.
+ * <p>It eats one whitespace-delimited token, whatever is in it. Brigadier's own {@code word()} stops
+ * at {@code ':'}, so it would take {@code minecraft} out of {@code minecraft:diamond_block}, leave the
+ * rest as trailing data, and make the client report a syntax error for a command the server accepts.
+ * An unknown type may cost colour and completions, never correctness.
  */
 public final class UnknownArgumentType implements ArgumentType<String> {
 

@@ -51,8 +51,7 @@ public abstract class SheepEntityMixin {
 
 	/**
 	 * A snip sound when shears take the wool. From UniTweaks (More Sounds). Uses
-	 * {@code entity.sheep.shear}, not the custom sound UniTweaks bundled under its own namespace -
-	 * see {@code MoreSoundsMixin}/{@code ChestSoundMixin} for why.
+	 * {@code entity.sheep.shear}, not UniTweaks' custom sound - see {@code MoreSoundsMixin}.
 	 */
 	@Inject(method = "interact", at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;damage(ILnet/minecraft/entity/Entity;)V"))
 	private void retrotweaks$shearSound(PlayerEntity player, CallbackInfoReturnable<Boolean> cir) {

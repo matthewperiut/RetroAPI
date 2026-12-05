@@ -127,10 +127,9 @@ public final class RetroStates {
 		}
 		world.setBlockMeta(x, y, z, index & 15);
 
-		// A state change is a block change: re-render the position (and, server-side, flag
-		// it for sending) and propagate a block update to neighbors, exactly as a
-		// setBlock would. setBlockMeta alone does neither reliably, and xmeta-only
-		// changes never touch the nibble at all.
+		// A state change is a block change: re-render the position and propagate a block update
+		// to neighbors, as setBlock would. setBlockMeta alone does neither reliably, and
+		// xmeta-only changes never touch the nibble at all.
 		world.setBlockDirty(x, y, z);
 		world.notifyNeighbors(x, y, z, state.getBlock().id);
 
@@ -145,13 +144,10 @@ public final class RetroStates {
 	 * {@code World.setBlockWithoutNotifyingNeighbors}, and what world generation must use.
 	 *
 	 * <p>{@link #set} propagates a block update, which during decoration can cascade back into the chunk
-	 * being generated (a falling block, a redstone update, a plant re-checking its support) and, at worst,
-	 * re-enter generation for a chunk that is not finished. Placement code that owns its surroundings -
-	 * a feature, a structure, a multiblock being assembled in one pass - wants this instead.
+	 * being generated and, at worst, re-enter generation for an unfinished chunk. Placement code that
+	 * owns its surroundings (a feature, a structure, a multiblock) wants this instead.
 	 *
-	 * <p>The position is still marked dirty so it re-renders, and a dedicated server still syncs the full
-	 * index, because those are not neighbor updates: skipping them would leave the block invisible or
-	 * wrongly-rendered rather than merely un-notified.
+	 * <p>The position is still marked dirty and a dedicated server still syncs the full index.
 	 */
 	public static void setWithoutNotifyingNeighbors(World world, int x, int y, int z, RetroBlockState state) {
 		int index = state.getIndex();
@@ -194,9 +190,8 @@ public final class RetroStates {
 	}
 
 	private static ChunkExtendedBlocks extendedAt(BlockView view, int x, int z) {
-		// Chunk rendering passes a WorldRegion wrapper, not the World; unwrap so xmeta
-		// reads keep working at render time (states past index 15 would otherwise read
-		// their low nibble only and pick the wrong variant).
+		// Chunk rendering passes a WorldRegion wrapper, not the World; unwrap so xmeta reads keep
+		// working at render time (else states past index 15 pick the wrong variant).
 		World world = com.periut.retroapi.world.RetroWorlds.unwrap(view);
 		if (world == null) {
 			return null;

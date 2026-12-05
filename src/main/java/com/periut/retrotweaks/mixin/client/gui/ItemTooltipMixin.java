@@ -30,16 +30,10 @@ import java.util.List;
  * Hover tooltips for food, showing how much it heals, and for fish, showing the size it was caught
  * at and, on a rare roll, a rarity label in place of the name. From FishinFoodTweaks.
  *
- * <p>Vanilla b1.7.3 is not tooltip-less: {@link HandledScreen#render} already draws a single-line
- * item-name tooltip - a {@code fillGradient} box (the 2nd one in {@code render}) sized to the name,
- * then the name itself via {@code TextRenderer.drawWithShadow}. An earlier version of this mixin drew
- * a second, independent box on top of that to fit the extra lines, and the two fought for depth: on
- * a tall fish tooltip the text ended up drawn underneath vanilla's own translucent box, and the extra
- * GL state changes leaked into the world behind the GUI. Instead, this wraps vanilla's own two draw
- * calls and expands them in place - the box grows to fit the extra lines (and widens if one is wider
- * than the name), the name draw is swapped for a rarity label when one applies, and the extra lines
- * are drawn 10px apart below it with that same call. Everything stays inside vanilla's own GL state
- * and depth, so there is only ever one box.
+ * <p>Vanilla's {@link HandledScreen#render} already draws a one-line name tooltip: a
+ * {@code fillGradient} box (the 2nd in {@code render}) then the name via
+ * {@code TextRenderer.drawWithShadow}. This wraps those two calls and expands them in place rather
+ * than drawing a second box, which would fight vanilla's for depth and leak GL state.
  */
 @Mixin(HandledScreen.class)
 public abstract class ItemTooltipMixin extends Screen {
@@ -60,8 +54,7 @@ public abstract class ItemTooltipMixin extends Screen {
 		this.retrotweaks$nameOverride = null;
 		this.retrotweaks$extraLines = Collections.emptyList();
 		if (!Config.FISHING.foodHealingTooltips && !Config.FISHING.fishHealingTooltip && !Config.FISHING.randomFishSizes) return;
-		// A held stack follows the cursor and sits over the tooltip; vanilla itself skips drawing its
-		// own tooltip in that case (see the getCursorStack() == null check around its draw calls).
+		// Vanilla draws no tooltip while a stack is held on the cursor.
 		if (this.minecraft.player.inventory.getCursorStack() != null) return;
 
 		Slot slot = getSlotAt(mouseX, mouseY);
@@ -76,17 +69,14 @@ public abstract class ItemTooltipMixin extends Screen {
 
 		if (Fishing.isFish(stack)) {
 			if (Config.FISHING.randomFishSizes) {
-				// The damage value is the size in tenths of a centimetre; an un-rolled stack (damage 0,
-				// e.g. from creative or another mod) is treated as a middling 25cm fish.
+				// Damage is the size in tenths of a centimetre; an un-rolled stack (damage 0) counts
+				// as a middling 25cm fish.
 				int fishSize = stack.getDamage() != 0 ? stack.getDamage() : 250;
 				this.retrotweaks$nameOverride = retrotweaks$fishRarityLabel(stack, fishSize);
 				if (Config.FISHING.fishHealingTooltip) {
-					// FishinFoodTweaks halves the raw heal() amount for display in every tooltip branch
-					// (FoodBaseMixin#getTooltip); Fishing.healingFor is also the amount actually healed, so
-					// only the shown number is halved here, not the value itself.
+					// Displayed halved, as in FishinFoodTweaks; healingFor is the real amount healed.
 					lines.add("§7Restores " + (Fishing.healingFor(stack) / 2.0) + " health");
 				}
-				// Shown whenever random fish sizes are on, regardless of the healing tooltip toggle.
 				lines.add("§7Size: " + (fishSize / 10.0) + "cm");
 			} else if (Config.FISHING.fishHealingTooltip) {
 				lines.add("§7Restores " + (Fishing.healingFor(stack) / 2.0) + " health");
@@ -97,10 +87,7 @@ public abstract class ItemTooltipMixin extends Screen {
 		this.retrotweaks$extraLines = lines;
 	}
 
-	/**
-	 * The rarity label for a fish that crosses a size threshold, colour-coded as in FishinFoodTweaks,
-	 * or null when no threshold applies - which leaves vanilla's own name draw alone.
-	 */
+	/** Colour-coded rarity label for a fish crossing a size threshold, or null to keep vanilla's name. */
 	@Unique
 	private String retrotweaks$fishRarityLabel(ItemStack stack, int fishSize) {
 		boolean raw = Fishing.isRawFish(stack);
@@ -117,10 +104,9 @@ public abstract class ItemTooltipMixin extends Screen {
 	}
 
 	/**
-	 * Expand vanilla's tooltip background (the 2nd {@code fillGradient} in {@code render}) to fit the
-	 * extra lines: taller for the line count, and wider if any extra line - or the rarity label - is
-	 * longer than the name vanilla already measured. Vanilla sizes the box as [x1-3 .. x1+name+3];
-	 * text starts at x1+3, so the widest line plus that same 3px margin gives the new right edge.
+	 * Grows vanilla's tooltip box to fit the extra lines: taller per line, and wider if any line (or
+	 * the rarity label) is longer than the name. Vanilla's box is [x1-3 .. x1+name+3] with text at
+	 * x1+3, so the widest line plus the same 3px margin gives the new right edge.
 	 */
 	@WrapOperation(
 		method = "render",

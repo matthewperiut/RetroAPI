@@ -16,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Punching TNT lights it, as in Minecraft Classic. From BetaTweaks and UniTweaks.
  *
- * <p>Vanilla already lights TNT when it is hit while holding flint and steel, so telling it the
- * player is holding flint and steel is enough - no need to restate the ignition logic.
+ * <p>Vanilla already lights TNT hit while holding flint and steel, so this reports the player as
+ * holding one.
  */
 @Mixin(TntBlock.class)
 public class TntBlockMixin {

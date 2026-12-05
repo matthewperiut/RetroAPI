@@ -21,8 +21,7 @@ import net.fabricmc.api.Environment;
  * <p>Metadata bits 1-2 are the wood type (vanilla) and bits 4-8 are the axis (added here). The
  * drop metadata is masked back down to the type so a sideways log still stacks with an upright one.
  *
- * <p>Turning this off leaves already-placed sideways logs looking like oak until they are replaced,
- * which is why the option says restart and warns about it.
+ * <p>Turning this off leaves already-placed sideways logs looking like oak until they are replaced.
  */
 @Mixin(LogBlock.class)
 public abstract class LogBlockMixin extends Block {

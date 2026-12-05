@@ -9,124 +9,66 @@ plugins {
 	id 'com.periut.retroconvert' version '1.0.0'
 }
 
+def standalone = providers.gradleProperty('standalone').isPresent()
+
 base {
-	archivesName = project.archives_base_name
+	archivesName = standalone ? "${project.archives_base_name}-standalone" : project.archives_base_name
 }
 version = project.version
 group = project.maven_group
 
-ploceus {
-	setIntermediaryGeneration(2)
+apply from: 'gradle/common.gradle'
+
+// -Pstandalone: RetroAPI alone, without the bundled RetroTweaks half. RetroAPI holds no reference to
+// RetroTweaks (it asks through hooks RetroTweaks sets), so dropping it is pure exclusion: its sources,
+// assets, mixin config, entrypoints and the `breaks` entry that exists only because it is bundled.
+// Jars are named retroapi-standalone-<version>[-babric].jar so both flavours can sit in build/libs.
+if (standalone) {
+	sourceSets.main {
+		java.exclude 'com/periut/retrotweaks/**'
+		resources.exclude 'retrotweaks.mixins.json', 'assets/retrotweaks/**'
+	}
+}
+processResources {
+	inputs.property 'standalone', standalone
+	doLast {
+		if (!standalone) return
+		def f = new File(destinationDir, 'fabric.mod.json')
+		def json = new groovy.json.JsonSlurper().parse(f)
+		json.entrypoints = json.entrypoints.findAll { key, classes -> !classes.any { it.startsWith('com.periut.retrotweaks.') } }
+		json.mixins.remove('retrotweaks.mixins.json')
+		json.breaks.remove('retrotweaks')
+		f.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+	}
 }
 
-repositories {
-	maven { url = "https://matthewperiut.github.io/repository" }
-	maven { name = 'Glass Releases'; url = "https://maven.glass-launcher.net/releases" }
-	maven { name = 'Glass Snapshots'; url = "https://maven.glass-launcher.net/snapshots" }
-	maven { name = 'Glass Babric'; url = "https://maven.glass-launcher.net/babric" }
-	exclusiveContent {
-		forRepository {
-			maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" }
-		}
-		filter { includeGroup "maven.modrinth" }
-	}
-	maven { name = 'Jitpack'; url = 'https://jitpack.io' }
-	maven { name = 'Ornithe Releases'; url = 'https://maven.ornithemc.net/releases' } // gen2 OSL for the babric bundle
-	// Loom >= 1.17 claims the whole org.lwjgl group for Mojang's libraries repo, which mirrors LWJGL
-	// 3.4.0 only for the platforms Minecraft itself ships. retrodragon also wants
-	// natives-linux-arm64, which only exists on Central, so claim the group for Central too.
-	exclusiveContent {
-		forRepository { mavenCentral() }
-		filter { includeGroup('org.lwjgl') }
-	}
-	mavenCentral()
-	mavenLocal()
-}
-
-// No retroconvert `bundle` list any more. The OSL modules it used to name are `include`d in the
-// dependencies block below, so BOTH jars carry them from one list: the babric conversion recurses
-// into this jar's nested jars and reverse-converts each one, exactly as it already does for the
-// StationAPI compat module. Naming them in both places would nest them twice.
-//
-// There is no `bundle` list at all now, and joptsimple does not need one: the bundler adds it to the
-// babric jar itself as a fixed runtime dependency. Naming it here as well produced two copies of it
-// under META-INF/jars.
+// There is deliberately no retroconvert `bundle` list: everything bundled is `include`d below, so both
+// jars carry it from one list (the babric conversion recurses into this jar's nested jars and
+// reverse-converts each one). Naming something in both places nests it twice.
 
 dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// The OSL gen2 modules fabric.mod.json requires (and what those require). OSL ships with the Ornithe launcher profile,
+	// but a missing dependency is a refusal to load, so both jars carry them.
+	include "net.ornithemc.osl-gen2:core:${project.osl_core_version}"
+	include "net.ornithemc.osl-gen2:entrypoints:0.6.1+mca1.0.1_01-mc1.5.2"
+	include "net.ornithemc.osl-gen2:lifecycle-events:0.7.0+mca1.0.1_01-mc12w17a"
+	include "net.ornithemc.osl-gen2:networking:0.12.2+mcb1.0-mc13w39b"
+	// required by networking since 0.12
+	include "net.ornithemc.osl-gen2:executors:0.1.1+mcin-20100128-2304-mcb1.9-pre2"
+	include "net.ornithemc.osl-gen2:text-components:0.2.1+mca1.0.1_01-mc13w19a"
 
-	// ORDER MATTERS, and only since ploceus 1.17. These six have to come BEFORE the mappings
-	// dependency: ploceus resolves them when ploceus.mappings(...) is evaluated, so declared after it
-	// they are still empty and the game jar is remapped with NO inner classes, silently. Everything that
-	// should be nested gets flattened into net/minecraft/unmapped/, which splits packages that must stay
-	// whole, and beta's bundled argo library then throws IllegalAccessError in Minecraft.init on any
-	// launch where a stats file exists.
-	clientExceptions ploceus.raven(project.client_raven_build, 'client')
-	serverExceptions ploceus.raven(project.server_raven_build, 'server')
-	clientSignatures ploceus.sparrow(project.client_sparrow_build, 'client')
-	serverSignatures ploceus.sparrow(project.server_sparrow_build, 'server')
-	clientNests "net.glasslauncher:biny-nests:b1.7.3-client+build.${project.client_nests_build}"
-	serverNests "net.glasslauncher:biny-nests:b1.7.3-server+build.${project.server_nests_build}"
-
-	mappings ploceus.mappings("net.glasslauncher:biny-ornithe:b1.7.3+build.${project.biny_mappings}:mergedv2")
-
-	ploceus.dependOsl(project.osl_version)
-
-	// The five OSL gen2 modules RetroAPI's fabric.mod.json requires, bundled into the jar itself.
-	// OSL ships with the Ornithe launcher profile, so on a normal install these are redundant - but
-	// "normal install" is not the only way anyone gets here, and a missing dependency is a refusal to
-	// load rather than a degraded feature. The babric jar has always carried them; this is the same
-	// set, for the other toolchain.
-	//
-	// Declared here rather than in the retroconvert block below, so both jars get them from one list:
-	// the babric conversion recurses into this jar's nested jars and reverse-converts what it finds,
-	// which is how the StationAPI compat module already reaches babric users.
-	include "net.ornithemc.osl-gen2:core:0.7.1"
-	include "net.ornithemc.osl-gen2:entrypoints:0.6.0+mca1.0.1_01-mc1.5.2"
-	include "net.ornithemc.osl-gen2:lifecycle-events:0.6.0+mcb1.3-mcb1.7.3"
-	include "net.ornithemc.osl-gen2:networking:0.9.0+mcb1.0-mc13w39b"
-	include "net.ornithemc.osl-gen2:networking-impl:0.1.1+mcb1.5-mc11w48a"
-
-	// Babric does not ship joptsimple and the dedicated server needs it. It used to arrive as the
-	// bundler's own runtime dependency, which it only adds when there is a `bundle` list to process -
-	// so removing that list silently took it away. Here instead, from the same one list: an extra copy
-	// in the Ornithe jar, whose profile already provides it, is a few tens of kilobytes against a
-	// server that will not start.
+	// Babric does not ship joptsimple and the dedicated server will not start without it.
 	include "net.sf.jopt-simple:jopt-simple:5.0.4"
 
 	include "io.netty:netty-buffer:4.1.77.Final"
 	include "io.netty:netty-common:4.1.77.Final"
 
-	// When built with -Pstationapi, JiJ the StationAPI compat mod into the distribution. Its fabric.mod.json
-	// depends on both retroapi + stationapi, so Fabric loads the nested mod ONLY when a player also has
-	// StationAPI installed - a single retroapi jar that "just works" with or without StationAPI, no second
-	// download. This nesting flows through to the -babric bundle too: the babricJar reverse-conversion
-	// recurses into the umbrella's nested jars, so the compat is reverse-converted to babric automatically
-	// (hence NO separate retroconvert `bundle` entry for it - that would nest it twice).
+	// With -Pstationapi, JiJ the StationAPI compat mod. Its fabric.mod.json depends on retroapi +
+	// stationapi, so Fabric loads it ONLY when StationAPI is installed: one jar works either way.
+	// Core itself has NO StationAPI dependency (see settings.gradle).
 	if (providers.gradleProperty('stationapi').isPresent()) {
 		include project(':stationapi')
 	}
-
-	// NOTE: RetroAPI core has NO StationAPI dependency. The optional StationAPI integration lives entirely
-	// in the separate :stationapi module (the retroapi-stationapi mod), so a fresh clone can build, run the
-	// test mod, and develop core without ever downloading StationAPI. See settings.gradle (-Pstationapi).
-	// retrodragon brings LWJGL 3, which would clash with vanilla Minecraft's LWJGL 2 API, so keep it
-	// off the compile classpath. It replaces starac, which used to sit here: starac's MinecraftMixin
-	// redirects a `noCanvas` target that does not exist on Fabric's applet launch path, and a redirect
-	// that finds no target is a HARD mixin failure, so any consumer whose environment launches through
-	// the applet entrypoint (macOS does) crashed before drawing a frame on
-	//   Critical injection failure: Redirector noCanvas(...) failed injection check, (0/1) succeeded
-	// and could not do anything about it, because this dependency reaches consumers transitively.
-	modRuntimeOnly "com.periut:retrodragon:${project.retrodragon_version}"
-}
-
-// Exclude the Legacy Fabric LWJGL 2 wrapper at RUNTIME only (retrodragon provides LWJGL 3).
-// It must stay on the compile/minecraft classpath so Condor (Ploceus LVT generator)
-// can resolve org.lwjgl.* classes referenced by b1.7.3 - a blanket exclude here
-// strips LWJGL 2 from minecraftCompileLibraries and crashes LVT generation.
-configurations.matching { it.name.toLowerCase().contains('runtime') }.configureEach {
-	exclude group: 'org.lwjgl.lwjgl'
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -165,11 +107,6 @@ def verifyNoStubsInJar = tasks.register('verifyNoStubsInJar') {
 }
 tasks.named('check') { dependsOn verifyNoStubsInJar }
 
-// Don't fail test task when no tests are discovered (these are mod test classes, not unit tests)
-tasks.withType(Test) {
-	failOnNoDiscoveredTests = false
-}
-
 // The commands API's offline suite: plain Java with a `main` rather than JUnit, because b1.7.3
 // development is frequently offline and a test framework would be one more artifact to resolve
 // before anything can be checked. Nothing in it may touch a Minecraft class that needs a running game.
@@ -197,28 +134,10 @@ loom {
 	}
 }
 
-processResources {
-	inputs.property 'version', version
-	filesMatching('fabric.mod.json') {
-		expand 'version': version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.encoding = 'UTF-8'
-	it.options.release = 21
-}
-
 java {
 	sourceCompatibility = JavaVersion.VERSION_21
 	targetCompatibility = JavaVersion.VERSION_21
 	withSourcesJar()
-}
-
-jar {
-	from('LICENSE') {
-		rename { "${it}_${project.base.archivesName.get()}" }
-	}
 }
 
 publishing {
@@ -236,6 +155,23 @@ tasks.register('buildLibs') {
 	dependsOn ':remapJar'
 	group = 'build'
 	description = 'Build the retroapi distribution JAR'
+}
+
+// Fails the build unless `path` exists and contains `needle`. The run tasks write a verdict file
+// instead of relying on exit codes, so the report naming WHAT failed is always printed.
+def resultGate = { String label, String path, String needle ->
+	return {
+		def f = file(path)
+		if (!f.exists()) {
+			throw new GradleException("${label} wrote no result file - the game never reached the check "
+				+ "(it almost certainly crashed during startup; see the log above).")
+		}
+		logger.lifecycle("\n===== ${label} report =====\n${f.text}=====")
+		if (!f.text.contains(needle) || f.text.contains(needle.replace('PASS', 'FAIL'))) {
+			throw new GradleException("${label} FAILED - see the report above.")
+		}
+		logger.lifecycle("${label} PASSED.")
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -274,28 +210,18 @@ if (providers.gradleProperty('stationapi').isPresent()) {
 		exclude 'retroapi_test_result.txt'
 	}
 
-	// The populate stage writes its own PASS/FAIL, and convCopyWorld deliberately drops that file so the
-	// round-trip gate reads only the round-trip's verdict - which meant a FAILING populate stage sailed
-	// through silently. Gate it where it is written, before the copy.
+	// convCopyWorld drops the populate verdict file, so populate is gated where it is written.
 	tasks.register('convPopulateGate') {
-		doLast {
-			def f = file("${convWorldSrc}/retroapi_test_result.txt")
-			if (!f.exists()) {
-				throw new GradleException('populate stage wrote no result file - the server did not finish.')
-			}
-			def text = f.text
-			logger.lifecycle("\n===== populate report =====\n${text}===========================")
-			if (!text.contains('populate: PASS')) {
-				throw new GradleException('populate stage FAILED - see the report above.')
-			}
-		}
+		doLast resultGate('populate stage', "${convWorldSrc}/retroapi_test_result.txt", 'populate: PASS')
 	}
 
-	// Step 4: take the world the client just reverse-converted BACK to McRegion + sidecar, and load it on a
-	// plain (non-StationAPI) dedicated server. Disk verification proves the bytes survived; this proves the
-	// content is runtime-valid in plain RetroAPI, which is the actual claim - that a converted world is
-	// genuinely usable, not merely intact. The `verify` scenario has always existed and been documented as
-	// this step, and was wired into nothing.
+	tasks.register('convGate') {
+		doLast resultGate('conversion round-trip', "${convWorldDst}/retroapi_test_result.txt", 'roundtrip: PASS')
+	}
+
+	// Final step: load the world the client reverse-converted BACK to McRegion + sidecar on a plain
+	// (non-StationAPI) dedicated server. Disk verification proves the bytes survived; this proves the
+	// content is runtime-valid in plain RetroAPI.
 	tasks.register('convCopyBackWorld', Copy) {
 		from convWorldDst
 		into convWorldSrc
@@ -304,32 +230,7 @@ if (providers.gradleProperty('stationapi').isPresent()) {
 	}
 
 	tasks.register('convVerifyGate') {
-		doLast {
-			def f = file("${convWorldSrc}/retroapi_test_result.txt")
-			if (!f.exists()) {
-				throw new GradleException('verify stage wrote no result file - the server did not finish.')
-			}
-			def text = f.text
-			logger.lifecycle("\n===== verify (mcregion) report =====\n${text}====================================")
-			if (!text.contains('verify(mcregion): PASS')) {
-				throw new GradleException('reverse-converted world is NOT runtime-valid in plain RetroAPI - see above.')
-			}
-		}
-	}
-
-	tasks.register('convGate') {
-		doLast {
-			def f = file("${convWorldDst}/retroapi_test_result.txt")
-			if (!f.exists()) {
-				throw new GradleException('conversion round-trip produced no result file - the client did not complete.')
-			}
-			def text = f.text
-			logger.lifecycle("\n===== conversion round-trip report =====\n${text}=========================================")
-			if (text.contains('roundtrip: FAIL') || !text.contains('roundtrip: PASS')) {
-				throw new GradleException('conversion round-trip FAILED - see the report above.')
-			}
-			logger.lifecycle('conversion round-trip PASSED (overworld content retained both directions).')
-		}
+		doLast resultGate('verify (mcregion)', "${convWorldSrc}/retroapi_test_result.txt", 'verify(mcregion): PASS')
 	}
 
 	tasks.register('conversionRoundTripTest') {
@@ -395,19 +296,7 @@ smokeRuns.each { key, cfg ->
 	}
 
 	tasks.register("smoke${cap}Gate") {
-		doLast {
-			def f = file(resultPath)
-			if (!f.exists()) {
-				throw new GradleException("${key} smoke test wrote no result file - the game never reached "
-					+ "the check. It almost certainly crashed during startup; see the log above.")
-			}
-			def text = f.text
-			logger.lifecycle("\n===== ${key} smoke report =====\n${text}===============================")
-			if (!text.contains("smoke(${side}): PASS")) {
-				throw new GradleException("${key} smoke test FAILED - see the report above.")
-			}
-			logger.lifecycle("${key} smoke test PASSED.")
-		}
+		doLast resultGate("${key} smoke test", resultPath, "smoke(${side}): PASS")
 	}
 
 	tasks.register("${key}SmokeTest") {

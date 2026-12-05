@@ -17,13 +17,11 @@ import net.minecraft.world.BlockView;
  *   <li><b>What it sounds like</b> to walk on or to break. {@code Block.soundGroup} is a field.</li>
  * </ul>
  *
- * <p>Implement this and RetroAPI answers all three from the disguise instead. A block wearing stone is
- * mined with a pickaxe, breaks into stone-coloured dust and crunches underfoot, without the block itself
- * having to know anything about how mining, particles or sounds are wired.
+ * <p>Implement this and RetroAPI answers all three from the disguise instead: a block wearing stone is
+ * mined with a pickaxe, breaks into stone-coloured dust and crunches underfoot.
  *
  * <p>The disguise is additive for tools: whatever the block itself declares still works, so a wooden
- * frame wearing stone answers to an axe <em>and</em> a pickaxe. That is deliberate. Taking the axe away
- * because it is currently wearing stone would make a block harder to break the more you had decorated it.
+ * frame wearing stone answers to an axe <em>and</em> a pickaxe.
  *
  * <p>Return null for a position with no disguise, which is the common case and costs nothing.
  */

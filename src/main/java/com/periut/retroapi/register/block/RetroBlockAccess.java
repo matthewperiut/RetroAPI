@@ -24,10 +24,9 @@ import net.minecraft.item.Item;
 public interface RetroBlockAccess {
 
 	/**
-	 * Sentinel id meaning "RetroAPI, allocate a placeholder slot for me." Pass it straight to a
-	 * vanilla {@code Block} (or subclass) constructor in place of a real id; RetroAPI fills in a free,
-	 * reserved slot atomically from <em>inside</em> the constructor, so there is no
-	 * {@link #allocateId()} call to make and no scan-then-construct window to race:
+	 * Sentinel id meaning "RetroAPI, allocate a placeholder slot for me." Pass it to a vanilla
+	 * {@code Block} (or subclass) constructor in place of a real id; RetroAPI fills in a free,
+	 * reserved slot atomically from <em>inside</em> the constructor:
 	 * <pre>
 	 * MyBlock block = (MyBlock) RetroBlockAccess.of(new MyBlock(RetroBlockAccess.AUTO_ID, Material.STONE))
 	 *     .strength(1.5f)
@@ -38,9 +37,8 @@ public interface RetroBlockAccess {
 	 * public MyBlock(int id) { super(id, Material.STONE); ... }   // new MyBlock(RetroBlockAccess.AUTO_ID)
 	 * </pre>
 	 *
-	 * <p>This is the block twin of {@link com.periut.retroapi.register.item.RetroItemAccess#AUTO_ID} and
-	 * has the same value, so the two can never be told apart by accident. It is a deliberately
-	 * out-of-range value rather than {@code -1}, which is a legitimate id in the item space.
+	 * <p>Same value as {@link com.periut.retroapi.register.item.RetroItemAccess#AUTO_ID}: deliberately
+	 * out of range rather than {@code -1}, which is a legitimate id in the item space.
 	 */
 	int AUTO_ID = Integer.MIN_VALUE;
 
@@ -187,7 +185,7 @@ public interface RetroBlockAccess {
 	default RetroBlockAccess needsTool(com.periut.retroapi.tag.RetroToolTier tier) { throw RetroInjected.missing(); }
 
 	/**
-	 * Adds this block to arbitrary tags at registration, so a tag no longer needs a separate
+	 * Adds this block to arbitrary tags at registration, in place of a separate
 	 * {@code RetroTags.addToTag(...)} line after the builder chain:
 	 * <pre>
 	 * .tag(RetroTagKey.block("ore_dictionary/stone"), MyTags.MACHINE_BASE)
@@ -198,8 +196,7 @@ public interface RetroBlockAccess {
 
 	/**
 	 * Makes this block indestructible in survival, the bedrock rule: infinite hardness and blast
-	 * resistance. Vanilla's {@code setUnbreakable()} is protected, so this used to force a Block subclass
-	 * for something with no behavior in it at all.
+	 * resistance (vanilla's {@code setUnbreakable()} is protected).
 	 */
 	default RetroBlockAccess unbreakable() { throw RetroInjected.missing(); }
 
@@ -291,19 +288,12 @@ public interface RetroBlockAccess {
 	 * float scale = 0.25F;
 	 * if (!block.isFullCube() &amp;&amp; id != Block.SLAB.id &amp;&amp; block.getRenderType() != 16) scale = 0.5F;
 	 * </pre>
-	 * That reads as a rule about small blocks - a torch or a flower is mostly empty space, so drawing it
-	 * bigger makes it visible on the floor. Applied to a block that is <em>nearly</em> a cube it is simply
-	 * wrong: a stair, a cactus or any custom-rendered shape lands twice the size of every other item in
-	 * the pile, and being twice the size, it also clips through the ground. There is no way to opt out,
-	 * because the rule reads only {@code isFullCube()}, which such a block cannot answer true to without
-	 * lying to collision and lighting as well.
+	 * That suits small blocks (a torch, a flower), but a block that is <em>nearly</em> a cube - a stair,
+	 * a cactus, any custom-rendered shape - lands twice the size of every other item and clips through
+	 * the ground, with no opt-out short of lying about {@code isFullCube()}.
 	 *
-	 * <p>{@link #compactDroppedItem()} is the value later Minecraft versions use for everything.
-	 *
-	 * <p>Works under StationAPI too, by a different route. Arsenic {@code @Overwrite}s the vanilla method
-	 * this reads and delegates to a renderer of its own, so the constant is simply not there any more, but
-	 * it kept beta's rule verbatim one class along in {@code ArsenicItemRenderer.renderVanilla}. RetroAPI's
-	 * StationAPI module corrects it there; nothing about the declaration changes either way.
+	 * <p>{@link #compactDroppedItem()} is the value later Minecraft versions use for everything. Works
+	 * under StationAPI too (RetroAPI's StationAPI module applies it in Arsenic's item renderer).
 	 *
 	 * @param scale the GL scale, or a negative value to go back to beta's rule
 	 */
@@ -321,19 +311,13 @@ public interface RetroBlockAccess {
 	/**
 	 * Stop flowing water from destroying this block.
 	 *
-	 * <p>Beta decides what water may flow into by material alone: {@code FlowingLiquidBlock.canSpreadTo}
-	 * accepts any block whose material does not block movement, and {@code spreadTo} then drops that
-	 * block's items and overwrites it. Every passable material - {@link net.minecraft.block.material.Material#PLANT}
-	 * above all - is therefore dissolved by the first splash that reaches it, which is right for wheat and
-	 * wrong for anything meant to live in a wet cave.
+	 * <p>Beta lets water flow into (and break) any block whose material does not block movement, so
+	 * every passable material - {@link net.minecraft.block.material.Material#PLANT} above all - is
+	 * dissolved by the first splash. This marks the block as one water declines to enter: it is treated
+	 * as a wall for spreading, for choosing a flow direction and for finding a hole to fall into (the
+	 * nearest beta equivalent of waterlogging).
 	 *
-	 * <p>This marks the block as one water declines to enter: it is treated as a wall for the purposes of
-	 * spreading, of choosing a flow direction and of looking for a hole to fall into. Modern Minecraft
-	 * expresses the same idea as waterlogging - water and plant occupying one position - which beta has no
-	 * room for in a block id and a nibble of metadata, so "water flows around it" is the nearest available
-	 * behaviour.
-	 *
-	 * <p>Water only. Lava still burns through, which is what it does in modern too.
+	 * <p>Water only. Lava still burns through.
 	 */
 	default RetroBlockAccess waterTolerant() { throw RetroInjected.missing(); }
 
@@ -374,11 +358,9 @@ public interface RetroBlockAccess {
 	/**
 	 * This same block as a plain {@link Block}, for reaching a vanilla method mid-chain.
 	 *
-	 * <p>Every builder method here returns {@code RetroBlockAccess} so the chain keeps working inside
-	 * RetroAPI itself, which cannot compile against its own interface injection - so from a consuming mod,
-	 * where {@code Block} does carry all of these methods, a chain that starts with a RetroAPI call is
-	 * stuck in RetroAPI's half of the API until {@link #register} hands back a {@code Block}. This is the
-	 * way out and back:
+	 * <p>Every builder method here returns {@code RetroBlockAccess} (RetroAPI cannot compile against its
+	 * own interface injection), so a chain stays in RetroAPI's half of the API until {@link #register}
+	 * hands back a {@code Block}. This is the way out and back:
 	 * <pre>
 	 * Block slab = RetroBlockAccess.create(Material.STONE).strength(2f).block();
 	 * slab.setBoundingBox(0f, 0f, 0f, 1f, 0.5f, 1f);           // vanilla, returns void

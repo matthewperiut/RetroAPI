@@ -68,17 +68,7 @@ public final class SetBlockCommand {
             throw ERROR_FAILED.create();
         }
         if (mode == Mode.DESTROY) {
-            // Modern's destroy mode breaks the old block properly, so it drops. Beta has no single
-            // "destroyBlock" call, so this is what that call does: tell the block it is going, then
-            // drop its items at full chance.
-            final int oldId = world.getBlockId(x, y, z);
-            final net.minecraft.block.Block old = oldId > 0 && oldId < net.minecraft.block.Block.BLOCKS.length
-                ? net.minecraft.block.Block.BLOCKS[oldId] : null;
-            if (old != null) {
-                final int oldMeta = world.getBlockMeta(x, y, z);
-                old.onBreak(world, x, y, z);
-                old.dropStacks(world, x, y, z, oldMeta, 1.0F);
-            }
+            FillCommand.destroy(world, x, y, z);
         }
 
         if (!world.setBlock(x, y, z, block.blockId(), block.meta())) {

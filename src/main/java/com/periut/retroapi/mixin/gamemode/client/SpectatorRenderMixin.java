@@ -14,26 +14,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * A spectator is invisible to everyone but themselves.
  *
- * <p>Not {@code require = 0}: an injector that silently does not apply is how "spectators are still
- * visible" happens with nothing in the log to explain it. If the signature ever moves, this should
- * fail loudly at load.
+ * <p>Deliberately not {@code require = 0}: if the signature ever moves this should fail loudly at
+ * load rather than silently leave spectators visible.
  *
- * <p>Beta has no invisibility of any kind - no potion, no flag on the entity - so this is the whole
- * of it: the renderer is told to draw nothing. The player's own body is exempt because beta only
- * draws it in third person, where seeing yourself is the point of the mode.
+ * <p>Beta has no invisibility of any kind, so the renderer is simply told to draw nothing. The
+ * player's own body is exempt: beta only draws it in third person, where seeing yourself is the point.
  */
 @Mixin(PlayerEntityRenderer.class)
 public class SpectatorRenderMixin {
 
 	@Inject(method = "render(Lnet/minecraft/entity/player/PlayerEntity;DDDFF)V", at = @At("HEAD"), cancellable = true)
 	private void retroapi$hideSpectators(PlayerEntity player, double x, double y, double z, float yaw, float delta, CallbackInfo ci) {
-		if (player == null || RetroGameModes.get(player) != RetroGameMode.SPECTATOR) {
-			return;
+		if (player != null && RetroGameModes.get(player) == RetroGameMode.SPECTATOR && player != self()) {
+			ci.cancel();
 		}
-		if (player == self()) {
-			return;
-		}
-		ci.cancel();
 	}
 
 	private static PlayerEntity self() {

@@ -3,17 +3,14 @@ package com.periut.retrotweaks.feature.hud;
 /**
  * Shared state for the HUD layout.
  *
- * <p>{@link #configUpdated} tells the HUD to recompute its offsets on the next frame. The layout is
- * only recalculated when the window size or the config changes, because working it out every frame
- * for every element would be pure waste - but that means something has to say when the config moved.
+ * <p>{@link #configUpdated} tells the HUD to recompute its offsets on the next frame; the layout is
+ * only recalculated when the window size or the config changes.
  *
  * <p>The fields below are published by {@code InGameHudMixin.retrotweaks$render} every time that
- * recompute happens - a copy of exactly what it just worked out for this frame's real HUD draw, not
- * a second opinion. The HUD-position editor ({@code ConfigScreen}'s drag-to-move mode, via
- * {@link HudEditorMath}) reads them to hit-test and outline the real on-screen element without
- * duplicating any of that maths itself. They are only meaningful once a world is loaded and
- * {@code InGameHud.render()} has run at least one frame; every field defaults to the same "nothing
- * hidden, nothing offset" state the mixin itself starts from.
+ * recompute happens - a copy of what it worked out for the frame's real HUD draw. The HUD-position
+ * editor ({@code ConfigScreen}, via {@link HudEditorMath}) reads them to hit-test and outline the
+ * on-screen elements. They are only meaningful once {@code InGameHud.render()} has run at least one
+ * frame; the defaults are "nothing hidden, nothing offset".
  */
 public final class HudLayout {
 

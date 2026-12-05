@@ -2,8 +2,6 @@ package com.periut.retroapi.commands.builtin;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
 import com.periut.retroapi.gamemode.RetroGameMode;
@@ -40,21 +38,11 @@ public final class FlyCommand {
     public static void register(final CommandDispatcher<RetroCommandSource> dispatcher, final RegistrationEnvironment environment) {
         dispatcher.register(literal("fly")
             .requires(source -> source.hasPermissionLevel(RetroCommandSource.LEVEL_MODERATOR))
-            .executes(context -> toggleSelf(context.getSource()))
+            .executes(context -> apply(context.getSource(), List.of(context.getSource().getPlayerOrThrow()), null))
             .then(argument("targets", players())
-                .executes(context -> set(context, getPlayers(context, "targets"), null))
+                .executes(context -> apply(context.getSource(), getPlayers(context, "targets"), null))
                 .then(argument("allowed", bool())
-                    .executes(context -> set(context, getPlayers(context, "targets"), getBool(context, "allowed"))))));
-    }
-
-    private static int toggleSelf(final RetroCommandSource source) throws CommandSyntaxException {
-        final PlayerEntity player = source.getPlayerOrThrow();
-        return apply(source, List.of(player), null);
-    }
-
-    private static int set(final CommandContext<RetroCommandSource> context, final List<PlayerEntity> targets,
-                           final Boolean allowed) {
-        return apply(context.getSource(), targets, allowed);
+                    .executes(context -> apply(context.getSource(), getPlayers(context, "targets"), getBool(context, "allowed"))))));
     }
 
     /** @param allowed null to toggle each target individually */

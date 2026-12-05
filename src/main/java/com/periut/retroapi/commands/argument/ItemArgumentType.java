@@ -67,9 +67,8 @@ public class ItemArgumentType implements ArgumentType<ItemStackArgument> {
             throw ItemStackArgument.UNKNOWN_ITEM.createWithContext(reader, token);
         }
 
-        // Leaving these out of the suggestions was only half the job: a name still resolved, so
-        // /give minecraft:redstone_torch_off handed over a block that has no item form at all. An
-        // argument that will not offer something should not accept it typed out either.
+        // Not offered in the suggestions, so not accepted typed out either: e.g.
+        // minecraft:redstone_torch_off is a block with no item form.
         if (!ObtainableItems.isObtainable(resolved.id())) {
             reader.setCursor(start);
             throw NOT_OBTAINABLE.createWithContext(reader, token);
@@ -78,7 +77,11 @@ public class ItemArgumentType implements ArgumentType<ItemStackArgument> {
         return new ItemStackArgument(resolved.id(), resolved.meta());
     }
 
-    private static String readToken(final StringReader reader) {
+    /**
+     * Reads a namespaced token. Brigadier's own unquoted-string reader stops at a colon, which would
+     * make a suggested {@code mymod:thing} fail to parse; every namespaced argument reads through this.
+     */
+    static String readToken(final StringReader reader) {
         final int start = reader.getCursor();
         while (reader.canRead() && (StringReader.isAllowedInUnquotedString(reader.peek()) || reader.peek() == ':')) {
             reader.skip();

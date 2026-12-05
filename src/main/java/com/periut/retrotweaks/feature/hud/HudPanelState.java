@@ -4,14 +4,10 @@ package com.periut.retrotweaks.feature.hud;
  * Where the HUD-position editor's movable control panel currently sits, and whether it is
  * minimised.
  *
- * <p>Pure UI chrome, not a setting: it is never written to {@code retrotweaks.json} (a fresh install
- * should not have to decide where a debug panel goes) and resets to the default corner every time
- * the game restarts. Kept here, alongside {@link HudLayout}, rather than as instance fields on
- * {@code ConfigScreen} because a new {@code ConfigScreen} instance is built every time the player
- * navigates between the six HUD-element subsections (see {@code ConfigScreen.buttonClicked}) - an
- * instance field would forget the panel's position on every click into or out of a subsection. One
- * position is shared by all six subsections rather than remembered per element: simpler, and you are
- * never editing two of them at once.
+ * <p>Pure UI chrome, not a setting: never written to {@code retrotweaks.json}, reset every launch.
+ * Static rather than instance fields on {@code ConfigScreen} because a new {@code ConfigScreen} is
+ * built every time the player navigates between the six HUD-element subsections, which share one
+ * panel position.
  */
 public final class HudPanelState {
 

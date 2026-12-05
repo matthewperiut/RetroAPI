@@ -1,24 +1,20 @@
 /*
- * Ported from InventoryTweaks by Telvarost, which itself merged MouseTweaks. The click, drag and
- * scroll behaviour is unchanged; the StationAPI smelting/fuel lookups were swapped for vanilla ones
- * so this works with no API installed.
+ * Ported from InventoryTweaks by Telvarost, which itself merged MouseTweaks. Smelting/fuel lookups
+ * are vanilla ones so this works with no API installed.
  */
 package com.periut.retrotweaks.mixin.client.gui;
 
-import com.periut.retrotweaks.compat.Mods;
+import com.periut.retroapi.gamemode.screen.CreativeScreenHandler;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.inventory.PriorityShiftClick;
 import com.periut.retrotweaks.feature.inventory.SlotHelper;
 import com.periut.retrotweaks.feature.inventory.WheelTweak;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
-import net.minecraft.block.entity.FurnaceBlockEntity;
 import net.minecraft.client.gui.screen.ingame.FurnaceScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.item.ArmorItem;
-import net.minecraft.recipe.SmeltingRecipeManager;
 import net.minecraft.screen.slot.CraftingResultSlot;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -103,30 +99,31 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 	@Unique final List<Integer> leftClickExistingAmount = new ArrayList<>();
 
-	/**
-	 * True for the two kinds of slot RetroAPI's creative screen owns outright - a bottomless picker
-	 * template, and the bin.
-	 *
-	 * <p>Per SLOT, not per screen. The creative screen carries the player's own inventory too, and
-	 * there it is an ordinary inventory: dragging a stack across it, splitting one over several slots,
-	 * shift-clicking - all of that should work exactly as it does in a chest, and standing the whole
-	 * file down on the screen threw it away for no reason.
-	 *
-	 * <p>What genuinely cannot follow these rules is the other two. Every tweak here works by sending
-	 * {@code clickSlot} for the server to carry out as a MOVE; a picker slot mints a fresh stack when
-	 * clicked and the bin destroys what it is handed, so a right-drag sweeping across the item list
-	 * would conjure a row of items rather than distribute one. Those slots belong to the creative
-	 * handler alone - see {@code CreativeScreenHandler.isCreativeSlot}.
-	 */
-	@Unique
-	private boolean retrotweaks$creativeOwns(Slot candidate) {
-		return candidate != null
-			&& com.periut.retroapi.gamemode.screen.CreativeScreenHandler.isCreativeSlot(candidate);
-	}
-
 	@Unique final List<Integer> rightClickExistingAmount = new ArrayList<>();
 
 	@Unique List<Integer> leftClickAmountToFillPersistent = new ArrayList<>();
+
+	/**
+	 * True for the slots RetroAPI's creative screen owns outright: bottomless picker templates and the
+	 * bin (see {@code CreativeScreenHandler.isCreativeSlot}). Every tweak here sends {@code clickSlot}
+	 * as a MOVE, but a picker slot mints a stack per click and the bin destroys what it is handed, so
+	 * a drag across them would conjure or delete items.
+	 *
+	 * <p>Checked per SLOT, not per screen: the player-inventory part of the creative screen is an
+	 * ordinary inventory and keeps every tweak.
+	 */
+	@Unique
+	private boolean retrotweaks$creativeOwns(Slot candidate) {
+		return candidate != null && CreativeScreenHandler.isCreativeSlot(candidate);
+	}
+
+	@Unique private static boolean retrotweaks$shiftDown() {
+		return Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT);
+	}
+
+	@Unique private void retrotweaks$click(int slotId, int button, boolean shift) {
+		this.minecraft.interactionManager.clickSlot(this.handler.syncId, slotId, button, shift, this.minecraft.player);
+	}
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	protected void retrotweaks$mouseClicked(int mouseX, int mouseY, int button, CallbackInfo ci) {
@@ -134,148 +131,69 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		if (retrotweaks$creativeOwns(clickedSlot)) return;
 		retrotweaks$beginLeftClickDragMouseTweaks(button, clickedSlot);
 
-		/** - Handle crafting slot click */
-		if (clickedSlot instanceof CraftingResultSlot) {
-			/** - Handle ctrl click crafting */
-			if (Config.INVENTORY.crafting.ctrlClickCrafting) {
-				if (retrotweaks$handleCtrlClickCrafting(mouseX, mouseY, button, clickedSlot)) {
-					/** - Handle if a button was clicked */
-					super.mouseClicked(mouseX, mouseY, button);
-					ci.cancel();
-					return;
-				}
-			}
-
-			/** - Handle right click crafting */
-			if (Config.INVENTORY.crafting.rightClickCrafting) {
-				if (retrotweaks$handleRightClickCrafting(mouseX, mouseY, button, clickedSlot)) {
-					/** - Handle if a button was clicked */
-					super.mouseClicked(mouseX, mouseY, button);
-					ci.cancel();
-					return;
-				}
-			}
-
-			/** - Handle shift click crafting */
-			if (Config.INVENTORY.crafting.shiftClickCrafting) {
-				if (retrotweaks$handleShiftClickCrafting(mouseX, mouseY, button, clickedSlot)) {
-					/** - Handle if a button was clicked */
-					super.mouseClicked(mouseX, mouseY, button);
-					ci.cancel();
-					return;
-				}
-			}
-		}
-
-		/** - Check special click behavior for current screen */
-		if (minecraft.currentScreen instanceof InventoryScreen) {
-			/** - Handle shift click into armor slots */
-			if (Config.INVENTORY.modern.shiftClickIntoArmorSlots) {
-				if (retrotweaks$handleShiftClickIntoArmorSlots(mouseX, mouseY, button, clickedSlot)) {
-					/** - Handle if a button was clicked */
-					super.mouseClicked(mouseX, mouseY, button);
-					ci.cancel();
-					return;
-				}
-			}
-		} else if (minecraft.currentScreen instanceof FurnaceScreen) {
-			/** - Handle shift click into furnace */
-			if (Config.INVENTORY.modern.shiftClickIntoFurnaces) {
-				if (retrotweaks$handleShiftClickIntoFurnace(mouseX, mouseY, button, clickedSlot)) {
-					/** - Handle if a button was clicked */
-					super.mouseClicked(mouseX, mouseY, button);
-					ci.cancel();
-					return;
-				}
-			}
-		}
-
-		/** - Check if client is on a server */
-		boolean isClientOnServer = minecraft.world.isRemote;
-
-		/** - Right-click */
-		if (button == 1) {
-			boolean exitFunction = false;
-
-			/** - Should click cancel Left-click + Drag */
-			if (!retrotweaks$cancelLeftClickDrag(isClientOnServer)) {
-
-				/** - Handle Right-click */
-				if (Config.INVENTORY.drag.rightClickDrag) {
-					exitFunction = retrotweaks$handleRightClick(mouseX, mouseY, clickedSlot);
-				}
-			} else {
-				exitFunction = true;
-			}
-
-			if (exitFunction) {
-				/** - Handle if a button was clicked */
-				super.mouseClicked(mouseX, mouseY, button);
-				ci.cancel();
-				return;
-			}
-		}
-
-		/** - Left-click */
-		if (button == 0) {
-			boolean exitFunction = false;
-
-			/** - Should click cancel Right-click + Drag */
-			if (!retrotweaks$cancelRightClickDrag(isClientOnServer)) {
-
-				/** - Handle Left-click */
-				ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
-				if (cursorStack != null) {
-					/** - Check for double left-click fill cursor stack (checking for second click close to time of first click) */
-					if (Config.INVENTORY.modern.doubleClickCollect) {
-						if (null != clickedSlot && false == clickedSlot.hasStack() && null != minecraft.world) {
-							if (5 > (minecraft.world.getTime() - currentTime)) {
-								if (retrotweaks$handleDoubleClickEmptyCursor(mouseX, mouseY, button, clickedSlot)) {
-									/** - Handle if a button was clicked */
-									super.mouseClicked(mouseX, mouseY, button);
-									ci.cancel();
-									return;
-								}
-							}
-						}
-					}
-
-					if (Config.INVENTORY.drag.leftClickDrag) {
-						exitFunction = retrotweaks$handleLeftClickWithItem(cursorStack, clickedSlot, isClientOnServer);
-					}
-				} else {
-					/** - Begin double left-click fill cursor stack (first click registered) */
-					if (Config.INVENTORY.modern.doubleClickCollect) {
-						if (null != clickedSlot && clickedSlot.hasStack() && null != minecraft.world) {
-							currentTime = minecraft.world.getTime();
-						}
-					}
-
-					/** - Handle Glass Inventory Tweaks' priority-routed [Shift-Click] */
-					if (Config.INVENTORY.modern.prioritySlotShiftClick && retrotweaks$isPriorityShiftClickEligible(clickedSlot)) {
-						exitFunction = PriorityShiftClick.shiftClick(clickedSlot, handler);
-					} else {
-						exitFunction = retrotweaks$handleLeftClickWithoutItem(clickedSlot);
-					}
-				}
-			} else {
-				exitFunction = true;
-			}
-
-			if (exitFunction) {
-				/** - Handle if a button was clicked */
-				super.mouseClicked(mouseX, mouseY, button);
-				ci.cancel();
-				return;
-			}
+		if (retrotweaks$handleClick(mouseX, mouseY, button, clickedSlot)) {
+			/** - Still let vanilla handle a click on a button widget */
+			super.mouseClicked(mouseX, mouseY, button);
+			ci.cancel();
 		}
 	}
 
+	/** Runs each click shortcut in priority order; true once one has claimed the click. */
+	@Unique private boolean retrotweaks$handleClick(int mouseX, int mouseY, int button, Slot clickedSlot) {
+		if (clickedSlot instanceof CraftingResultSlot) {
+			if (Config.INVENTORY.crafting.ctrlClickCrafting && retrotweaks$handleCtrlClickCrafting(button, clickedSlot)) return true;
+			if (Config.INVENTORY.crafting.rightClickCrafting && retrotweaks$handleRightClickCrafting(mouseX, mouseY, button, clickedSlot)) return true;
+			if (Config.INVENTORY.crafting.shiftClickCrafting && retrotweaks$handleShiftClickCrafting(mouseX, mouseY, button, clickedSlot)) return true;
+		}
+
+		if (minecraft.currentScreen instanceof InventoryScreen) {
+			if (Config.INVENTORY.modern.shiftClickIntoArmorSlots && retrotweaks$handleShiftClickIntoArmorSlots(button, clickedSlot)) return true;
+		} else if (minecraft.currentScreen instanceof FurnaceScreen) {
+			if (Config.INVENTORY.modern.shiftClickIntoFurnaces && retrotweaks$handleShiftClickIntoFurnace(button, clickedSlot)) return true;
+		}
+
+		boolean isClientOnServer = minecraft.world.isRemote;
+
+		if (button == 1) {
+			/** - A right click first cancels a Left-click + Drag in progress */
+			if (retrotweaks$cancelLeftClickDrag(isClientOnServer)) return true;
+			return Config.INVENTORY.drag.rightClickDrag && retrotweaks$handleRightClick(clickedSlot);
+		}
+
+		if (button != 0) return false;
+
+		/** - A left click first cancels a Right-click + Drag in progress */
+		if (retrotweaks$cancelRightClickDrag(isClientOnServer)) return true;
+
+		ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
+		if (cursorStack != null) {
+			/** - Double-click collect: second click (stack now on the cursor) within 5 ticks of the first */
+			if (Config.INVENTORY.modern.doubleClickCollect
+					&& null != clickedSlot && !clickedSlot.hasStack()
+					&& 5 > (minecraft.world.getTime() - currentTime)) {
+				retrotweaks$handleDoubleClickEmptyCursor(clickedSlot);
+				return true;
+			}
+
+			return Config.INVENTORY.drag.leftClickDrag && retrotweaks$handleLeftClickWithItem(cursorStack, clickedSlot, isClientOnServer);
+		}
+
+		/** - Double-click collect: remember when the first click landed */
+		if (Config.INVENTORY.modern.doubleClickCollect && null != clickedSlot && clickedSlot.hasStack()) {
+			currentTime = minecraft.world.getTime();
+		}
+
+		/** - Glass Inventory Tweaks' priority-routed [Shift-Click] */
+		if (Config.INVENTORY.modern.prioritySlotShiftClick && retrotweaks$isPriorityShiftClickEligible(clickedSlot)) {
+			return PriorityShiftClick.shiftClick(clickedSlot, handler);
+		}
+		return retrotweaks$handleLeftClickWithoutItem(clickedSlot);
+	}
+
 	/**
-	 * MouseTweaks arms its `Left-Click + Drag` on the press itself, before anything else looks at the
-	 * click. Every shortcut below cancels the event once it acts, so arming the drag here is what keeps
-	 * a shift-drag alive when the first click landed somewhere one of them claimed - a chest slot taken
-	 * by priority [Shift-Click], say, which is where most of a shift-drag happens.
+	 * Arms MouseTweaks' Left-Click + Drag on the press itself, before any shortcut can claim (and
+	 * cancel) the click - otherwise a shift-drag dies when its first click lands on a slot one of them
+	 * took, e.g. a chest slot handled by priority [Shift-Click].
 	 */
 	@Unique private void retrotweaks$beginLeftClickDragMouseTweaks(int button, Slot clickedSlot) {
 		isLeftClickDragMouseTweaksStarted = false;
@@ -284,249 +202,166 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 		isLeftClickDragMouseTweaksStarted = true;
 
-		/** - With shift held the drag shift-clicks whatever it crosses, so it remembers no item on
-		 *    purpose; without it the drag only sweeps up more of the item the first click picked up. */
-		boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-		leftClickMouseTweaksPersistentStack = (!isShiftKeyDown && clickedSlot != null) ? clickedSlot.getStack() : null;
+		/** - With shift held the drag shift-clicks whatever it crosses, so it remembers no item;
+		 *    without it the drag only sweeps up more of the item the first click picked up. */
+		leftClickMouseTweaksPersistentStack = (!retrotweaks$shiftDown() && clickedSlot != null) ? clickedSlot.getStack() : null;
 
-		/** - The slot the press landed on is dealt with by whichever handler claims the click, so the
-		 *    drag must not act on it again when the mouse wobbles inside it. */
+		/** - Whichever handler claims the click deals with the pressed slot, so the drag must not
+		 *    act on it again while the mouse is still inside it. */
 		lastLMBSlot = clickedSlot;
 		lastLMBSlotId = (clickedSlot != null) ? clickedSlot.id : -1;
 	}
 
-	@Unique private boolean retrotweaks$handleCtrlClickCrafting(int mouseX, int mouseY, int button, Slot clickedSlot) {
+	@Unique private boolean retrotweaks$handleCtrlClickCrafting(int button, Slot clickedSlot) {
 		boolean isCtrlKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL));
-		/** - Ctrl-click */
-		if (true == isCtrlKeyDown && clickedSlot.hasStack()) {
-			int maxStackSize = clickedSlot.getStack().getMaxCount();
-			int numCrafted = 0;
-			for (int craftingAttempts = 0; craftingAttempts < 256; craftingAttempts++) {
-				if (clickedSlot.hasStack() && numCrafted < maxStackSize) {
-					numCrafted += clickedSlot.getStack().count;
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, true, this.minecraft.player);
-				} else {
-					break;
-				}
-			}
-			return true;
-		}
+		if (!isCtrlKeyDown || !clickedSlot.hasStack()) return false;
 
-		return false;
+		int maxStackSize = clickedSlot.getStack().getMaxCount();
+		int numCrafted = 0;
+		for (int craftingAttempts = 0; craftingAttempts < 256 && clickedSlot.hasStack() && numCrafted < maxStackSize; craftingAttempts++) {
+			numCrafted += clickedSlot.getStack().count;
+			retrotweaks$click(clickedSlot.id, button, true);
+		}
+		return true;
 	}
 
 	@Unique private boolean retrotweaks$handleRightClickCrafting(int mouseX, int mouseY, int button, Slot clickedSlot) {
-		/** - Right-click */
-		if (button == 1 && clickedSlot.hasStack()) {
-			/** - Abort and do normal shift key crafting if shift key is down */
-			boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-			if (!isShiftKeyDown) {
-				int maxStackSize = clickedSlot.getStack().getMaxCount();
-				int numCrafted = 0;
-				for (int craftingAttempts = 0; craftingAttempts < 256; craftingAttempts++) {
-					if (clickedSlot.hasStack() && numCrafted < maxStackSize) {
-						numCrafted += clickedSlot.getStack().count;
-						retrotweaks$internalMouseClicked(mouseX, mouseY, button);
-					} else {
-						break;
-					}
-				}
-				return true;
-			}
-		}
+		/** - With shift held, leave it to shift-click crafting */
+		if (button != 1 || !clickedSlot.hasStack() || retrotweaks$shiftDown()) return false;
 
-		return false;
+		int maxStackSize = clickedSlot.getStack().getMaxCount();
+		int numCrafted = 0;
+		for (int craftingAttempts = 0; craftingAttempts < 256 && clickedSlot.hasStack() && numCrafted < maxStackSize; craftingAttempts++) {
+			numCrafted += clickedSlot.getStack().count;
+			retrotweaks$internalMouseClicked(mouseX, mouseY, button);
+		}
+		return true;
 	}
 
 	@Unique private boolean retrotweaks$handleShiftClickCrafting(int mouseX, int mouseY, int button, Slot clickedSlot) {
-		boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-		if (true == isShiftKeyDown && clickedSlot.hasStack()) {
-			int itemId = clickedSlot.getStack().itemId;
-			for (int craftingAttempts = 0; craftingAttempts < 256; craftingAttempts++) {
-				if (Config.INVENTORY.crafting.stopShiftClickWhenItemChanges) {
-					if (clickedSlot.hasStack() && itemId == clickedSlot.getStack().itemId) {
-						retrotweaks$internalMouseClicked(mouseX, mouseY, button);
-					} else {
-						break;
-					}
-				} else {
-					if (clickedSlot.hasStack()) {
-						retrotweaks$internalMouseClicked(mouseX, mouseY, button);
-					} else {
-						break;
-					}
-				}
+		if (!retrotweaks$shiftDown() || !clickedSlot.hasStack()) return false;
+
+		int itemId = clickedSlot.getStack().itemId;
+		for (int craftingAttempts = 0; craftingAttempts < 256; craftingAttempts++) {
+			if (!clickedSlot.hasStack()
+					|| (Config.INVENTORY.crafting.stopShiftClickWhenItemChanges && itemId != clickedSlot.getStack().itemId)) {
+				break;
 			}
+			retrotweaks$internalMouseClicked(mouseX, mouseY, button);
+		}
+		return true;
+	}
+
+	@Unique private boolean retrotweaks$handleShiftClickIntoArmorSlots(int button, Slot clickedSlot) {
+		if (!retrotweaks$shiftDown() || null == clickedSlot || !clickedSlot.hasStack()) return false;
+
+		/** - Handler slots 5-8 are the armor slots, helmet first */
+		List<?> slots = ((InventoryScreen) minecraft.currentScreen).handler.slots;
+		for (int armorSlot = 5; armorSlot <= 8; armorSlot++) {
+			if (clickedSlot == slots.get(armorSlot)) return false;
+		}
+
+		ItemStack slotStack = clickedSlot.getStack();
+		int shiftToSlot = -1;
+		boolean isPumpkin = false;
+
+		if (slotStack.getItem() instanceof ArmorItem armor) {
+			if (0 <= armor.equipmentSlot && armor.equipmentSlot <= 3) {
+				shiftToSlot = 5 + armor.equipmentSlot;
+			}
+		} else if (Block.PUMPKIN.id == slotStack.itemId) {
+			shiftToSlot = 5;
+			isPumpkin = true;
+		}
+
+		if (shiftToSlot < 0 || ((Slot) slots.get(shiftToSlot)).hasStack()) return false;
+
+		boolean cursorHeld = null != minecraft.player.inventory.getCursorStack();
+		retrotweaks$click(clickedSlot.id, button, false);
+		retrotweaks$click(((Slot) slots.get(shiftToSlot)).id, button, false);
+		if (cursorHeld) {
+			retrotweaks$click(clickedSlot.id, button, false);
+		} else if (isPumpkin) {
+			retrotweaks$click(clickedSlot.id, button, false);
+		}
+
+		if (isPumpkin) {
+			retrotweaks$click(clickedSlot.id, button, true);
+		}
+
+		return true;
+	}
+
+	@Unique private boolean retrotweaks$handleShiftClickIntoFurnace(int button, Slot clickedSlot) {
+		if (!retrotweaks$shiftDown() || null == clickedSlot || !clickedSlot.hasStack()) return false;
+
+		List<?> slots = ((FurnaceScreen) minecraft.currentScreen).handler.slots;
+		if (clickedSlot == slots.get(0) || clickedSlot == slots.get(1) || clickedSlot == slots.get(2)) return false;
+
+		try {
+			ItemStack slotStack = clickedSlot.getStack();
+			int shiftToSlot;
+
+			// Smeltable goes to the input slot (0), fuel to the fuel slot (1). If it belongs but there
+			// is no room, still claim the click so vanilla's shift-click does not fling the stack
+			// somewhere unhelpful.
+			if (null != SlotHelper.getSmeltingResult(slotStack)) {
+				shiftToSlot = 0;
+			} else if (0 < SlotHelper.getFuelTime(slotStack)) {
+				shiftToSlot = 1;
+			} else {
+				return false;
+			}
+
+			Slot target = (Slot) slots.get(shiftToSlot);
+			if (0 > SlotHelper.canItemFitInSlot(slotStack, target)) return true;
+
+			boolean cursorHeld = null != minecraft.player.inventory.getCursorStack();
+			retrotweaks$click(clickedSlot.id, button, false);
+			retrotweaks$click(target.id, button, false);
+			if (cursorHeld || null != minecraft.player.inventory.getCursorStack()) {
+				retrotweaks$click(clickedSlot.id, button, false);
+			}
+
 			return true;
+		} catch (Exception ex) {
+			return false;
 		}
-
-		return false;
 	}
 
-	@Unique private boolean retrotweaks$handleShiftClickIntoArmorSlots(int mouseX, int mouseY, int button, Slot clickedSlot) {
-		boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-		if (isShiftKeyDown) {
+	/** Double-click collect: gather matching stacks from every slot onto the cursor until it is full. */
+	@Unique private void retrotweaks$handleDoubleClickEmptyCursor(Slot clickedSlot) {
+		List<?> slots = ((HandledScreen) minecraft.currentScreen).handler.slots;
+		ItemStack slotStack = minecraft.player.inventory.getCursorStack();
 
-			if (null != clickedSlot && clickedSlot.hasStack()) {
-				InventoryScreen inventoryScreen = (InventoryScreen) minecraft.currentScreen;
+		for (int slotIndex = 0; slotIndex < slots.size(); slotIndex++) {
+			Slot candidate = (Slot) slots.get(slotIndex);
 
-				if (  (clickedSlot != ((Slot)inventoryScreen.handler.slots.get(5)))
-				   && (clickedSlot != ((Slot)inventoryScreen.handler.slots.get(6)))
-				   && (clickedSlot != ((Slot)inventoryScreen.handler.slots.get(7)))
-				   && (clickedSlot != ((Slot)inventoryScreen.handler.slots.get(8)))
+			if (SlotHelper.isItemInSlot(slotStack, candidate)) {
+				retrotweaks$click(candidate.id, 0, false);
+				retrotweaks$click(candidate.id, 0, false);
+
+				ItemStack itemStack = candidate.getStack();
+				if (  null != itemStack
+				   && itemStack.getItem().getMaxCount() == itemStack.count
 				) {
-					ItemStack slotStack = clickedSlot.getStack();
-					int shiftToSlot = -1;
-					boolean isPumpkin = false;
+					retrotweaks$click(clickedSlot.id, 0, false);
+					retrotweaks$click(candidate.id, 0, false);
+					retrotweaks$click(clickedSlot.id, 0, false);
+					retrotweaks$click(candidate.id, 0, false);
+					retrotweaks$click(clickedSlot.id, 0, false);
 
-					if (slotStack.getItem() instanceof ArmorItem) {
-						int equipmentSlot = ((ArmorItem)slotStack.getItem()).equipmentSlot;
-
-						if (0 == equipmentSlot) {
-							if (false == ((Slot)inventoryScreen.handler.slots.get(5)).hasStack()) {
-								shiftToSlot = 5;
-							}
-						} else if (1 == equipmentSlot) {
-							if (false == ((Slot)inventoryScreen.handler.slots.get(6)).hasStack()) {
-								shiftToSlot = 6;
-							}
-						} else if (2 == equipmentSlot) {
-							if (false == ((Slot)inventoryScreen.handler.slots.get(7)).hasStack()) {
-								shiftToSlot = 7;
-							}
-						} else if (3 == equipmentSlot) {
-							if (false == ((Slot)inventoryScreen.handler.slots.get(8)).hasStack()) {
-								shiftToSlot = 8;
-							}
-						}
-					} else if (Block.PUMPKIN.id == slotStack.itemId) {
-						if (false == ((Slot)inventoryScreen.handler.slots.get(5)).hasStack()) {
-							shiftToSlot = 5;
-							isPumpkin = true;
-						}
-					}
-
-					if (0 <= shiftToSlot) {
-						if (null != minecraft.player.inventory.getCursorStack()) {
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)inventoryScreen.handler.slots.get(shiftToSlot)).id, button, false, this.minecraft.player);
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-						} else {
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)inventoryScreen.handler.slots.get(shiftToSlot)).id, button, false, this.minecraft.player);
-
-							if (isPumpkin) {
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, button, false, this.minecraft.player);
-							}
-						}
-
-						if (isPumpkin) {
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, button, true, this.minecraft.player);
-						}
-
-						return true;
-					}
-				}
-			}
-		}
-
-		return false;
-	}
-
-	@Unique private boolean retrotweaks$handleShiftClickIntoFurnace(int mouseX, int mouseY, int button, Slot clickedSlot) {
-		boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-		if (isShiftKeyDown) {
-
-			if (null != clickedSlot && clickedSlot.hasStack()) {
-				FurnaceScreen furnaceScreen = (FurnaceScreen) minecraft.currentScreen;
-
-				if (  (clickedSlot != ((Slot)furnaceScreen.handler.slots.get(0)))
-				   && (clickedSlot != ((Slot)furnaceScreen.handler.slots.get(1)))
-				   && (clickedSlot != ((Slot)furnaceScreen.handler.slots.get(2)))
-				) {
-					try {
-						ItemStack slotStack = clickedSlot.getStack();
-						int shiftToSlot = -1;
-
-						// Smeltable goes to the input slot, fuel goes to the fuel slot, and -2 means
-						// "belongs here but there is no room", which stops the click falling through
-						// to vanilla's shift-click and flinging the stack somewhere unhelpful.
-						if (null != SlotHelper.getSmeltingResult(slotStack)) {
-							shiftToSlot = 0 <= SlotHelper.canItemFitInSlot(slotStack, ((Slot)furnaceScreen.handler.slots.get(0))) ? 0 : -2;
-						} else if (0 < SlotHelper.getFuelTime(slotStack)) {
-							shiftToSlot = 0 <= SlotHelper.canItemFitInSlot(slotStack, ((Slot)furnaceScreen.handler.slots.get(1))) ? 1 : -2;
-						}
-
-						if (-2 == shiftToSlot) {
-							return true;
-						} else if (0 <= shiftToSlot) {
-							if (null != minecraft.player.inventory.getCursorStack()) {
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)furnaceScreen.handler.slots.get(shiftToSlot)).id, button, false, this.minecraft.player);
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-							} else {
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)furnaceScreen.handler.slots.get(shiftToSlot)).id, button, false, this.minecraft.player);
-								if (null != minecraft.player.inventory.getCursorStack()) {
-									this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, button, false, this.minecraft.player);
-								}
-							}
-
-							return true;
-						}
-					} catch (Exception ex) {
-						/* Do nothing */
-					}
-				}
-			}
-		}
-
-		return false;
-	}
-
-	@Unique private boolean retrotweaks$handleDoubleClickEmptyCursor(int mouseX, int mouseY, int button, Slot clickedSlot) {
-		if (null != clickedSlot) {
-			HandledScreen handledScreen = (HandledScreen) minecraft.currentScreen;
-
-			ItemStack slotStack = minecraft.player.inventory.getCursorStack();
-			int playerInventorySlotIndex;
-
-			/** - Shift item back into player inventory */
-			for (playerInventorySlotIndex = 0; playerInventorySlotIndex < handledScreen.handler.slots.size(); playerInventorySlotIndex++) {
-
-				if (SlotHelper.isItemInSlot(slotStack, ((Slot)handledScreen.handler.slots.get(playerInventorySlotIndex)))) {
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)handledScreen.handler.slots.get(playerInventorySlotIndex)).id, 0, false, this.minecraft.player);
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)handledScreen.handler.slots.get(playerInventorySlotIndex)).id, 0, false, this.minecraft.player);
-
-					ItemStack itemStack = ((Slot)handledScreen.handler.slots.get(playerInventorySlotIndex)).getStack();
-					if (  null != itemStack
-					   && itemStack.getItem().getMaxCount() == itemStack.count
-					) {
-						this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 0, false, this.minecraft.player);
-						this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)handledScreen.handler.slots.get(playerInventorySlotIndex)).id, 0, false, this.minecraft.player);
-						this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 0, false, this.minecraft.player);
-						this.minecraft.interactionManager.clickSlot(this.handler.syncId, ((Slot)handledScreen.handler.slots.get(playerInventorySlotIndex)).id, 0, false, this.minecraft.player);
-						this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 0, false, this.minecraft.player);
-
-						/** - Stack is full */
-						break;
-					}
-				}
-
-				ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
-				if (  null != cursorStack
-				   && cursorStack.getItem().getMaxCount() == cursorStack.count
-				) {
-					/** - Stack is full */
 					break;
 				}
 			}
 
-			/** - Still pick up the item even if no items are shifted */
-			return true;
+			ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
+			if (  null != cursorStack
+			   && cursorStack.getItem().getMaxCount() == cursorStack.count
+			) {
+				break;
+			}
 		}
-
-		return false;
 	}
 
 	@Unique private void retrotweaks$internalMouseClicked(int mouseX, int mouseY, int button) {
@@ -547,7 +382,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 			if (var8 != -1) {
 				boolean var9 = var8 != -999 && (Keyboard.isKeyDown(42) || Keyboard.isKeyDown(54));
-				this.minecraft.interactionManager.clickSlot(this.handler.syncId, var8, button, var9, this.minecraft.player);
+				retrotweaks$click(var8, button, var9);
 			}
 		}
 	}
@@ -555,19 +390,13 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	@Inject(method = "mouseReleased", at = @At("RETURN"), cancellable = true)
 	private void retrotweaks$mouseReleasedOrSlotChanged(int mouseX, int mouseY, int button, CallbackInfo ci) {
 		slot = this.getSlotAt(mouseX, mouseY);
-		// Before the wheel is read, and before any drag step: over the creative item list the wheel
-		// scrolls that list, and Mouse.getDWheel() below would eat the movement first. This also keeps
-		// a drag that began in the player's inventory from clicking picker slots as it sweeps across
-		// them - it does nothing while the cursor is over one, and carries on when it leaves.
-		if (retrotweaks$creativeOwns(slot)) return;
+		// Must come before Mouse.getDWheel() (which would eat the creative item list's scroll) and
+		// before any drag step (a drag sweeping over picker slots must not click them).
+		if (slot == null || retrotweaks$creativeOwns(slot)) return;
 
-		/** - Do nothing if mouse is not over a slot */
-		if (slot == null)
-			return;
-
-		/** - MouseTweaks' wheel tweak drives plain clicks, so it is the only one of the three that also
-		 *    runs on a server; the other two edit stacks directly and stay in singleplayer. The wheel is
-		 *    only read when one of them could act on it, so nothing else on screen loses its scroll. */
+		/** - inventoryTransferScroll drives plain clicks so it also works on a server; the other two
+		 *    edit stacks directly and stay in singleplayer. The wheel is only read when one of them
+		 *    could act, so nothing else on screen loses its scroll. */
 		boolean localScrollAvailable = !minecraft.world.isRemote
 			&& (Config.INVENTORY.scroll.enableScrollWheelTweaks || Config.INVENTORY.scroll.priorityRoutedScroll);
 
@@ -577,9 +406,8 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					&& (isLeftClickDragStarted == false)
 					&& (isRightClickDragStarted == false)
 			) {
-				/** - Glass Inventory Tweaks' priority-routed scroll takes the notch first, then
-				 *    MouseTweaks' between-inventory wheel, then InventoryTweaks' cursor/slot transfer,
-				 *    each only if the one before it declined. */
+				/** - Priority-routed scroll first, then the between-inventory wheel, then cursor/slot
+				 *    transfer, each only if the one before it declined. */
 				boolean handled = localScrollAvailable
 					&& Config.INVENTORY.scroll.priorityRoutedScroll
 					&& PriorityShiftClick.handleScroll(handler, slot);
@@ -654,7 +482,6 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		   || (null != slotItemToExamine)
 		   )
 		{
-			//boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
 			boolean transferAllowed = true;
 			float numberOfTurns = (float)wheelDegrees / 120.0f;
 			int cursorStackAmount = 0;
@@ -697,19 +524,6 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			if (transferAllowed) {
 				retrotweaks$scrollCursorSlotTransfer(numberOfTurns, cursorStackAmount, slotStackAmount, itemBeingTransfered);
 			}
-//			if (isShiftKeyDown) {
-//				if (Config.ScrollWheelConfig.shiftScrollWheelBehavior) {
-//					retrotweaks$scrollInventoryTransfer(numberOfTurns, cursorStackAmount, slotStackAmount, itemBeingTransfered);
-//				} else {
-//					retrotweaks$scrollCursorSlotTransfer(numberOfTurns, cursorStackAmount, slotStackAmount, itemBeingTransfered);
-//				}
-//			} else {
-//				if (Config.ScrollWheelConfig.scrollWheelBehavior) {
-//					retrotweaks$scrollCursorSlotTransfer(numberOfTurns, cursorStackAmount, slotStackAmount, itemBeingTransfered);
-//				} else {
-//					retrotweaks$scrollInventoryTransfer(numberOfTurns, cursorStackAmount, slotStackAmount, itemBeingTransfered);
-//				}
-//			}
 		}
 	}
 
@@ -718,105 +532,26 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			numTurns *= -1;
 		}
 
-		if (0 > numTurns) {
-			/** - Transfer items to slot from cursor */
-			if (0 != cursorAmount) {
-				for (int turnIndex = 0; turnIndex < abs(numTurns); turnIndex++) {
-					if (slotAmount != transferItem.getMaxCount()) {
-						if (0 == (cursorAmount - 1)) {
-							minecraft.player.inventory.setCursorStack(null);
-						} else {
-							minecraft.player.inventory.setCursorStack(new ItemStack(transferItem.itemId, (cursorAmount - 1), transferItem.getDamage()));
-						}
-						slot.setStack(new ItemStack(transferItem.itemId, (slotAmount + 1), transferItem.getDamage()));
-					}
-				}
-			}
-		} else {
-			/** - Transfer items to cursor from slot */
-			if (0 != slotAmount) {
-				for (int turnIndex = 0; turnIndex < abs(numTurns); turnIndex++) {
-					if (cursorAmount != transferItem.getMaxCount()) {
-						if (0 == (slotAmount - 1)) {
-							slot.setStack(null);
-						} else {
-							slot.setStack(new ItemStack(transferItem.itemId, (slotAmount - 1), transferItem.getDamage()));
-						}
-						minecraft.player.inventory.setCursorStack(new ItemStack(transferItem.itemId, (cursorAmount + 1), transferItem.getDamage()));
-					}
-				}
-			}
+		// One item per wheel notch, towards the slot (negative) or the cursor.
+		boolean toSlot = 0 > numTurns;
+		int max = transferItem.getMaxCount();
+		for (int turnIndex = 0; turnIndex < abs(numTurns); turnIndex++) {
+			if (toSlot ? (0 == cursorAmount || slotAmount >= max) : (0 == slotAmount || cursorAmount >= max)) break;
+			cursorAmount += toSlot ? -1 : 1;
+			slotAmount += toSlot ? 1 : -1;
 		}
+		minecraft.player.inventory.setCursorStack(0 == cursorAmount ? null
+			: new ItemStack(transferItem.itemId, cursorAmount, transferItem.getDamage()));
+		slot.setStack(0 == slotAmount ? null
+			: new ItemStack(transferItem.itemId, slotAmount, transferItem.getDamage()));
 	}
 
-//	@Unique private void retrotweaks$scrollInventoryTransfer(float numTurns, int cursorAmount, int slotAmount, ItemInstance transferItem) {
-//		int itemsLeftToAdd = 0;
-//
-//		if (Config.ScrollWheelConfig.invertScrollInventoryDirection) {
-//			numTurns *= -1;
-//		}
-//
-//		if (minecraft.player.handler == minecraft.player.playerContainer) {
-//			System.out.println("Only one container exists");
-//		}
-//
-//		if (0 > numTurns) {
-//			/** - Transfer items out of slot */
-//			if (0 != slotAmount) {
-//				for (int containerIndex = 0; containerIndex < minecraft.player.handler.slots.lastIndexOf(Slot) - 1; containerIndex++) {
-//					Slot curSlot = (Slot)minecraft.player.playerContainer.slots.get(containerIndex);
-////					ItemInstance curSlotItem = curSlot.getItem();
-////					int curSlotAmount = (null != curSlotItem) ? curSlotItem.count : 0;
-////
-////					if (  (null == curSlotItem)
-////					   || (  (curSlotItem.isDamageAndIDIdentical(transferItem))
-////					      && (curSlotAmount != transferItem.getMaxStackSize())
-////					      )
-////					) {
-////						while (  (itemsLeftToAdd < abs(numTurns))
-////						      && (curSlotAmount != transferItem.getMaxStackSize())
-////					    ) {
-////							if (0 == (slotAmount - 1)) {
-////								slot.setStack(null);
-////							} else {
-////								slot.setStack(new ItemInstance(transferItem.itemId, (slotAmount - 1), transferItem.getDamage()));
-////							}
-////
-////							curSlot.setStack(new ItemInstance(transferItem.itemId, (curSlotAmount + 1), transferItem.getDamage()));
-////
-////							curSlotItem = curSlot.getItem();
-////							curSlotAmount = (null != curSlotItem) ? curSlotItem.count : 0;
-////							itemsLeftToAdd++;
-////						}
-////
-////						if (itemsLeftToAdd == numTurns) {
-////							return;
-////						}
-////					}
-//				}
-//			}
-//		} else {
-//			/** - Transfer items into slot */
-//			boolean itemExistsInContainer = true;
-//			if (itemExistsInContainer) {
-////				for (int turnIndex = 0; turnIndex < abs(numTurns); turnIndex++) {
-////				}
-//				System.out.println("Scroll up");
-//				Slot slotToModify = (Slot)minecraft.player.handler.slots.get(0);
-//
-//				slotToModify.setStack(new ItemInstance(transferItem.itemId, 7, transferItem.getDamage()));
-//			}
-//		}
-//	}
-
-	@Unique private boolean retrotweaks$handleRightClick(int mouseX, int mouseY, Slot clickedSlot) {
-		/** - Get held item */
+	@Unique private boolean retrotweaks$handleRightClick(Slot clickedSlot) {
 		ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
 
 		/** - Handle Right-click if an item is held */
 		if (null != cursorStack) {
 
-			/** - Ensure a slot was clicked */
 			if (null != clickedSlot) {
 
 				/** - Record how many items are in the slot */
@@ -832,25 +567,23 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					rightClickExistingAmount.add(0);
 				}
 
-				/** - Begin Right-click + Drag */
 				if (cursorStack != null && rightClickPersistentStack == null && isRightClickDragStarted == false) {
 					rightClickPersistentStack = cursorStack;
 					rightClickItemAmount = rightClickPersistentStack.count;
 					isRightClickDragStarted = true;
 				}
 
-				/** - Handle initial Right-click */
 				lastRMBSlotId = clickedSlot.id;
 				lastRMBSlot = clickedSlot;
 				if (Config.INVENTORY.drag.rmbPreferShiftClick) {
-					boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 1, isShiftKeyDown, this.minecraft.player);
+					boolean isShiftKeyDown = retrotweaks$shiftDown();
+					retrotweaks$click(clickedSlot.id, 1, isShiftKeyDown);
 
 					if (isShiftKeyDown) {
 						retrotweaks$resetRightClickDragVariables();
 					}
 				} else {
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 1, false, this.minecraft.player);
+					retrotweaks$click(clickedSlot.id, 1, false);
 				}
 
 				return true;
@@ -865,9 +598,8 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
 
 			if (null != cursorStack ) {
-				/** - Distribute one item to the slot */
 				lastRMBSlotId = slot.id;
-				this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 1, false, this.minecraft.player);
+				retrotweaks$click(slot.id, 1, false);
 			}
 		}
 	}
@@ -877,11 +609,9 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		if (slot.id != lastRMBSlotId) {
 			if (0 == rightClickHoveredSlots.size())
 			{
-				/** - Add slot to item distribution */
 				rightClickHoveredSlots.add(lastRMBSlot);
 			}
 
-			/** - Add slot to item distribution */
 			rightClickHoveredSlots.add(slot);
 
 			/** - Record how many items are in the slot */
@@ -893,31 +623,20 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 				rightClickExistingAmount.add(0);
 			}
 
-			/** - Distribute one item to the slot */
 			lastRMBSlotId = slot.id;
-			this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 1, false, this.minecraft.player);
+			retrotweaks$click(slot.id, 1, false);
 		}
 	}
 
 	@Unique private boolean retrotweaks$cancelRightClickDrag(boolean isClientOnServer)
 	{
-		/** - Cancel Right-click + Drag */
 		if (isRightClickDragStarted) {
 			if (rightClickHoveredSlots.size() > 1) {
 				/** - Slots cannot return to normal on a server */
 				if (!isClientOnServer) {
-					/** - Return all slots to normal */
-					minecraft.player.inventory.setCursorStack(new ItemStack(rightClickPersistentStack.itemId, rightClickItemAmount, rightClickPersistentStack.getDamage()));
-					for (int leftClickHoveredSlotsIndex = 0; leftClickHoveredSlotsIndex < rightClickHoveredSlots.size(); leftClickHoveredSlotsIndex++) {
-						if (0 != rightClickExistingAmount.get(leftClickHoveredSlotsIndex)) {
-							rightClickHoveredSlots.get(leftClickHoveredSlotsIndex).setStack(new ItemStack(rightClickPersistentStack.itemId, rightClickExistingAmount.get(leftClickHoveredSlotsIndex), rightClickPersistentStack.getDamage()));
-						} else {
-							rightClickHoveredSlots.get(leftClickHoveredSlotsIndex).setStack(null);
-						}
-					}
+					retrotweaks$restoreSlots(rightClickPersistentStack, rightClickItemAmount, rightClickHoveredSlots, rightClickExistingAmount);
 				}
 
-				/** - Reset Right-click + Drag variables and exit function */
 				retrotweaks$resetRightClickDragVariables();
 
 				return true;
@@ -925,6 +644,29 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		}
 
 		return false;
+	}
+
+	/** Singleplayer only: puts the dragged stack back on the cursor and every crossed slot back to its pre-drag count. */
+	@Unique private void retrotweaks$restoreSlots(ItemStack stack, int cursorAmount, List<Slot> slots, List<Integer> existingAmounts) {
+		minecraft.player.inventory.setCursorStack(new ItemStack(stack.itemId, cursorAmount, stack.getDamage()));
+		for (int index = 0; index < slots.size(); index++) {
+			int existing = existingAmounts.get(index);
+			slots.get(index).setStack(0 != existing ? new ItemStack(stack.itemId, existing, stack.getDamage()) : null);
+		}
+	}
+
+	/** On a server slots cannot be set directly, so pick the distributed items back up with clicks (all but the newest slot). */
+	@Unique private void retrotweaks$collectLeftDragOnServer() {
+		for (int index = 0; index < (leftClickHoveredSlots.size() - 1); index++) {
+			Slot hovered = leftClickHoveredSlots.get(index);
+			ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
+			if (hovered.hasStack() && leftClickHoveredSlots.size() > 1) {
+				if (cursorStack != null) {
+					retrotweaks$click(hovered.id, 0, false);
+				}
+				retrotweaks$click(hovered.id, 0, false);
+			}
+		}
 	}
 
 	@Unique private void retrotweaks$resetRightClickDragVariables()
@@ -937,7 +679,6 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	}
 
 	@Unique private boolean retrotweaks$handleLeftClickWithItem(ItemStack cursorStack, Slot clickedSlot, boolean isClientOnServer) {
-		/** - Ensure a slot was clicked */
 		if (null != clickedSlot) {
 
 			/** - Record how many items are in the slot and how many items are needed to fill the slot */
@@ -962,19 +703,17 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 				leftClickExistingAmount.add(0);
 			}
 
-			/** - Begin Left-click + Drag */
 			if (cursorStack != null && leftClickPersistentStack == null && isLeftClickDragStarted == false) {
 				leftClickPersistentStack = cursorStack;
 				leftClickItemAmount = leftClickPersistentStack.count;
 				isLeftClickDragStarted = true;
 			}
 
-			/** - Handle initial Left-click */
 			lastLMBSlotId = clickedSlot.id;
 			lastLMBSlot = clickedSlot;
 			if (Config.INVENTORY.drag.lmbPreferShiftClick) {
-				boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-				this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 0, isShiftKeyDown, this.minecraft.player);
+				boolean isShiftKeyDown = retrotweaks$shiftDown();
+				retrotweaks$click(clickedSlot.id, 0, isShiftKeyDown);
 
 				if (isShiftKeyDown) {
 					retrotweaks$resetLeftClickDragVariables();
@@ -982,7 +721,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					isLeftClickDragMouseTweaksStarted = true;
 				}
 			} else {
-				this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 0, false, this.minecraft.player);
+				retrotweaks$click(clickedSlot.id, 0, false);
 			}
 
 			return true;
@@ -992,12 +731,11 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	}
 
 	/**
-	 * Ported from Glass Inventory Tweaks' shift-click gate, scoped down to the screens vanilla and
-	 * RetroTweaks' own {@code quickMove}/shift-click features do not already handle correctly:
-	 * {@link PlayerScreenHandler} keeps its own armor routing ({@code retrotweaks$handleShiftClickIntoArmorSlots}),
-	 * and {@link DispenserScreenHandler} keeps the "server must run RetroTweaks too" gate on
-	 * {@code multiplayerShiftClickDispensers} - Glass Inventory Tweaks' router drives plain clicks
-	 * that need no server-side support at all, and would silently bypass that gate.
+	 * Glass Inventory Tweaks' shift-click gate, minus the screens that route shift-clicks themselves:
+	 * {@link PlayerScreenHandler} (armor routing above), {@link DispenserScreenHandler} (the router's
+	 * plain clicks would bypass the server-side {@code multiplayerShiftClickDispensers} gate), and the
+	 * creative screen (no OTHER container to route to; {@code CreativeScreenHandler.quickMove} owns its
+	 * shift-click).
 	 */
 	@Unique private boolean retrotweaks$isPriorityShiftClickEligible(Slot clickedSlot) {
 		return clickedSlot != null
@@ -1005,28 +743,15 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			&& !(clickedSlot instanceof CraftingResultSlot)
 			&& !(handler instanceof PlayerScreenHandler)
 			&& !(handler instanceof DispenserScreenHandler)
-			// Same reason as the two above: priority routing decides which OTHER container a stack
-			// should land in, and the creative screen has none. Its own shift-click already means two
-			// specific things - destroy the stack on an item tab, move it between hotbar and storage on
-			// the inventory tab - and both are in CreativeScreenHandler.quickMove, which is exactly
-			// where a plain shift-click ends up once this declines to intercept it.
-			&& !(handler instanceof com.periut.retroapi.gamemode.screen.CreativeScreenHandler)
-			&& (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
+			&& !(handler instanceof CreativeScreenHandler)
+			&& retrotweaks$shiftDown();
 	}
 
 	@Unique private boolean retrotweaks$handleLeftClickWithoutItem(Slot clickedSlot) {
-		/** - Ensure a slot was clicked; the MouseTweaks drag state is already armed by
-		 *    retrotweaks$beginLeftClickDragMouseTweaks */
-		if (clickedSlot != null) {
-			boolean isShiftKeyDown = (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT));
-
-			/** - Handle initial Left-click */
-			this.minecraft.interactionManager.clickSlot(this.handler.syncId, clickedSlot.id, 0, isShiftKeyDown, this.minecraft.player);
-
-			return true;
-		}
-
-		return false;
+		/** - The MouseTweaks drag state is already armed by retrotweaks$beginLeftClickDragMouseTweaks */
+		if (clickedSlot == null) return false;
+		retrotweaks$click(clickedSlot.id, 0, retrotweaks$shiftDown());
+		return true;
 	}
 
 	@Unique private void retrotweaks$handleLeftClickDragMouseTweaks() {
@@ -1040,7 +765,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 				{
 					if (slotItemToExamine.isItemEqual(leftClickMouseTweaksPersistentStack))
 					{
-						if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT)) {
+						if (retrotweaks$shiftDown()) {
 							if (Config.INVENTORY.drag.lmbDragShiftClickHeld)
 							{
 								retrotweaks$dragShiftClick();
@@ -1050,21 +775,19 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 								ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
 
 								if (cursorStack == null) {
-									/** - Pick up items from slot */
-									this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+									retrotweaks$click(slot.id, 0, false);
 								} else if (cursorStack.count < leftClickMouseTweaksPersistentStack.getMaxCount()) {
 									int amountAbleToPickUp = leftClickMouseTweaksPersistentStack.getMaxCount() - cursorStack.count;
 									int amountInSlot = slotItemToExamine.count;
 
-									/** - Pick up items from slot */
 									if (amountInSlot <= amountAbleToPickUp) {
-										this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
-										this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+										retrotweaks$click(slot.id, 0, false);
+										retrotweaks$click(slot.id, 0, false);
 									} else if (cursorStack.count == leftClickMouseTweaksPersistentStack.getMaxCount()) {
 										slot.setStack(new ItemStack(leftClickMouseTweaksPersistentStack.itemId, cursorStack.count, leftClickMouseTweaksPersistentStack.getDamage()));
 										minecraft.player.inventory.setCursorStack(new ItemStack(leftClickMouseTweaksPersistentStack.itemId, amountInSlot, leftClickMouseTweaksPersistentStack.getDamage()));
 									} else {
-										this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+										retrotweaks$click(slot.id, 0, false);
 
 										slotItemToExamine = slot.getStack();
 										cursorStack = minecraft.player.inventory.getCursorStack();
@@ -1077,11 +800,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 							}
 						}
 					}
-				} else if (  (Config.INVENTORY.drag.lmbDragShiftClickAny)
-						  && (  (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT))
-						     || (Keyboard.isKeyDown(Keyboard.KEY_RSHIFT))
-				             )
-				) {
+				} else if (Config.INVENTORY.drag.lmbDragShiftClickAny && retrotweaks$shiftDown()) {
 					retrotweaks$dragShiftClick();
 				}
 			}
@@ -1089,15 +808,14 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	}
 
 	/**
-	 * Shift-click the slot the drag has just entered, routed the same way the first click of the drag
-	 * was - otherwise a shift-drag across a chest would scatter items into the main inventory while a
-	 * plain shift-click on the same slot puts them in the hotbar.
+	 * Shift-click the slot the drag just entered, routed like the drag's first click so a shift-drag
+	 * and a plain shift-click send items to the same place.
 	 */
 	@Unique private void retrotweaks$dragShiftClick() {
 		if (Config.INVENTORY.modern.prioritySlotShiftClick && retrotweaks$isPriorityShiftClickEligible(slot)) {
 			PriorityShiftClick.shiftClick(slot, handler);
 		} else {
-			this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, true, this.minecraft.player);
+			retrotweaks$click(slot.id, 0, true);
 		}
 	}
 
@@ -1107,7 +825,6 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		if (!leftClickHoveredSlots.contains(slot)) {
 			ItemStack slotItemToExamine = slot.getStack();
 
-			/** - Check if client is on a server */
 			boolean isClientOnServer = minecraft.world.isRemote;
 
 			/** - Do nothing if slot item does not match held item */
@@ -1131,11 +848,9 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			if (slot.id != lastLMBSlotId) {
 				if (leftClickHoveredSlots.isEmpty())
 				{
-					/** - Add slot to item distribution */
 					leftClickHoveredSlots.add(lastLMBSlot);
 				}
 
-				/** - Add slot to item distribution */
 				leftClickHoveredSlots.add(slot);
 
 				/** - Record how many items are in the slot and how many items are needed to fill the slot */
@@ -1152,7 +867,6 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 				/** - Slots cannot return to normal on a server */
 				List<Integer> leftClickAmountToFill = new ArrayList<>();
 				if (!isClientOnServer) {
-					/** - Return all slots to normal */
 					minecraft.player.inventory.setCursorStack(new ItemStack(leftClickPersistentStack.itemId, leftClickItemAmount, leftClickPersistentStack.getDamage()));
 					for (int leftClickHoveredSlotsIndex = 0; leftClickHoveredSlotsIndex < leftClickHoveredSlots.size(); leftClickHoveredSlotsIndex++) {
 						leftClickAmountToFill.add(leftClickAmountToFillPersistent.get(leftClickHoveredSlotsIndex));
@@ -1183,7 +897,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 									if (0 != leftClickAmountToFill.get(slotsToCheckIndex) && leftClickAmountToFill.get(slotsToCheckIndex) < itemsPerSlot) {
 										/** - Just fill the slot and return */
 										for (int fillTheAmountIndex = 0; fillTheAmountIndex < leftClickAmountToFill.get(slotsToCheckIndex); fillTheAmountIndex++) {
-											this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(slotsToCheckIndex).id, 1, false, this.minecraft.player);
+											retrotweaks$click(leftClickHoveredSlots.get(slotsToCheckIndex).id, 1, false);
 										}
 
 										leftClickRemainingItemAmount = leftClickRemainingItemAmount - leftClickAmountToFill.get(slotsToCheckIndex);
@@ -1196,34 +910,15 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 						}
 					} while (rerunLoop && 0 < numberOfSlotsRemainingToFill);
 				} else {
-					/** - Return slots to normal on when client is on a server */
-					for (int leftClickHoveredSlotsIndex = 0; leftClickHoveredSlotsIndex < (leftClickHoveredSlots.size() - 1); leftClickHoveredSlotsIndex++)
-					{
-						ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
-						if (leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).hasStack() && leftClickHoveredSlots.size() > 1)
-						{
-							if (cursorStack != null)
-							{
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).id, 0, false, this.minecraft.player);
-							}
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).id, 0, false, this.minecraft.player);
-						}
-					}
+					retrotweaks$collectLeftDragOnServer();
 				}
 
 				/** - Distribute remaining items evenly over remaining slots that were not already filled to max stack size */
+				List<Integer> amountToFill = isClientOnServer ? leftClickAmountToFillPersistent : leftClickAmountToFill;
 				for (int distributeSlotsIndex = 0; distributeSlotsIndex < leftClickHoveredSlots.size(); distributeSlotsIndex++) {
-					if (isClientOnServer) {
-						if (0 != leftClickAmountToFillPersistent.get(distributeSlotsIndex)) {
-							for (int addSlotIndex = 0; addSlotIndex < itemsPerSlot; addSlotIndex++) {
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(distributeSlotsIndex).id, 1, false, this.minecraft.player);
-							}
-						}
-					} else {
-						if (0 != leftClickAmountToFill.get(distributeSlotsIndex)) {
-							for (int addSlotIndex = 0; addSlotIndex < itemsPerSlot; addSlotIndex++) {
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(distributeSlotsIndex).id, 1, false, this.minecraft.player);
-							}
+					if (0 != amountToFill.get(distributeSlotsIndex)) {
+						for (int addSlotIndex = 0; addSlotIndex < itemsPerSlot; addSlotIndex++) {
+							retrotweaks$click(leftClickHoveredSlots.get(distributeSlotsIndex).id, 1, false);
 						}
 					}
 				}
@@ -1235,39 +930,16 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 	@Unique private boolean retrotweaks$cancelLeftClickDrag(boolean isClientOnServer)
 	{
-		/** - Cancel Left-click + Drag */
 		if (isLeftClickDragStarted) {
 			if (leftClickHoveredSlots.size() > 1) {
-				/** - Check if client is running on a server or not */
 				if (!isClientOnServer) {
-					/** - Return all slots to normal */
-					minecraft.player.inventory.setCursorStack(new ItemStack(leftClickPersistentStack.itemId, leftClickItemAmount, leftClickPersistentStack.getDamage()));
-					for (int leftClickHoveredSlotsIndex = 0; leftClickHoveredSlotsIndex < leftClickHoveredSlots.size(); leftClickHoveredSlotsIndex++) {
-						if (0 != leftClickExistingAmount.get(leftClickHoveredSlotsIndex)) {
-							leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).setStack(new ItemStack(leftClickPersistentStack.itemId, leftClickExistingAmount.get(leftClickHoveredSlotsIndex), leftClickPersistentStack.getDamage()));
-						} else {
-							leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).setStack(null);
-						}
-					}
+					retrotweaks$restoreSlots(leftClickPersistentStack, leftClickItemAmount, leftClickHoveredSlots, leftClickExistingAmount);
 				} else {
-					/** - Return slots to normal on when client is on a server */
-					for (int leftClickHoveredSlotsIndex = 0; leftClickHoveredSlotsIndex < (leftClickHoveredSlots.size() - 1); leftClickHoveredSlotsIndex++)
-					{
-						ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
-						if (leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).hasStack() && leftClickHoveredSlots.size() > 1)
-						{
-							if (cursorStack != null)
-							{
-								this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).id, 0, false, this.minecraft.player);
-							}
-							this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).id, 0, false, this.minecraft.player);
-						}
-					}
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get((leftClickHoveredSlots.size() - 1)).id, 0, false, this.minecraft.player);
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, leftClickHoveredSlots.get((leftClickHoveredSlots.size() - 1)).id, 0, false, this.minecraft.player);
+					retrotweaks$collectLeftDragOnServer();
+					retrotweaks$click(leftClickHoveredSlots.get((leftClickHoveredSlots.size() - 1)).id, 0, false);
+					retrotweaks$click(leftClickHoveredSlots.get((leftClickHoveredSlots.size() - 1)).id, 0, false);
 				}
 
-				/** - Reset Left-click + Drag variables and exit function */
 				retrotweaks$resetLeftClickDragVariables();
 				return true;
 			}
@@ -1314,11 +986,8 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		}
 	}
 
-	// Glass Inventory Tweaks also drew a preview stack over every slot the drag had crossed, because
-	// its own drag holds the items on the cursor until the button comes up. RetroTweaks inherited
-	// InventoryTweaks' drag instead, which clicks the items into the slots as it goes and rebuilds the
-	// whole split each time the drag reaches a new slot - so the counts on screen are the real ones
-	// already, and a preview on top of them only ever showed double.
+	// No drag preview stacks (unlike Glass Inventory Tweaks): this drag clicks items into the slots as
+	// it goes, so the on-screen counts are already real and a preview would show double.
 
 	@Inject(method = "keyPressed", at = @At("RETURN"))
 	private void retrotweaks$keyPressed(char character, int keyCode, CallbackInfo ci) {
@@ -1333,29 +1002,26 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					return;
 				}
 
-				this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+				retrotweaks$click(slot.id, 0, false);
 				if (Config.INVENTORY.modern.ctrlDropWholeStack) {
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, -999, Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) ? 0 : 1, false, this.minecraft.player);
+					retrotweaks$click(-999, Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) ? 0 : 1, false);
 				} else {
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, -999, 1, false, this.minecraft.player);
+					retrotweaks$click(-999, 1, false);
 				}
-				this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+				retrotweaks$click(slot.id, 0, false);
 			}
 		}
 
 		if (Config.INVENTORY.modern.numberKeyHotbarSwap) {
-			// UniTweaks remaps the hotbar keys to its own keybinds; without it the vanilla number
-			// key codes arrive unchanged and need no translation.
-
 			if (keyCode >= Keyboard.KEY_1 && keyCode <= Keyboard.KEY_9) {
 				if (  (null != this.handler.slots)
 				   && (10 <= this.handler.slots.size())
 				) {
 					if (this.minecraft.player.inventory.getCursorStack() == null) {
-						this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+						retrotweaks$click(slot.id, 0, false);
 					}
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, (this.handler.slots.size() - 10) + keyCode - 1, 0, false, this.minecraft.player);
-					this.minecraft.interactionManager.clickSlot(this.handler.syncId, slot.id, 0, false, this.minecraft.player);
+					retrotweaks$click((this.handler.slots.size() - 10) + keyCode - 1, 0, false);
+					retrotweaks$click(slot.id, 0, false);
 				}
 			}
 		}

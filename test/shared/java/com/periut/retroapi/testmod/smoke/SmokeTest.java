@@ -82,6 +82,7 @@ public final class SmokeTest {
 		ok &= check(log, "blockEntitySyncHookLive", () -> hookApplied(
 			net.minecraft.entity.player.ServerPlayerEntity.class, "retroapi$syncBlockEntity"));
 		ok &= check(log, "worldCommands", WorldCommandSmoke::commands);
+		ok &= check(log, "legacyCommands", WorldCommandSmoke::legacyCommands);
 		ok &= check(log, "giveResolution", WorldCommandSmoke::giveResolution);
 		ok &= check(log, "commandBlocks", WorldCommandSmoke::commandBlocks);
 		finish("server", ok, log);
@@ -101,7 +102,52 @@ public final class SmokeTest {
 		ok &= check(log, "gameRules", SmokeTest::gameRulesCheck);
 		ok &= check(log, "gameModes", SmokeTest::gameModesCheck);
 		ok &= check(log, "itemGroups", SmokeTest::itemGroupsCheck);
+		ok &= check(log, "modRecipesSurvive", SmokeTest::modRecipesCheck);
+		ok &= check(log, "oslRegistration", SmokeTest::oslRegistrationCheck);
 		return ok;
+	}
+
+	/**
+	 * RetroTweaks rebuilds the recipe tables from vanilla whenever its config is loaded or saved, which
+	 * happens after mods have registered; issue #1 was that rebuild dropping every mod recipe.
+	 */
+	/** Content registered through OSL's own block/item API ends up registered with RetroAPI. */
+	private static void oslRegistrationCheck() {
+		net.minecraft.block.Block block = com.periut.retroapi.testmod.OslContent.BLOCK;
+		net.minecraft.item.Item item = com.periut.retroapi.testmod.OslContent.ITEM;
+		if (block == null || item == null) throw new IllegalStateException("OSL's register events never fired");
+		if (com.periut.retroapi.registry.RetroRegistry.getBlockById(net.ornithemc.osl.core.api.util.NamespacedIdentifiers.from("retroapi_test", "osl_block")) == null) {
+			throw new IllegalStateException("the OSL block is not in RetroAPI's registry");
+		}
+		if (com.periut.retroapi.registry.RetroRegistry.getItemById(net.ornithemc.osl.core.api.util.NamespacedIdentifiers.from("retroapi_test", "osl_item")) == null) {
+			throw new IllegalStateException("the OSL item is not in RetroAPI's registry");
+		}
+		if (net.minecraft.block.Block.BLOCKS[block.id] != block) {
+			throw new IllegalStateException("the OSL block is not at its own id " + block.id);
+		}
+		// StationAPI keeps block items on ids of their own.
+		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi")
+			&& !(net.minecraft.item.Item.ITEMS[block.id] instanceof net.minecraft.item.BlockItem)) {
+			throw new IllegalStateException("the OSL block has no block item at id " + block.id);
+		}
+		if (net.minecraft.item.Item.ITEMS[item.id] != item) {
+			throw new IllegalStateException("the OSL item is not at its own id " + item.id);
+		}
+	}
+
+	private static void modRecipesCheck() {
+		boolean crafting = false;
+		for (Object recipe : net.minecraft.recipe.CraftingRecipeManager.getInstance().getRecipes()) {
+			net.minecraft.item.ItemStack out = ((net.minecraft.recipe.CraftingRecipe) recipe).getOutput();
+			crafting |= out != null && out.getItem() == TestMod.TEST_ITEM;
+		}
+		if (!crafting) {
+			throw new IllegalStateException("the test mod's TEST_ITEM crafting recipe is gone from "
+				+ net.minecraft.recipe.CraftingRecipeManager.getInstance().getRecipes().size() + " recipes");
+		}
+		if (net.minecraft.recipe.SmeltingRecipeManager.getInstance().craft(TestMod.TEST_ITEM.id) == null) {
+			throw new IllegalStateException("the test mod's TEST_ITEM smelting recipe is gone");
+		}
 	}
 
 	// --- checks -------------------------------------------------------------------------------------
@@ -439,8 +485,7 @@ public final class SmokeTest {
 	private static void blockEntitySyncCheck() {
 		// The wire form is NBT, and vanilla's writeNbt refuses to write an unregistered class at all, so
 		// sync is only ever available to a block entity that went through RetroBlockEntities.register.
-		com.periut.retroapi.register.blockentity.RetroBlockEntities.register(
-			"retroapi_test:smoke_sync", SyncedTestBlockEntity.class);
+		// (TestMod registers it at init: with OSL's block-entity registry present, later is too late.)
 		SyncedTestBlockEntity source = new SyncedTestBlockEntity();
 		source.x = 12;
 		source.y = 70;
@@ -603,10 +648,13 @@ public final class SmokeTest {
 	}
 
 	/** A block entity that opts into RetroAPI sync and carries one value across the wire. */
-	private static final class SyncedTestBlockEntity extends net.minecraft.block.entity.BlockEntity
+	public static final class SyncedTestBlockEntity extends net.minecraft.block.entity.BlockEntity
 			implements com.periut.retroapi.register.blockentity.RetroSyncedBlockEntity {
 		int counter;
 		boolean synced;
+
+		// Public no-arg constructor: what vanilla needs to load one from disk, and OSL checks up front.
+		public SyncedTestBlockEntity() {}
 
 		@Override
 		public void writeNbt(net.minecraft.nbt.NbtCompound nbt) {

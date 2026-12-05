@@ -6,12 +6,9 @@ import net.fabricmc.api.Environment;
 import java.util.List;
 
 /**
- * "Are you sure?" for the one action on these screens that destroys work: restoring defaults.
- *
- * <p>Every other control here is its own undo - click the checkbox again, pick the old value back out
- * of the dropdown. Defaults is not: it can wipe a whole page, and at the top level every page at once,
- * with a single click on a button that sits right next to Done. So it asks first, and the question
- * names exactly how much is about to go.
+ * "Are you sure?" for the one action on these screens that destroys work: restoring defaults. Every
+ * other control is its own undo; Defaults can wipe a whole page (or every page) in one click on a
+ * button right next to Done, so it asks first and names how much is about to go.
  */
 @Environment(EnvType.CLIENT)
 public final class ConfirmPopup extends Popup {

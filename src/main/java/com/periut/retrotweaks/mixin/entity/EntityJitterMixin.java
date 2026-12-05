@@ -17,8 +17,8 @@ import org.spongepowered.asm.mixin.injection.At;
  * Stops other players' and mobs' positions being overwritten by the client's own physics, which is
  * what makes them jitter in multiplayer. Originally by calmilamsy, via UniTweaks.
  *
- * <p>The client should simply draw where the server says an entity is. Letting client-side movement
- * write the position too means the two fight every tick.
+ * <p>The client should draw where the server says an entity is; client-side movement writing the
+ * position too makes the two fight every tick.
  */
 @Mixin(Entity.class)
 public class EntityJitterMixin {

@@ -1,0 +1,91 @@
+// Shared by every project in the build; applied right after the loom + ploceus plugins.
+
+ploceus {
+	setIntermediaryGeneration(2)
+}
+
+repositories {
+	maven { url = "https://matthewperiut.github.io/repository" }
+	exclusiveContent {
+		forRepository {
+			maven { name = "Modrinth"; url = "https://api.modrinth.com/maven" }
+		}
+		filter { includeGroup "maven.modrinth" }
+	}
+	// Jitpack before Glass: StationAPI's transitive Simple-Yaml resolves to different coordinates otherwise.
+	maven { name = 'Jitpack'; url = 'https://jitpack.io' } // StationAPI's UnsafeEvents event bus
+	maven { name = 'Glass Releases'; url = "https://maven.glass-launcher.net/releases" }
+	maven { name = 'Glass Snapshots'; url = "https://maven.glass-launcher.net/snapshots" }
+	maven { name = 'Glass Babric'; url = "https://maven.glass-launcher.net/babric" }
+	maven { name = 'Ornithe Releases'; url = 'https://maven.ornithemc.net/releases' } // gen2 OSL
+	// Loom >= 1.17 claims the whole org.lwjgl group for Mojang's libraries repo, which mirrors LWJGL
+	// 3.4.0 only for the platforms Minecraft itself ships. retrodragon also wants
+	// natives-linux-arm64, which only exists on Central, so claim the group for Central too.
+	// Without it a project cannot even be configured.
+	exclusiveContent {
+		forRepository { mavenCentral() }
+		filter { includeGroup('org.lwjgl') }
+	}
+	mavenCentral()
+	mavenLocal()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+	modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+
+	// ORDER MATTERS (ploceus >= 1.17): these six must come BEFORE `mappings`. Ploceus resolves them
+	// when ploceus.mappings(...) is evaluated; declared after it they are still empty and the game jar
+	// is silently remapped with NO inner classes. Everything nested gets flattened into
+	// net/minecraft/unmapped/, splitting packages that must stay whole, and beta's bundled argo then
+	// throws IllegalAccessError (argo.jdom.JsonFieldBuilder) on any launch where a stats file exists.
+	clientExceptions ploceus.raven(rootProject.client_raven_build, 'client')
+	serverExceptions ploceus.raven(rootProject.server_raven_build, 'server')
+	clientSignatures ploceus.sparrow(rootProject.client_sparrow_build, 'client')
+	serverSignatures ploceus.sparrow(rootProject.server_sparrow_build, 'server')
+	clientNests "net.glasslauncher:biny-nests:b1.7.3-client+build.${rootProject.client_nests_build}"
+	serverNests "net.glasslauncher:biny-nests:b1.7.3-server+build.${rootProject.server_nests_build}"
+
+	mappings ploceus.mappings("net.glasslauncher:biny-ornithe:b1.7.3+build.${rootProject.biny_mappings}:mergedv2")
+
+	ploceus.dependOsl(rootProject.osl_version)
+	// Named explicitly: dependOsl resolves modules through Ornithe's metadata, and when OSL core
+	// gained Minecraft-ranged versions upstream it started silently leaving core out.
+	modImplementation "net.ornithemc.osl-gen2:core:${rootProject.osl_core_version}"
+
+	// retrodragon brings LWJGL 3, which would clash with vanilla Minecraft's LWJGL 2 API, so keep it
+	// off the compile classpath. Do not swap it for starac: starac's MinecraftMixin redirects a
+	// `noCanvas` target that does not exist on Fabric's applet launch path (macOS uses it), a hard
+	// mixin failure that reaches consumers transitively.
+	modRuntimeOnly "com.periut:retrodragon:${rootProject.retrodragon_version}"
+}
+
+// Exclude the Legacy Fabric LWJGL 2 wrapper at RUNTIME only (retrodragon provides LWJGL 3).
+// It must stay on the compile/minecraft classpath so Condor (Ploceus LVT generator) can resolve
+// org.lwjgl.* classes referenced by b1.7.3; a blanket exclude crashes LVT generation.
+configurations.matching { it.name.toLowerCase().contains('runtime') }.configureEach {
+	exclude group: 'org.lwjgl.lwjgl'
+}
+
+// These are mod test classes, not unit tests: don't fail when none are discovered.
+tasks.withType(Test) {
+	failOnNoDiscoveredTests = false
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = 'UTF-8'
+	it.options.release = 21
+}
+
+processResources {
+	inputs.property 'version', version
+	filesMatching('fabric.mod.json') {
+		expand 'version': version
+	}
+}
+
+jar {
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_${base.archivesName.get()}" }
+	}
+}

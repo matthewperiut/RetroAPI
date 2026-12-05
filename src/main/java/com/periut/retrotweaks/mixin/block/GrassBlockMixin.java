@@ -11,10 +11,9 @@ import org.spongepowered.asm.mixin.Mixin;
 /**
  * Gives the grass block item its proper faces. From UniTweaks.
  *
- * <p>Vanilla's {@code getTexture(side, meta)} - the one used when a block is drawn as an item -
- * returns the side texture for every face, so a grass block in the inventory has dirt on top.
- * {@code GrassBlock} only overrides the in-world variant, so this is an override rather than an
- * inject: there is no {@code getTexture(II)} on the class to inject into.
+ * <p>Vanilla's {@code getTexture(side, meta)}, used when a block is drawn as an item, returns the
+ * side texture for every face. An override, not an inject: {@code GrassBlock} only declares the
+ * in-world variant.
  */
 @Mixin(GrassBlock.class)
 public abstract class GrassBlockMixin extends Block {

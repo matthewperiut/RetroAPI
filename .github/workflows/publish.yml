@@ -8,6 +8,12 @@
 # lists NO OSL dependency. The Ornithe jar does not bundle OSL, so OSL is a required Modrinth dependency.
 # Both jars carry the StationAPI compat as a nested mod that self-activates only when StationAPI is present.
 #
+# Each also ships in a STANDALONE flavour (-Pstandalone: RetroAPI without the bundled RetroTweaks half),
+# retroapi-standalone-<ver>[-babric].jar, attached to the GitHub release and published to Modrinth as
+# <ver>+standalone / <ver>+standalone-babric. The flavour WITH RetroTweaks is the standard one: the
+# standalone versions are unfeatured and published FIRST, so the standard versions are the newest and
+# are what Modrinth offers by default. The maven artifact is always the standard jar.
+#
 # It then publishes the Ornithe maven artifact into the matthewperiut.github.io repo (under repository/),
 # refreshes manifest.json / repository-tree.json / maven-metadata.xml, bumps every retroapi version mention
 # in the docs and the two template-mod zips, and commits it as "actions: update retroapi".
@@ -45,18 +51,24 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew build publish -Pstationapi
+      # Second pass, distinct file names, so both flavours sit side by side in build/libs. Not published
+      # to maven.
+      - name: Build standalone flavour (no RetroTweaks)
+        run: ./gradlew build -Pstationapi -Pstandalone
 
       - name: Resolve version
         id: ver
         run: echo "version=$(grep -E '^version' gradle.properties | sed 's/.*=[[:space:]]*//')" >> "$GITHUB_OUTPUT"
 
-      # --- GitHub release: both the Ornithe and babric jars (idempotent - updates the tag's release) ---
+      # --- GitHub release: Ornithe and babric jars, standard + standalone (idempotent - updates the tag's release) ---
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           files: |
             build/libs/retroapi-${{ steps.ver.outputs.version }}.jar
             build/libs/retroapi-${{ steps.ver.outputs.version }}-babric.jar
+            build/libs/retroapi-standalone-${{ steps.ver.outputs.version }}.jar
+            build/libs/retroapi-standalone-${{ steps.ver.outputs.version }}-babric.jar
           fail_on_unmatched_files: true
 
       # --- Maven repository / docs / templates on matthewperiut.github.io ---
@@ -105,6 +117,37 @@ jobs:
           fi
 
       # --- Modrinth (last: non-idempotent - rejects a duplicate version on re-runs) ---
+      # Standalone first and unfeatured, so the standard versions below end up newest (the default download).
+      - name: Publish standalone Ornithe to Modrinth
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: build/libs/retroapi-standalone-${{ steps.ver.outputs.version }}.jar
+          name: RetroAPI ${{ steps.ver.outputs.version }} Standalone, no RetroTweaks (Ornithe)
+          version: ${{ steps.ver.outputs.version }}+standalone
+          version-type: beta
+          modrinth-featured: false
+          changelog: ${{ github.event.release.body }}
+          loaders: ornithe
+          game-versions: b1.7.3
+          game-version-filter: any
+
+      - name: Publish standalone Babric to Modrinth
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ vars.MODRINTH_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: build/libs/retroapi-standalone-${{ steps.ver.outputs.version }}-babric.jar
+          name: RetroAPI ${{ steps.ver.outputs.version }} Standalone, no RetroTweaks (Babric)
+          version: ${{ steps.ver.outputs.version }}+standalone-babric
+          version-type: beta
+          modrinth-featured: false
+          changelog: ${{ github.event.release.body }}
+          loaders: babric
+          game-versions: b1.7.3
+          game-version-filter: any
+
       - name: Publish Ornithe to Modrinth
         uses: Kir-Antipov/mc-publish@v3.3
         with:

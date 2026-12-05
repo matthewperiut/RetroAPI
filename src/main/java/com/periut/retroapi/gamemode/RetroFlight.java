@@ -6,11 +6,10 @@ import net.minecraft.entity.player.PlayerEntity;
 /**
  * The single answer to "is this player flying, and does the world stop them".
  *
- * <p>Three things put a player in the air and they must not each grow their own copy of the physics:
- * {@code /noclip}, creative flight, and spectator. They differ only in whether terrain is solid and
- * where the throttle comes from, so everything downstream - the movement override, the suffocation
- * check, the server's rubber-band correction, the scroll wheel - asks here instead of asking about a
- * mode.
+ * <p>{@code /noclip}, creative flight and spectator all put a player in the air and differ only in
+ * whether terrain is solid and where the throttle comes from. Everything downstream - the movement
+ * override, the suffocation check, the server's rubber-band correction, the scroll wheel - asks here
+ * rather than about a mode, so the physics exists once.
  */
 public final class RetroFlight {
     private RetroFlight() {
@@ -39,17 +38,10 @@ public final class RetroFlight {
     }
 
     /**
-     * The scroll-wheel throttle, which only the modes that HAVE one answer with.
-     *
-     * <p>Spectator and {@code /noclip} are throttled; creative flight is a fixed speed in modern and
-     * so it is here. Without this a spectator who wound the wheel up to 5x and switched to creative
-     * kept flying at 5x, because the number outlived the mode that owned it.
+     * The scroll-wheel throttle. Only spectator and {@code /noclip} have one; creative flight is a
+     * fixed speed as in modern, so a speed wound up while spectating does not carry into creative.
      */
     public static double speed(final String playerName) {
-        if (NoclipCommand.isActive(playerName)
-            || RetroGameModes.get(playerName) == RetroGameMode.SPECTATOR) {
-            return NoclipCommand.speed(playerName);
-        }
-        return 1.0;
+        return ignoresBlocks(playerName) ? NoclipCommand.speed(playerName) : 1.0;
     }
 }

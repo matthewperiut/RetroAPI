@@ -1,13 +1,16 @@
 package com.periut.retroapi.world.feature;
 
+import com.periut.retroapi.dimension.DimensionRegistration;
+import com.periut.retroapi.dimension.RetroDimensionRegistry;
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
+import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
 import java.util.Random;
 
 /**
  * A feature plus where, how often and in which dimensions it is placed - the "placement" half that beta
- * hardcodes inside each chunk generator, and that a mod could previously only reach with a mixin.
+ * hardcodes inside each chunk generator.
  *
  * <p>Build one with {@link RetroFeatures#ore}, {@link RetroFeatures#cluster} or
  * {@link RetroFeatures#custom}, then {@link #register()}:
@@ -50,8 +53,7 @@ public final class RetroPlacedFeature {
 	}
 
 	/**
-	 * Places in one chunk out of {@code n} - the knob vanilla's {@code OreFeature} simply does not have,
-	 * so "rare but big" needed a custom generator. {@code rarity(1)} is every chunk.
+	 * Places in one chunk out of {@code n}, for "rare but big" features. {@code rarity(1)} is every chunk.
 	 */
 	public RetroPlacedFeature rarity(int n) {
 		this.rarity = Math.max(1, n);
@@ -74,9 +76,8 @@ public final class RetroPlacedFeature {
 	}
 
 	/** Places in a RetroAPI dimension, by the identifier it was registered with. */
-	public RetroPlacedFeature dimension(net.ornithemc.osl.core.api.util.NamespacedIdentifier dimensionId) {
-		com.periut.retroapi.dimension.DimensionRegistration reg =
-			com.periut.retroapi.dimension.RetroDimensionRegistry.getByIdentifier(dimensionId);
+	public RetroPlacedFeature dimension(NamespacedIdentifier dimensionId) {
+		DimensionRegistration reg = RetroDimensionRegistry.getByIdentifier(dimensionId);
 		if (reg != null) {
 			this.dimensions = new int[]{reg.getSerialId()};
 		}

@@ -6,9 +6,8 @@ import net.minecraft.item.ItemStack;
 /**
  * Handing a creative player the stack they clicked in the creative screen.
  *
- * <p>Beta's creative-less inventory has no notion of an infinite item source, so this is a plain
- * "put it in their inventory, or drop it at their feet if there is no room" - and it is the single
- * place that does it, so the mode check lives here rather than at each caller.
+ * <p>Put it in their inventory, or drop it at their feet if there is no room. The single place that
+ * does it, so the mode check lives here rather than at each caller.
  */
 public final class CreativeGive {
     private CreativeGive() {
@@ -16,10 +15,8 @@ public final class CreativeGive {
 
     /** @return false when the player is not entitled to it */
     public static boolean give(final PlayerEntity player, final ItemStack stack) {
-        if (player == null || stack == null || stack.count <= 0) {
-            return false;
-        }
-        if (RetroGameModes.get(player) != RetroGameMode.CREATIVE) {
+        if (player == null || stack == null || stack.count <= 0
+            || RetroGameModes.get(player) != RetroGameMode.CREATIVE) {
             return false;
         }
 
@@ -37,14 +34,13 @@ public final class CreativeGive {
      * evidence that it is.
      */
     public static boolean setSlot(final PlayerEntity player, final int slot, final ItemStack stack) {
-        if (player == null || RetroGameModes.get(player) != RetroGameMode.CREATIVE) {
-            return false;
-        }
-        if (slot < 0 || slot >= player.inventory.main.length) {
+        if (player == null || RetroGameModes.get(player) != RetroGameMode.CREATIVE
+            || slot < 0 || slot >= player.inventory.size()) {
             return false;
         }
 
-        player.inventory.main[slot] = stack;
+        // By inventory index, so 36..39 reach the armour slots (creative tab, bin shift-clear).
+        player.inventory.setStack(slot, stack);
         player.inventory.dirty = true;
         return true;
     }

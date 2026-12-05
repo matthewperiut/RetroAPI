@@ -16,11 +16,9 @@ import java.util.Set;
  * A freeform multiblock: whatever connected run of blocks the player actually built, found by flooding
  * outward from any block in it.
  *
- * <p>{@link RetroMultiblock} is the other shape - a pattern you draw once and check against the world.
- * That fits a machine with a fixed silhouette and a controller block, and it is the wrong tool for a
- * structure whose size and shape are the player's choice: a tank that is however many blocks tall, a room
- * walled off with your bricks, a pipe network, a shrine that just has to be big enough. There is no
- * pattern to write for those, only a rule for what counts as a member.
+ * <p>{@link RetroMultiblock} checks a fixed pattern; this is for structures whose size and shape are the
+ * player's choice (a tank of any height, a walled room, a pipe network), defined only by a rule for what
+ * counts as a member.
  *
  * <pre>
  * // right-click any wall block: how big is the room this belongs to?

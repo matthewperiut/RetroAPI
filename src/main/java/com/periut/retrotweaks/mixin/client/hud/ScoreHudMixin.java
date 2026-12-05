@@ -1,6 +1,5 @@
 /*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
+ * Ported from WhatAreYouScoring by Telvarost, minus the achievement pages it registered.
  */
 package com.periut.retrotweaks.mixin.client.hud;
 
@@ -17,7 +16,6 @@ import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.util.ScreenScaler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -73,65 +71,27 @@ public abstract class ScoreHudMixin extends DrawContext {
                 }
 
                 this.drawCenteredTextWithShadow(textRenderer, "Total: §7" + totalCombinedScore, centerX, y, color);
-            } else if (Enums.ScoreDisplay.LISTED == Config.SCORING.hudScoreDisplayMode) {
-                if (Config.SCORING.basic.enabled) {
+            } else if (Enums.ScoreDisplay.LISTED == Config.SCORING.hudScoreDisplayMode
+                    || Enums.ScoreDisplay.CUSTOM == Config.SCORING.hudScoreDisplayMode) {
+                // CUSTOM additionally filters each score through its own customHudDisplay toggle.
+                boolean custom = Enums.ScoreDisplay.CUSTOM == Config.SCORING.hudScoreDisplayMode;
+
+                if (Config.SCORING.basic.enabled && (!custom || Config.SCORING.customHudDisplay.basic)) {
                     scoresToDisplay.add("Score: §e" + totalBasicScore);
                 }
 
-                if (Config.SCORING.days.enabled) {
+                if (Config.SCORING.days.enabled && (!custom || Config.SCORING.customHudDisplay.days)) {
                     scoresToDisplay.add("Days: §b" + totalDaysScore);
                 }
 
-                if (Config.SCORING.challenge404.enabled) {
+                if (Config.SCORING.challenge404.enabled && (!custom || Config.SCORING.customHudDisplay.challenge404)) {
                     scoresToDisplay.add("Challenge: §c" + total404Score);
                 }
 
-                retrotweaks$drawScores(textRenderer, scoresToDisplay, centerX, y, color);
-            } else if (Enums.ScoreDisplay.CUSTOM == Config.SCORING.hudScoreDisplayMode) {
-                if (  Config.SCORING.basic.enabled
-                   && Config.SCORING.customHudDisplay.basic
-                ) {
-                    scoresToDisplay.add("Score: §e" + totalBasicScore);
+                if (!scoresToDisplay.isEmpty()) {
+                    this.drawCenteredTextWithShadow(textRenderer, String.join("§7 - §f", scoresToDisplay), centerX, y, color);
                 }
-
-                if (  Config.SCORING.days.enabled
-                   && Config.SCORING.customHudDisplay.days
-                ) {
-                    scoresToDisplay.add("Days: §b" + totalDaysScore);
-                }
-
-                if (  Config.SCORING.challenge404.enabled
-                   && Config.SCORING.customHudDisplay.challenge404
-                ) {
-                    scoresToDisplay.add("Challenge: §c" + total404Score);
-                }
-
-                retrotweaks$drawScores(textRenderer, scoresToDisplay, centerX, y, color);
-            } else {
-                /* Do nothing */
             }
-        }
-    }
-
-    @Unique
-    private void retrotweaks$drawScores(TextRenderer textRenderer, ArrayList<String> scoresToDisplay, int centerX, int y, int color) {
-        if (2 < scoresToDisplay.size()) {
-            this.drawCenteredTextWithShadow(
-                    textRenderer,
-                    scoresToDisplay.get(0) + "§7 - §f" + scoresToDisplay.get(1) + "§7 - §f" + scoresToDisplay.get(2),
-                    centerX, y, color);
-        } else if (1 < scoresToDisplay.size()) {
-            this.drawCenteredTextWithShadow(
-                    textRenderer,
-                    scoresToDisplay.get(0) + "§7 - §f" + scoresToDisplay.get(1),
-                    centerX, y, color);
-        } else if (!scoresToDisplay.isEmpty()) {
-            this.drawCenteredTextWithShadow(
-                    textRenderer,
-                    scoresToDisplay.get(0),
-                    centerX, y, color);
-        } else {
-            /* Do nothing */
         }
     }
 }

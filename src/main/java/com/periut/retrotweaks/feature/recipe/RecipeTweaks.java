@@ -1,7 +1,9 @@
 package com.periut.retrotweaks.feature.recipe;
 
+import com.periut.retroapi.register.recipe.RetroRecipes;
 import com.periut.retrotweaks.RetroTweaks;
 import com.periut.retrotweaks.config.Config;
+import com.periut.retrotweaks.feature.fishing.Fishing;
 import com.periut.retrotweaks.mixin.recipe.CraftingRecipeManagerAccessor;
 
 import net.minecraft.block.Block;
@@ -14,28 +16,30 @@ import net.minecraft.recipe.ShapelessRecipe;
 import net.minecraft.recipe.SmeltingRecipeManager;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * All crafting and smelting changes, merged from MostlyModernRecipes, NowObtainableRecipes,
  * GameplayEssentials, AnnoyanceFix and UniTweaks.
  *
  * <p>Installed from {@code CraftingRecipeManager}'s constructor, right after vanilla has filled and
- * sorted its list. That is deliberately not an API hook: RetroTweaks must work with no API installed,
- * and the constructor is the one moment that is correct on every setup.
+ * sorted its list - the one moment that is correct on every setup.
  *
  * <p>Vanilla's list is kept, so {@link #apply()} can be called again whenever the config changes -
- * it restores vanilla and re-applies from scratch, which is why none of the recipe options need a
- * restart.
+ * it restores vanilla and re-applies from scratch, which is why no recipe option needs a restart.
  *
- * <p>Where the source mods appended a competing recipe and relied on the list's sort order to make
- * theirs win, this edits the vanilla recipe in place instead. Changing "3 slabs" to "6 slabs" is a
- * one-field change to the existing recipe rather than twelve new 3x3 recipes that have to out-sort
- * it, so the result does not depend on sort order at all - and it cannot be shadowed by a mod that
- * sorts the list again afterwards.
+ * <p>Recipes OTHER mods register must survive that rebuild: the first {@code apply()} runs before any
+ * mod has registered, and the config load calls it again afterwards. So anything in the live tables
+ * that is neither vanilla's nor ours ({@link #OURS}, {@link #OUR_SMELTING}) is carried across.
+ *
+ * <p>Where the source mods appended a competing recipe and relied on sort order to make theirs win,
+ * this edits the vanilla recipe in place instead, so the result does not depend on sort order and
+ * cannot be shadowed by a mod that sorts the list again afterwards.
  */
 public final class RecipeTweaks {
 
@@ -52,14 +56,18 @@ public final class RecipeTweaks {
 	private static final Map<CraftingRecipe, Integer> PRISTINE_OUTPUTS = new IdentityHashMap<>();
 
 	/**
-	 * {@link SmeltingRecipeManager}'s furnace recipes exactly as its constructor built them, kept so
-	 * the obtainable-ore smelting recipes (coal/redstone/lapis ore -> ingot/dye) can be undone the
-	 * same way the crafting side is: {@link #smelting()} clears the live map back to this snapshot
-	 * and re-adds only what the config currently asks for, instead of only ever calling addRecipe.
+	 * {@link SmeltingRecipeManager}'s furnace recipes exactly as its constructor built them, so the
+	 * smelting additions can be undone like the crafting side: see {@link #restoreSmelting()}.
 	 */
 	private static Map<Integer, ItemStack> pristineSmelting;
 
 	private static CraftingRecipeManager manager;
+
+	/** Vanilla's recipes and every recipe the last {@link #apply()} produced, by identity. */
+	private static final Set<CraftingRecipe> OURS = Collections.newSetFromMap(new IdentityHashMap<>());
+
+	/** Furnace outputs the last {@link #apply()} added, by identity. */
+	private static final Set<ItemStack> OUR_SMELTING = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	/** Called once, from the recipe manager's constructor. */
 	public static void install(CraftingRecipeManager recipeManager) {
@@ -71,9 +79,9 @@ public final class RecipeTweaks {
 			ItemStack output = recipe.getOutput();
 			if (output != null) PRISTINE_OUTPUTS.put(recipe, output.count);
 		}
-		// RetroTweaks is the only thing that ever calls addRecipe on the furnace's singleton, so the
-		// first touch of it here - before apply() below can add anything - is the true vanilla state.
+		// Taken before apply() below can add anything, and before any mod registers: the vanilla state.
 		pristineSmelting = new HashMap<>(SmeltingRecipeManager.getInstance().getRecipes());
+		OURS.addAll(pristineRecipes);
 		apply();
 	}
 
@@ -85,6 +93,11 @@ public final class RecipeTweaks {
 		if (manager == null) return; // recipes have not been built yet; install() will call us
 
 		List<CraftingRecipe> recipes = manager.getRecipes();
+		// Whatever another mod registered: not vanilla's, not produced by the previous apply().
+		List<CraftingRecipe> foreign = new ArrayList<>();
+		for (CraftingRecipe recipe : recipes) {
+			if (!OURS.contains(recipe)) foreign.add(recipe);
+		}
 		recipes.clear();
 		recipes.addAll(pristineRecipes);
 		for (CraftingRecipe recipe : pristineRecipes) {
@@ -93,38 +106,49 @@ public final class RecipeTweaks {
 			if (output != null && count != null) output.count = count;
 		}
 		restoreSmelting();
+		Set<ItemStack> smeltingBefore = Collections.newSetFromMap(new IdentityHashMap<>());
+		smeltingBefore.addAll(SmeltingRecipeManager.getInstance().getRecipes().values());
 
 		// Companion fix for Config.EQUIPMENT.bowsHaveDurability, not gated behind enableRecipes below:
 		// once bows can wear, a worn bow must still craft a dispenser, whether or not the discretionary
 		// recipe tweaks are switched on.
 		equipmentRecipes(recipes);
-		// Also not gated behind enableRecipes: the four non-vanilla fish smelt into their own cooked
-		// species exactly as unconditionally as vanilla's RAW_FISH -> COOKED_FISH does, whenever
-		// RetroAPI has actually supplied them (see Fishing#nonVanillaFishAvailable).
+		// Also not gated behind enableRecipes: the non-vanilla fish smelt as unconditionally as
+		// vanilla's RAW_FISH -> COOKED_FISH does.
 		// FISHINFOODTWEAKS DISABLED - re-enable by uncommenting. fishRecipes() is already a no-op while the fish
-		// are unregistered, so this is belt and braces rather than load-bearing.
+		// are unregistered.
 		// fishRecipes();
 
-		if (!Config.RECIPES.enableRecipes) {
+		if (Config.RECIPES.enableRecipes) {
+			CraftingRecipeManagerAccessor access = (CraftingRecipeManagerAccessor) manager;
+			modernRecipes(recipes, access);
+			tweakedRecipes(recipes, access);
+			obtainableRecipes(access);
+			smelting();
+		} else {
 			RetroTweaks.LOGGER.info("Recipe tweaks are switched off; vanilla recipes restored.");
-			return;
 		}
 
-		CraftingRecipeManagerAccessor access = (CraftingRecipeManagerAccessor) manager;
-		modernRecipes(recipes, access);
-		tweakedRecipes(recipes, access);
-		obtainableRecipes(access);
-		smelting();
+		OURS.clear();
+		OURS.addAll(recipes);
+		for (ItemStack output : SmeltingRecipeManager.getInstance().getRecipes().values()) {
+			if (!smeltingBefore.contains(output)) OUR_SMELTING.add(output);
+		}
+		if (!foreign.isEmpty()) {
+			recipes.addAll(foreign);
+			// They were sorted into place when registered; put them back there (a no-op under
+			// StationAPI, which owns the ordering).
+			RetroRecipes.sortCraftingRecipes();
+		}
 	}
 
 	// ---------------------------------------------------------------- equipment
 
 	/**
 	 * From MiscTweaks' {@code RecipeListener}. {@code ShapedRecipe.matches()} requires an exact
-	 * damage match unless the ingredient's damage is -1, and vanilla's dispenser recipe pins the
-	 * bow ingredient to damage 0. Once {@link Config.Equipment#bowsHaveDurability} lets bows accrue
-	 * wear, that exact match can never be satisfied again, so a used bow could no longer be used to
-	 * craft a dispenser. Rebuilding the recipe with a damage=-1 (wildcard) bow ingredient fixes it.
+	 * damage match unless the ingredient's damage is -1, and vanilla's dispenser recipe pins the bow
+	 * to damage 0 - so once {@link Config.Equipment#bowsHaveDurability} lets bows wear, a used bow
+	 * could not craft a dispenser. Rebuilt here with a wildcard (damage -1) bow ingredient.
 	 */
 	private static void equipmentRecipes(List<CraftingRecipe> recipes) {
 		if (Config.EQUIPMENT.bowsHaveDurability) {
@@ -136,18 +160,15 @@ public final class RecipeTweaks {
 	}
 
 	/**
-	 * Furnace recipes for the four non-vanilla fish species (see {@code Fishing}), raw -> cooked,
-	 * from FishinFoodTweaks' own {@code RecipeListener}. A no-op until RetroAPI has registered the
-	 * items themselves; re-added on every {@link #apply()} because {@link #restoreSmelting()} just
-	 * cleared the live table back to what {@link #install} snapshotted before these ever existed.
+	 * Furnace recipes for the four non-vanilla fish species (see {@code Fishing}), raw -> cooked. A
+	 * no-op until the items are registered; re-added on every {@link #apply()} because
+	 * {@link #restoreSmelting()} has just cleared the live table.
 	 */
 	private static void fishRecipes() {
-		if (!com.periut.retrotweaks.feature.fishing.Fishing.nonVanillaFishAvailable()) return;
+		if (!Fishing.nonVanillaFishAvailable()) return;
 		SmeltingRecipeManager smelting = SmeltingRecipeManager.getInstance();
-		Item[] raw = com.periut.retrotweaks.feature.fishing.Fishing.RAW;
-		Item[] cooked = com.periut.retrotweaks.feature.fishing.Fishing.COOKED;
-		for (int i = 0; i < raw.length; i++) {
-			smelting.addRecipe(raw[i].id, new ItemStack(cooked[i]));
+		for (int i = 0; i < Fishing.RAW.length; i++) {
+			smelting.addRecipe(Fishing.RAW[i].id, new ItemStack(Fishing.COOKED[i]));
 		}
 	}
 
@@ -310,15 +331,23 @@ public final class RecipeTweaks {
 	}
 
 	/**
-	 * Clears the furnace's live recipe map back to the {@link #pristineSmelting} snapshot. Called
-	 * unconditionally at the top of {@link #apply()}, the same way the crafting list is reset from
-	 * {@link #pristineRecipes} - so turning an ore option off, or switching the whole recipes toggle
-	 * off, removes its smelting recipe instead of leaving it registered for the rest of the session.
+	 * Resets the furnace's live recipe map to the {@link #pristineSmelting} snapshot plus whatever other
+	 * mods added, so turning an ore option (or the whole recipes toggle) off removes its smelting recipe.
 	 */
 	private static void restoreSmelting() {
 		Map<Integer, ItemStack> recipes = SmeltingRecipeManager.getInstance().getRecipes();
+		// Keep what another mod registered: an output that is neither vanilla's for that input nor ours.
+		Map<Integer, ItemStack> foreign = new HashMap<>();
+		for (Map.Entry<Integer, ItemStack> entry : recipes.entrySet()) {
+			ItemStack output = entry.getValue();
+			if (output != pristineSmelting.get(entry.getKey()) && !OUR_SMELTING.contains(output)) {
+				foreign.put(entry.getKey(), output);
+			}
+		}
+		OUR_SMELTING.clear();
 		recipes.clear();
 		recipes.putAll(pristineSmelting);
+		recipes.putAll(foreign);
 	}
 
 	private static void smelting() {
@@ -365,7 +394,6 @@ public final class RecipeTweaks {
 	}
 
 	private static ShapelessRecipe shapeless(ItemStack output, ItemStack... input) {
-		List<ItemStack> list = new ArrayList<>(List.of(input));
-		return new ShapelessRecipe(output, list);
+		return new ShapelessRecipe(output, new ArrayList<>(List.of(input)));
 	}
 }

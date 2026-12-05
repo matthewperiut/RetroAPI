@@ -49,18 +49,18 @@
 			"net/minecraft/class_124": ["com/periut/retroapi/register/item/RetroItemAccess"]
 		}
 	},
+	"provides": ["retrocommands"],
 	"breaks": {
 		"retromovement": "*",
     "retrosprint": "*",
-    "retrocommands": "*",
     "bhcreative": "*",
     "retrotweaks": "*"
 	},
 	"depends": {
 		"fabricloader": ">=0.17.3",
 		"minecraft": "1.0.0-beta.7.3",
-		"osl-entrypoints": ">=0.4.0",
-		"osl-lifecycle-events": ">=0.5.0",
-		"osl-networking": ">=0.9.0-"
+		"osl-entrypoints": ">=0.5.0",
+		"osl-lifecycle-events": ">=0.6.0",
+		"osl-networking": ">=0.12.2-"
 	}
 }

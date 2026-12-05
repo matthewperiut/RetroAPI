@@ -15,18 +15,13 @@ import java.util.Set;
  * later by {@link com.periut.retroapi.registry.IdAssigner} when a world loads.
  *
  * <p>The hazard is the window between "scan {@code Item.ITEMS} for a free slot" and "the constructor
- * actually stores into it". If a second item is constructed inside that window - directly, through a
- * subclass constructor chain, or as a side effect of class initialization - both allocations can pick
- * the SAME slot. The second store silently overwrites the first (vanilla prints {@code CONFLICT @
- * <id>}), leaving a registered item whose {@code Item.ITEMS} entry points at someone else. That
- * surfaces, intermittently and depending on class-load order, as a {@link NullPointerException} the
- * next time anything looks the item up by id.
+ * stores into it": a second item constructed inside that window (a subclass constructor chain, class
+ * initialization) can pick the SAME slot and silently overwrite the first (vanilla prints
+ * {@code CONFLICT @ <id>}), surfacing later as an intermittent {@link NullPointerException}.
  *
- * <p>This allocator closes the window: every slot it hands out is recorded in {@link #RESERVED} and
- * never handed out again, even before the constructor has run, and the whole operation is
- * synchronized so concurrent registration can't race either. Combined with the {@link
- * RetroItemAccess#AUTO_ID} sentinel (which allocates from <em>inside</em> the constructor, so the
- * scan and the store are a single atomic step) the old failure mode is gone.
+ * <p>So every slot handed out is recorded in {@link #RESERVED} and never handed out again, even
+ * before the constructor has run, and allocation is synchronized. The {@link RetroItemAccess#AUTO_ID}
+ * sentinel goes further by allocating from <em>inside</em> the constructor.
  */
 public final class RetroItemIds {
 	private RetroItemIds() {}

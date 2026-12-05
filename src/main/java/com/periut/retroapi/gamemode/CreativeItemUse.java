@@ -6,15 +6,10 @@ import net.minecraft.item.ItemStack;
 /**
  * Creative does not spend what it uses.
  *
- * <p>Modern says this once, in the two places an item is used: {@code if (player.hasInfiniteMaterials())
- * { int count = stack.getCount(); ...use it...; stack.setCount(count); }}. Beta has no such notion, so
- * every use path spends the stack itself - {@code BlockItem} decrements it as it places, food
- * decrements it as it is eaten, and a bucket does not decrement at all but hands back a <em>different</em>
- * stack for the slot, which is how an emptied bucket appears in your hand.
- *
- * <p>So this restores both: the stack that was in the slot, and the count it had. Take the snapshot
- * before the use and put it back after, and creative stops spending - blocks, food and buckets alike -
- * without any of those paths having to know about game modes.
+ * <p>Beta's use paths each spend the stack themselves: {@code BlockItem} and food decrement it, and a
+ * bucket hands back a <em>different</em> stack for the slot. So both are restored - the stack that was
+ * in the slot and the count it had: snapshot {@link #before} the use, put it back {@link #after}, and
+ * no use path has to know about game modes.
  */
 public final class CreativeItemUse {
     private CreativeItemUse() {

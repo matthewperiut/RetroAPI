@@ -2,7 +2,6 @@ package com.periut.retroapi.commands.builtin;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
 import com.periut.retroapi.commands.argument.EntityNames;
@@ -14,10 +13,7 @@ import static com.periut.retroapi.commands.RetroCommandManager.literal;
 import static com.periut.retroapi.commands.argument.EntityArgumentType.entity;
 import static com.periut.retroapi.commands.argument.EntityArgumentType.getEntity;
 
-/**
- * {@code /ride <rider> <vehicle>} and {@code /ride dismount}, named after modern's own
- * {@code /ride} rather than the mod's old positional form.
- */
+/** {@code /ride <rider> <vehicle>} and {@code /ride [rider] dismount}, after modern's {@code /ride}. */
 public final class RideCommand {
     private RideCommand() {
     }

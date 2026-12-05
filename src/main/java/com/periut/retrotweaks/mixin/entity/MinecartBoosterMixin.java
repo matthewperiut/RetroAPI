@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * Booster minecarts: two carts pushing each other accelerate without limit. From BetaTweaks and
  * UniTweaks.
  *
- * <p>Vanilla damps the transferred momentum when carts collide, which is exactly what killed the
- * classic booster. Zeroing that damping term brings it back.
+ * <p>Zeroes the damping vanilla applies to momentum transferred when carts collide.
  */
 @Mixin(MinecartEntity.class)
 public class MinecartBoosterMixin {

@@ -1,7 +1,11 @@
 package com.periut.retroapi.gamemode;
 
+import com.periut.retroapi.commands.builtin.NoclipCommand;
 import com.periut.retroapi.storage.RetroData;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtCompound;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -9,13 +13,12 @@ import java.util.Map;
 /**
  * Who is in which game mode, and who is currently flying.
  *
- * <p>The mode is <b>permanent player data</b>: it is stored per player in the world save and comes
- * back after death, a dimension change or a reconnect, exactly like modern. Flight is <b>one-life</b>
- * data: it survives leaving and rejoining, so a creative player comes back in the air they left in,
- * but a death clears it along with the rest of that life's state.
+ * <p>The mode is <b>permanent player data</b>: stored per player in the world save, it survives
+ * death, dimension changes and reconnects. Flight is <b>one-life</b> data: it survives a rejoin, but
+ * a death clears it.
  *
- * <p>On a client connected to a server, both come from the server: it sends every player's mode so
- * the client can decide what to render (a spectator is invisible) and how its own player moves.
+ * <p>On a client connected to a server both come from the server, which sends every player's mode so
+ * the client knows what to render (a spectator is invisible) and how its own player moves.
  */
 public final class RetroGameModes {
     private RetroGameModes() {
@@ -27,10 +30,7 @@ public final class RetroGameModes {
     /** Key inside the ONE-LIFE player data: flight survives a rejoin, not a death. */
     private static final String KEY_FLYING = "retroapi:flying";
 
-    /**
-     * Key inside the PERMANENT player data: whether this player may fly at all - modern's
-     * {@code Abilities.mayfly}, which {@code /fly} sets and a game-mode change resets.
-     */
+    /** Key inside the PERMANENT player data: modern's {@code Abilities.mayfly}. See {@link #mayFly}. */
     private static final String KEY_MAY_FLY = "retroapi:mayFly";
 
     /** Server-sent modes on a client. Null when this game owns its world. */
@@ -63,52 +63,37 @@ public final class RetroGameModes {
     }
 
     /**
-     * Changes a player's mode and tells every client about it.
-     *
-     * <p>Leaving a flying mode also puts them back on their feet: staying airborne in survival is
-     * the one state that would silently break physics until the player noticed they were falling.
+     * Changes a player's mode and tells every client about it. Also resets the flight PERMISSION to
+     * the mode's default, which lands a player whose new mode does not fly.
      */
     public static void set(final String playerName, final RetroGameMode mode) {
         RetroData.player(playerName).putString(KEY, mode.getName());
 
-        if (mode != RetroGameMode.CREATIVE && mode != RetroGameMode.SPECTATOR) {
-            FLYING.remove(playerName);
-        }
-        // A mode change resets the flight PERMISSION to that mode's default, so switching to survival
-        // takes the wings away and switching to creative hands them back without anyone typing /fly.
         RetroData.player(playerName).putBoolean(KEY_MAY_FLY, mode.allowsFlightByDefault());
         if (!mode.allowsFlightByDefault()) {
             FLYING.remove(playerName);
             RetroData.life(playerName).putBoolean(KEY_FLYING, false);
         }
 
-        if (mode != RetroGameMode.SPECTATOR) {
-            // The wheel's throttle belongs to spectator; leaving it puts the speed back to 1x rather
-            // than saving it up for the next time they spectate.
-            com.periut.retroapi.commands.builtin.NoclipCommand.resetSpeed(playerName);
-        }
         if (mode == RetroGameMode.SPECTATOR) {
             FLYING.put(playerName, true);
+        } else {
+            // The scroll-wheel throttle belongs to spectator; leaving it puts the speed back to 1x.
+            NoclipCommand.resetSpeed(playerName);
         }
 
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType()
-                == net.fabricmc.api.EnvType.SERVER) {
+        if (isServer()) {
             GameModeSync.broadcast(playerName, mode);
         }
-        // And the flight state that just changed with it. The mode broadcast alone left a client that
-        // was airborne in creative still airborne in survival: it heard about the mode and nothing
-        // about the wings, and its own physics is what holds it up.
+        // The client's own physics holds it up, so it must hear the flight change too, not just the mode.
         notifyFlight(playerName);
     }
 
     // --- flight -----------------------------------------------------------------------------------
 
     /**
-     * Whether this player may fly at all - modern's {@code mayfly}.
-     *
-     * <p>Permanent data, so it outlives a death and a reconnect, and it is what {@code /fly} changes.
-     * A spectator always may, whatever is stored; every other mode starts at its own default and stays
-     * wherever {@code /fly} last put it.
+     * Whether this player may fly at all - modern's {@code mayfly}. Permanent data, changed by
+     * {@code /fly} and reset to the mode's default on a mode change. A spectator always may.
      */
     public static boolean mayFly(final String playerName) {
         if (playerName == null) {
@@ -121,9 +106,8 @@ public final class RetroGameModes {
             return Boolean.TRUE.equals(remoteMayFly.get(playerName));
         }
 
-        // Absent means "nobody has said either way", which is the mode's own default - so a world that
-        // predates /fly, or a player who has never been given it, behaves exactly as before.
-        final net.minecraft.nbt.NbtCompound data = RetroData.player(playerName);
+        // Absent means the mode's own default, so a world or player that predates /fly is unchanged.
+        final NbtCompound data = RetroData.player(playerName);
         return data.contains(KEY_MAY_FLY)
             ? data.getBoolean(KEY_MAY_FLY)
             : get(playerName).allowsFlightByDefault();
@@ -146,16 +130,18 @@ public final class RetroGameModes {
     /**
      * Tells a player's client about their flight state, on a server.
      *
-     * <p>Behind the environment check for the same reason {@code broadcast} is: GameModeSync names
-     * ServerPlayerEntity, which a client cannot even load, so the reference must not be reached unless
-     * this really is a server. Putting it here rather than at each caller means {@code /fly} - common
-     * code that both sides run - never mentions the class at all.
+     * <p>Behind the environment check because GameModeSync names ServerPlayerEntity, which a client
+     * cannot load: the reference must only be reached on a real server. Doing it here keeps common
+     * callers such as {@code /fly} from ever mentioning that class.
      */
     private static void notifyFlight(final String playerName) {
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType()
-                == net.fabricmc.api.EnvType.SERVER) {
+        if (isServer()) {
             GameModeSync.sendFlight(playerName);
         }
+    }
+
+    private static boolean isServer() {
+        return FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER;
     }
 
     /** A client being told both halves of its own flight state. */
@@ -197,16 +183,13 @@ public final class RetroGameModes {
         FLYING.put(playerName, flying);
         notifyFlight(playerName);
         if (remote == null) {
-            // Whoever owns the world writes it down. LIFE data, not permanent player data: coming back
-            // after a disconnect still flying is convenient, coming back from a DEATH still flying is
-            // not - and life data is cleared on death for exactly that kind of state.
+            // Whoever owns the world persists it - as LIFE data, so it survives a rejoin but not a death.
             RetroData.life(playerName).putBoolean(KEY_FLYING, flying);
         }
     }
 
     public static boolean toggleFlying(final String playerName) {
-        final boolean next = !isFlying(playerName);
-        setFlying(playerName, next);
+        setFlying(playerName, !isFlying(playerName));
         return isFlying(playerName);
     }
 
@@ -222,9 +205,8 @@ public final class RetroGameModes {
         }
         final RetroGameMode previous = remote.put(playerName, mode);
 
-        // A mode that does not fly by default drops the cached wings the moment it is announced, rather
-        // than waiting for the flight packet a tick behind it. If /fly says otherwise that packet says
-        // so, and puts them straight back.
+        // A non-flying mode drops the cached wings at once rather than waiting for the flight packet a
+        // tick behind it; if /fly says otherwise, that packet puts them straight back.
         if (previous != mode && !mode.allowsFlightByDefault()) {
             FLYING.remove(playerName);
             if (remoteMayFly != null) {

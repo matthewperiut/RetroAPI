@@ -8,11 +8,10 @@ import java.util.Random;
 /**
  * Spawning custom particles from common code.
  *
- * <p>Beta's particle system is a hardcoded {@code if/else} over names inside the client renderer, so mods
- * could not add one at all. RetroAPI turns it into a registry: the client side registers a factory per
- * identifier ({@code RetroParticleRegistry.register} from your {@code retroapi-client} entrypoint), and
- * <em>this</em> class spawns them from wherever your gameplay code lives - block ticks, item use,
- * block-entity logic - with no client types in sight.
+ * <p>Beta's particle system is a hardcoded {@code if/else} over names inside the client renderer.
+ * RetroAPI turns it into a registry: the client side registers a factory per identifier
+ * ({@code RetroParticleRegistry.register} from your {@code retroapi-client} entrypoint), and
+ * <em>this</em> class spawns them from common gameplay code with no client types in sight.
  *
  * <pre>
  * // common code (a block's onUse, a block entity's tick, …)
@@ -21,10 +20,9 @@ import java.util.Random;
  * </pre>
  *
  * <h2>Multiplayer</h2>
- * b1.7.3's protocol has no particle packet, and vanilla's server-side world event listener drops
- * {@code addParticle} on the floor - so a particle spawned by server logic reached nobody. RetroAPI
- * bridges it (the same way it bridges sounds): spawn from server code and the players in range see it.
- * Spawning still works unchanged in singleplayer, where the client IS the authority.
+ * b1.7.3's protocol has no particle packet, so RetroAPI bridges server-side spawns (the same way it
+ * bridges sounds): spawn from server code and the players in range see it. Spawning works unchanged
+ * in singleplayer.
  */
 public final class RetroParticles {
 

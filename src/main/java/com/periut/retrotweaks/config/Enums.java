@@ -1,122 +1,104 @@
 package com.periut.retrotweaks.config;
 
 /**
- * Every multi-choice config value, gathered in one place. They are nested here rather than given a
- * file each because each is three constants and a label, and the config screen only ever needs
- * {@code values()} and {@code toString()} from them.
+ * Every multi-choice config value. The config screen only needs {@code values()} and
+ * {@code toString()} (the display label) from them.
  */
 public final class Enums {
 
 	private Enums() {}
 
-	/** Label carrier so the config screen can print "Drop Boat" instead of "DROP_BOAT". */
-	private interface Labelled {
-		String label();
-	}
-
-	public enum BoatCollision implements Labelled {
+	public enum BoatCollision {
 		VANILLA("Vanilla"), DROP_BOAT("Drop Boat"), INVINCIBLE("Invincible");
 		private final String label;
 		BoatCollision(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum PickBlock implements Labelled {
+	public enum PickBlock {
 		NO_CHECK_META("Do Not Check Meta-Data"), CHECK_META("Check Meta-Data"), CHECK_MORE_EXACT("Check More Exact");
 		private final String label;
 		PickBlock(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum BedBehavior implements Labelled {
+	public enum BedBehavior {
 		VANILLA("Vanilla"),
 		DISABLE_NIGHTMARES("Disable Nightmares"),
 		SET_SPAWN_POINT_ONLY("Set Spawn Point Only"),
 		DISABLE_ENTIRELY("Disable Entirely");
 		private final String label;
 		BedBehavior(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum ZombieDrop implements Labelled {
+	public enum ZombieDrop {
 		FEATHER("Feathers"), RED_MUSHROOM("Red Mushrooms"), CYAN_DYE("Cyan Dye"), GREEN_DYE("Green Dye"),
 		CLAY("Clay"), PAPER("Paper"), NOTHING("Nothing");
 		private final String label;
 		ZombieDrop(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum PigmanDrop implements Labelled {
+	public enum PigmanDrop {
 		COOKED_PORKCHOP("Cooked Porkchops"), RAW_PORKCHOP("Raw Porkchops"), BROWN_MUSHROOM("Brown Mushrooms"),
 		GOLD_SWORD("Gold Sword"), BONE_MEAL("Bone Meal"), BRICK("Brick"), GLOWSTONE_DUST("Glowstone Dust"),
 		NOTHING("Nothing");
 		private final String label;
 		PigmanDrop(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum ScoreDisplay implements Labelled {
+	public enum ScoreDisplay {
 		VANILLA("Vanilla"), COMBINED("Combined"), LISTED("Listed"), CUSTOM("Custom");
 		private final String label;
 		ScoreDisplay(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum CoordinateDisplay implements Labelled {
+	public enum CoordinateDisplay {
 		SHOW("Show"), HIDE("Hide"), RANDOMIZE("Randomize");
 		private final String label;
 		CoordinateDisplay(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum HudPositioning implements Labelled {
+	public enum HudPositioning {
 		DISABLED("Disabled"), SIMPLE("Simple"), ADVANCED("Advanced");
 		private final String label;
 		HudPositioning(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum HorizontalPosition implements Labelled {
+	public enum HorizontalPosition {
 		LEFT("Left"), CENTERED("Centered"), RIGHT("Right");
 		private final String label;
 		HorizontalPosition(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum VerticalPosition implements Labelled {
+	public enum VerticalPosition {
 		BOTTOM("Bottom"), CENTERED("Centered"), TOP("Top");
 		private final String label;
 		VerticalPosition(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum FrontView implements Labelled {
+	public enum FrontView {
 		DISABLED("Disabled"), NORMAL("Normal"), HIDE_HUD("Hide HUD");
 		private final String label;
 		FrontView(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
 	/** MouseTweaks' {@code WheelScrollDirection}. */
-	public enum WheelDirection implements Labelled {
+	public enum WheelDirection {
 		NORMAL("Normal"),
 		INVERTED("Inverted"),
 		POSITION_AWARE("Inventory Position Aware"),
 		POSITION_AWARE_INVERTED("Position Aware, Inverted");
 		private final String label;
 		WheelDirection(String label) { this.label = label; }
-		public String label() { return label; }
 		/** Scroll away from the other inventory rather than toward it. */
 		public boolean isInverted() { return this == INVERTED || this == POSITION_AWARE_INVERTED; }
 		/** Flip the direction when the other inventory sits above the hovered slot. */
@@ -125,15 +107,14 @@ public final class Enums {
 	}
 
 	/** MouseTweaks' {@code WheelSearchOrder}. */
-	public enum WheelSearchOrder implements Labelled {
+	public enum WheelSearchOrder {
 		FIRST_TO_LAST("First To Last"), LAST_TO_FIRST("Last To First");
 		private final String label;
 		WheelSearchOrder(String label) { this.label = label; }
-		public String label() { return label; }
 		@Override public String toString() { return label; }
 	}
 
-	public enum ChestSounds implements Labelled {
+	public enum ChestSounds {
 		NONE("None", "", ""),
 		// UniTweaks also had a "Modern" setting backed by its own sound files. RetroTweaks ships no
 		// assets, so that choice is not offered rather than being present and silent.
@@ -146,7 +127,6 @@ public final class Enums {
 			this.openSound = openSound;
 			this.closeSound = closeSound;
 		}
-		public String label() { return label; }
 		public String openSound() { return openSound; }
 		public String closeSound() { return closeSound; }
 		@Override public String toString() { return label; }

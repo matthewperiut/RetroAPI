@@ -1,5 +1,7 @@
 package com.periut.retroapi.world;
 
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.storage.ChunkExtendedBlocks;
 import com.periut.retroapi.storage.ExtendedBlocksAccess;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.World;
@@ -24,9 +26,8 @@ import net.minecraft.world.chunk.Chunk;
  * <p>During {@code ChunkSource.getChunk} the chunk isn't registered with the world yet, so neither entry point
  * fires {@code Block.onPlaced} (which could touch neighbors and recursively re-generate this chunk).
  *
- * <p>The storage model is chosen ONCE at class load into a {@code static final} {@link ChunkGenBackend} (the
- * JIT devirtualizes + inlines it), so the per-chunk generation calls carry no StationAPI branch - mirroring
- * the rendering atlas strategy.
+ * <p>The storage model is chosen ONCE at class load into a {@code static final} {@link ChunkGenBackend}, so
+ * the per-chunk generation calls carry no StationAPI branch.
  */
 public final class RetroWorldGen {
 
@@ -59,20 +60,19 @@ public final class RetroWorldGen {
 	}
 
 	/**
-	 * Set a block STATE in a chunk from {@link #createChunk}. {@code meta} is only the vanilla nibble, so
-	 * the overload above cannot express a block with more than 16 states - a generator that wanted one had
-	 * no way to place it. This writes the low bits through the same path and the high bits into the
-	 * chunk's xmeta overlay, so the state is intact before the chunk is ever handed to the world.
+	 * Set a block STATE in a chunk from {@link #createChunk}, for blocks with more than 16 states
+	 * ({@code meta} is only the vanilla nibble). Writes the low bits through the same path and the high
+	 * bits into the chunk's xmeta overlay.
 	 *
 	 * <p>Coordinates are chunk-local (0-15, 0-127, 0-15), same as {@link #setBlockInChunk}.
 	 */
 	public static void setStateInChunk(Chunk chunk, int x, int y, int z,
-			com.periut.retroapi.state.RetroBlockState state) {
+			RetroBlockState state) {
 		int index = state.getIndex();
 		IMPL.setBlock(chunk, x, y, z, state.getBlock().id, index & 15);
 		if (index > 15) {
 			((ExtendedBlocksAccess) chunk).retroapi$getExtendedBlocks()
-				.setXmeta(com.periut.retroapi.storage.ChunkExtendedBlocks.toIndex(x, y, z), (index >> 4) & 0xFF);
+				.setXmeta(ChunkExtendedBlocks.toIndex(x, y, z), (index >> 4) & 0xFF);
 		}
 	}
 
@@ -103,11 +103,11 @@ public final class RetroWorldGen {
 
 		@Override
 		public void setBlock(Chunk chunk, int x, int y, int z, int blockId, int meta) {
+			int index = (x * 16 + z) * 128 + y;
 			if (blockId >= 256) {
-				int index = (x * 16 + z) * 128 + y;
 				((ExtendedBlocksAccess) chunk).retroapi$getExtendedBlocks().set(index, blockId, meta);
 			} else {
-				chunk.blocks[(x * 16 + z) * 128 + y] = (byte) blockId;
+				chunk.blocks[index] = (byte) blockId;
 				if (meta != 0) {
 					chunk.setBlockMeta(x, y, z, meta);
 				}

@@ -55,14 +55,9 @@ public class RetroTextures {
 	/**
 	 * The item texture for an id, registering it only if it is not registered yet.
 	 *
-	 * <p>{@link #addItemTexture} allocates a NEW atlas slot every call, so asking for the same sprite
-	 * twice - from two places that both need it, or from code that runs on both sides - quietly burns a
-	 * slot and hands back a second handle to the same image. Use this whenever the caller does not
-	 * <em>own</em> the texture, e.g. a layer that tints a sprite someone else registered.
-	 *
-	 * <p>Safe on either side and at any time: registration is common (the atlas is only stitched on the
-	 * client), and repeat calls return the identical handle, so its {@code .id} still resolves correctly
-	 * once the atlas is built.
+	 * <p>{@link #addItemTexture} allocates a NEW atlas slot every call. Use this whenever the caller
+	 * does not <em>own</em> the texture, e.g. a layer that tints a sprite someone else registered.
+	 * Safe on either side and at any time; repeat calls return the identical handle.
 	 */
 	public static RetroTexture getOrAddItemTexture(NamespacedIdentifier id) {
 		RetroTexture existing = findByIdentifier(itemTextures, id);
@@ -142,10 +137,6 @@ public class RetroTextures {
 		trackedBlocks.add(new BlockEntry(block, texture));
 	}
 
-	/**
-	 * Track an item for texture update during StationAPI resolution.
-	 * After resolution, the item's texture is set via StationAPI's setTexture.
-	 */
 	/** The texture currently tracked for an item, or null. */
 	public static RetroTexture getTrackedTexture(Item item) {
 		for (ItemEntry entry : trackedItems) {
@@ -156,6 +147,10 @@ public class RetroTextures {
 		return null;
 	}
 
+	/**
+	 * Track an item for texture update during StationAPI resolution.
+	 * After resolution, the item's texture is set via StationAPI's setTexture.
+	 */
 	public static void trackItem(Item item, RetroTexture texture) {
 		trackedItems.add(new ItemEntry(item, texture));
 	}
@@ -167,17 +162,10 @@ public class RetroTextures {
 	/**
 	 * Gives a BLOCK's item a flat icon drawn from the item atlas, and registers it there.
 	 *
-	 * <p>Only blocks need this. Beta decides which atlas an icon comes from by asking whether the id is
-	 * below 256, which sorts vanilla blocks from vanilla items and says nothing useful about a modded
-	 * one, since every modded id is above 256. RetroAPI answers that question with "is it a block"
-	 * instead, so a modded block behaves like a vanilla one and reads from terrain, which is what a
-	 * modded torch or ladder wants.
-	 *
-	 * <p>Some do not. A door, a sign or anything whose icon is a drawing of the thing rather than a
-	 * sprite off its side wants an ordinary item texture, in {@code textures/item/}, editable on its own
-	 * and stitched with the other item sprites. Registering one on the item atlas without saying so left
-	 * the sprite index pointing into one atlas while the other was bound, and drew whatever happened to
-	 * sit at that index. This is how a block says so.
+	 * <p>Only blocks need this. A modded block's icon reads from the terrain atlas by default (what a
+	 * modded torch or ladder wants). A door, a sign or anything whose icon is a drawing of the thing
+	 * wants an ordinary item texture in {@code textures/item/} instead; it must be declared here, or
+	 * the sprite index points into one atlas while the other is bound.
 	 *
 	 * @param item    the block's item, from {@code Item.ITEMS[block.id]}
 	 * @param texture an item texture, from {@link #getOrAddItemTexture}

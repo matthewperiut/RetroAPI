@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * The other half of {@link RetroSyncedBlockEntity} sync: initial state when a chunk is first sent to a
  * player. Vanilla walks the chunk's block entities here and asks each for a {@code createUpdatePacket()},
- * which is null for anything modded, so without this a barrel would show up empty until the next time
- * someone touched it. Sends to this one player only, which is exactly the scope vanilla intends here.
+ * which is null for anything modded. Sends to this one player only, the scope vanilla intends here.
  */
 @Mixin(ServerPlayerEntity.class)
 public class PlayerChunkBlockEntitySyncMixin {

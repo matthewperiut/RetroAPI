@@ -179,8 +179,7 @@ public class BlockRenderContext {
 		float center = block.getLuminance(world, x, y, z);
 		if (brightness < center) brightness = center;
 
-		Tessellator t = Tessellator.INSTANCE;
-		t.color(shade * brightness, shade * brightness, shade * brightness);
+		Tessellator.INSTANCE.color(shade * brightness, shade * brightness, shade * brightness);
 		renderFace(face, sprite);
 	}
 
@@ -243,9 +242,7 @@ public class BlockRenderContext {
 	}
 
 	// === Texture control: sprite override, flip, rotation, sub-rectangles =========================
-	// These are the primitives a connected-texture / trim / decal renderer needs. Without them the only
-	// way to draw "part of a sprite, mirrored" was to shrink the block's bounding box per corner and
-	// keep a second, pre-flipped copy of every texture in the atlas.
+	// The primitives a connected-texture / trim / decal renderer needs.
 
 	/**
 	 * Forces every face drawn from here on to use one sprite, whatever the block says. Pair with
@@ -261,8 +258,8 @@ public class BlockRenderContext {
 	}
 
 	/**
-	 * Mirrors the texture horizontally on the faces drawn from here on - the missing half of a connected
-	 * texture set, without shipping a mirrored copy of every sprite. Remember to switch it back off.
+	 * Mirrors the texture horizontally on the faces drawn from here on (no mirrored sprite copies
+	 * needed). Renderer state: remember to switch it back off.
 	 */
 	public void flipTexture(boolean flipped) {
 		((RetroBlockRendererAccess) blockRenderer).retroapi$setFlipTexture(flipped);
@@ -290,7 +287,7 @@ public class BlockRenderContext {
 
 	/**
 	 * Draws one face with an explicit sub-rectangle of a sprite, in 0-16 pixel coordinates, optionally
-	 * mirrored - full UV control with no tessellator boilerplate and no bounding-box tricks.
+	 * mirrored.
 	 *
 	 * <pre>
 	 * // top-left quarter of the sprite, on the north face
@@ -363,7 +360,7 @@ public class BlockRenderContext {
 
 	/**
 	 * Draws one QUARTER of a sprite on a face - the corner-by-corner pass a connected-texture block
-	 * makes, expressed directly instead of by resizing the block six times per corner.
+	 * makes.
 	 *
 	 * @param corner 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
 	 */

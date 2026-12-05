@@ -19,10 +19,9 @@ import net.minecraft.item.Item;
 public interface RetroItemAccess {
 
 	/**
-	 * Sentinel id meaning "RetroAPI, allocate a placeholder slot for me." Pass it straight to a
-	 * vanilla {@code Item} (or subclass) constructor in place of a real id; RetroAPI fills in a
-	 * free, reserved slot atomically from <em>inside</em> the constructor, so there is no
-	 * {@link #allocateId()} call to make and no scan-then-construct window to race:
+	 * Sentinel id meaning "RetroAPI, allocate a placeholder slot for me." Pass it to a vanilla
+	 * {@code Item} (or subclass) constructor in place of a real id; RetroAPI fills in a free,
+	 * reserved slot atomically from <em>inside</em> the constructor:
 	 * <pre>
 	 * MyItem item = (MyItem) RetroItemAccess.of(new MyItem(RetroItemAccess.AUTO_ID))
 	 *     .texture(id("my_item"))
@@ -33,10 +32,8 @@ public interface RetroItemAccess {
 	 * public MyItem(int id) { super(id); ... }   // called as new MyItem(RetroItemAccess.AUTO_ID)
 	 * </pre>
 	 *
-	 * <p>It is a deliberately out-of-range value, <em>not</em> {@code -1}: beta's own {@code BlockItem}
-	 * for block id 255 legitimately constructs {@code Item(-1)}, and every id from {@code -256} to
-	 * {@code -1} is a real block-item slot, so {@code -1} could never be told apart from a genuine id.
-	 * {@link Integer#MIN_VALUE} can't collide with anything real.
+	 * <p>Deliberately out of range, <em>not</em> {@code -1}: every id from {@code -256} to {@code -1} is
+	 * a real block-item slot (beta's {@code BlockItem} for block 255 constructs {@code Item(-1)}).
 	 */
 	int AUTO_ID = Integer.MIN_VALUE;
 
@@ -65,10 +62,8 @@ public interface RetroItemAccess {
 	 * {@link com.periut.retroapi.register.block.RetroBlockAccess#overlay(NamespacedIdentifier, int)}.
 	 *
 	 * <p>The untinted {@link #overlay(NamespacedIdentifier)} flattens its sprite into the atlas at stitch
-	 * time, which is why it cannot tint: by the time anything could apply a color the layers are one
-	 * image. This one is drawn as a separate pass at render time, so the {@code 0xRRGGBB} multiply
-	 * survives - and because it is declared here rather than implemented, it works on <em>any</em> item,
-	 * including a subclass you did not write:
+	 * time and so cannot tint. This one is drawn as a separate pass at render time with a
+	 * {@code 0xRRGGBB} multiply, and works on <em>any</em> item, including a subclass you did not write:
 	 * <pre>
 	 * RetroItemAccess.of(id -&gt; new MyOreItem(id, material))
 	 *     .texture(id("ore_reg/raw"))
@@ -77,10 +72,9 @@ public interface RetroItemAccess {
 	 * </pre>
 	 *
 	 * <p>The base is layer 0, taken from the {@link #texture}/{@link #layers} already declared, so call
-	 * this after one of those. The overlay sprite is registered with
-	 * {@link com.periut.retroapi.register.block.RetroTextures#getOrAddItemTexture} rather than a fresh
-	 * slot, so declaring the same sprite on twenty items costs one slot, and its index is read at draw
-	 * time - a handle captured before the atlas resolves still points at the right sprite.
+	 * this after one of those. The overlay sprite is shared through
+	 * {@link com.periut.retroapi.register.block.RetroTextures#getOrAddItemTexture}, so declaring the same
+	 * sprite on twenty items costs one atlas slot.
 	 *
 	 * <p>An item that implements {@link com.periut.retroapi.component.RetroLayeredTexture} overrides this:
 	 * per-stack layers win over declared ones, so a component-driven look can still vary per stack.
@@ -147,11 +141,9 @@ public interface RetroItemAccess {
 	default RetroItemAccess tier(com.periut.retroapi.tag.RetroToolTier.Contextual tier) { throw RetroInjected.missing(); }
 
 	/**
-	 * A tool tier that also sees WHERE the block is, so it can read that block's state.
-	 * {@link com.periut.retroapi.tag.RetroToolTier.Contextual} gets the {@code Block}, which is the block
-	 * TYPE, and every state of a block is the same {@code Block} object - so "diamond-tier on lit ore,
-	 * wood-tier on unlit" was not expressible. RetroAPI records the block a player is breaking and hands
-	 * the position over here.
+	 * A tool tier that also sees WHERE the block is, so it can read that block's state ("diamond-tier on
+	 * lit ore, wood-tier on unlit"). RetroAPI records the block a player is breaking and hands the
+	 * position over here.
 	 * <pre>
 	 * .tier((stack, block, player, world, x, y, z) -&gt; {
 	 *     RetroBlockState state = RetroStates.get(world, x, y, z);
@@ -250,11 +242,9 @@ public interface RetroItemAccess {
 	/**
 	 * This same item as a plain {@link Item}, for reaching a vanilla method mid-chain.
 	 *
-	 * <p>Every builder method here returns {@code RetroItemAccess} so the chain keeps working inside
-	 * RetroAPI itself, which cannot compile against its own interface injection - so from a consuming mod,
-	 * where {@code Item} does carry all of these methods, a chain that starts with a RetroAPI call is
-	 * stuck in RetroAPI's half of the API until {@link #register} hands back an {@code Item}. This is the
-	 * way out and back:
+	 * <p>Every builder method here returns {@code RetroItemAccess} (RetroAPI cannot compile against its
+	 * own interface injection), so a chain stays in RetroAPI's half of the API until {@link #register}
+	 * hands back an {@code Item}. This is the way out and back:
 	 * <pre>
 	 * RetroItemAccess.of(RetroItemAccess.create().maxStackSize(16).item().setTranslationKey("wand"))
 	 *     .texture(id("wand"))
@@ -298,9 +288,9 @@ public interface RetroItemAccess {
 	 * Allocate a placeholder item ID.
 	 * Use when subclassing Item: {@code super(RetroItemAccess.allocateId())}
 	 *
-	 * <p>Prefer {@link #AUTO_ID}, which allocates atomically from inside the constructor. This method
-	 * remains for cases where you need the numeric id in hand; it now reserves the slot it returns
-	 * (see {@link RetroItemIds}) so it can never hand the same slot to two items.
+	 * <p>Prefer {@link #AUTO_ID}, which allocates atomically from inside the constructor; use this when
+	 * you need the numeric id in hand. The returned slot is reserved (see {@link RetroItemIds}), so it is
+	 * never handed to two items.
 	 */
 	static int allocateId() {
 		return RetroItemIds.allocate();

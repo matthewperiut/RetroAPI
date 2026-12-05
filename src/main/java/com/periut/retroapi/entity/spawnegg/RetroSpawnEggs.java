@@ -11,23 +11,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * A spawn egg for every mob a mod registers, without the mod asking.
  *
- * <p>Registering a mob is the whole of it: {@code RetroEntities.register(id("BigDog"), BigDog.class)}
- * also gets {@code mymod:big_dog_spawn_egg}, named "Big Dog Spawn Egg", in the Spawn Eggs tab, spawning
- * exactly what the vanilla registry says that id spawns. Beta's entity names are CamelCase, so the item
- * name is that name split on its capitals - which is also how modern names its own.
+ * <p>{@code RetroEntities.register(id("BigDog"), BigDog.class)} also gets
+ * {@code mymod:big_dog_spawn_egg}, named "Big Dog Spawn Egg", in the Spawn Eggs tab, spawning whatever
+ * the vanilla registry says that id spawns. The item name is beta's CamelCase entity name split on
+ * its capitals.
  *
- * <p><b>The texture.</b> Looked for at {@code assets/<mod>/textures/item/<name>_spawn_egg.png}. A mod
- * that has not drawn one gets RetroAPI's plain egg and a line in the log saying exactly which file to
- * create - a working egg either way, and a warning rather than a missing texture. That fallback egg is
- * tinted to the average of the mob's own render texture ({@link EggTint}), so a mod's eggs are still
- * told apart at a glance before anyone draws them.
+ * <p><b>The texture.</b> Looked for at {@code assets/<mod>/textures/item/<name>_spawn_egg.png}. Without
+ * one the mod gets RetroAPI's plain egg, tinted to the average of the mob's own texture
+ * ({@link EggTint}), and a log line naming the file to create.
  *
  * <p><b>Opting out.</b> Either one mob or the whole mod:
  *
@@ -40,10 +37,9 @@ import java.util.Set;
  * {@code EntityRegistrationCallback} both run in time. A mod that does not depend on RetroAPI can ask
  * for the same thing reflectively through {@link com.periut.retroapi.compat.RetroOptional}.
  *
- * <p><b>Under StationAPI too.</b> This drives off vanilla's own {@code EntityRegistry}, which is the
- * map StationAPI populates as well, so a StationAPI mob gets an egg on the same terms as a RetroAPI
- * one without either mod knowing about the other. Anything already carrying an egg from elsewhere
- * simply ends up with two, which is harmless - the other mod may not always be installed.
+ * <p><b>Under StationAPI too.</b> This drives off vanilla's own {@code EntityRegistry}, which
+ * StationAPI populates as well, so a StationAPI mob gets an egg on the same terms. A mob that already
+ * has an egg from elsewhere ends up with two, which is harmless.
  */
 public final class RetroSpawnEggs {
     private RetroSpawnEggs() {
@@ -71,12 +67,10 @@ public final class RetroSpawnEggs {
      * known, and so are the exclusions any of them asked for.
      */
     public static void registerAll() {
-        // Mod -> the mobs it got an egg for without having a texture, so the log says it once per mod
-        // rather than once per mob.
+        // Mod -> its mobs that got an egg without a texture, so the log says it once per mod.
         final Map<String, List<String>> missingTextures = new LinkedHashMap<>();
 
-        // Copied because registering an egg registers an item, and we would rather not reason about
-        // whether anything downstream can reach back into the entity registry mid-iteration.
+        // Copied: registering an egg registers an item, which must not be able to disturb this iteration.
         final Map<String, Class<? extends Entity>> registered =
             new LinkedHashMap<>(EntityRegistryAccessor.retroapi$getIdToClass());
 
@@ -99,7 +93,7 @@ public final class RetroSpawnEggs {
             }
 
             final String eggName = snakeCase(path) + "_spawn_egg";
-            final NamespacedIdentifier texture = NamespacedIdentifiers.from(namespace, eggName);
+            final NamespacedIdentifier eggId = NamespacedIdentifiers.from(namespace, eggName);
             final boolean hasTexture = textureExists(namespace, eggName);
 
             // Only the fallback egg is tinted; a mod that drew its own gets it untouched.
@@ -109,11 +103,7 @@ public final class RetroSpawnEggs {
                     stringId, String.format("%06X", tint));
             }
 
-            SpawnEggs.registerFor(
-                NamespacedIdentifiers.from(namespace, eggName),
-                stringId,
-                hasTexture ? texture : SpawnEggs.DEFAULT_TEXTURE,
-                tint);
+            SpawnEggs.registerFor(eggId, stringId, hasTexture ? eggId : SpawnEggs.DEFAULT_TEXTURE, tint);
 
             if (!hasTexture) {
                 missingTextures.computeIfAbsent(namespace, key -> new ArrayList<>()).add(path);
@@ -154,11 +144,8 @@ public final class RetroSpawnEggs {
     }
 
     /**
-     * {@code BigDog} to {@code big_dog}, which is beta's CamelCase entity naming turned into modern's
-     * identifier naming - the same conversion that makes "Big Dog Spawn Egg" out of the item id.
-     *
-     * <p>Runs of capitals stay together, so {@code TNTGolem} is {@code tnt_golem} rather than
-     * {@code t_n_t_golem}, and a name already in snake_case comes back unchanged.
+     * {@code BigDog} to {@code big_dog}. Runs of capitals stay together ({@code TNTGolem} is
+     * {@code tnt_golem}), and a name already in snake_case comes back unchanged.
      */
     static String snakeCase(final String camelCase) {
         final StringBuilder out = new StringBuilder(camelCase.length() + 4);

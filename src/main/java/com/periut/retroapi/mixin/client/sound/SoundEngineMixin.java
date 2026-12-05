@@ -13,15 +13,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Runs the {@link SoundAutoLoader} at the TAIL of {@code SoundManager.loadSounds(GameOptions)} - the
- * per-startup init that builds the paulscode sound system. After it returns, the three per-channel
- * {@code SoundEntry} holders exist and are ready to receive entries. This is StationAPI's proven hook
- * point (its {@code SoundManagerMixin} injects the TAIL of the same {@code loadSounds(GameOptions)}).
- *
- * <p>The active b1.7.3 mappings (biny build 57cc158) name these members exactly as StationAPI/Yarn do.
- * The three {@code SoundEntry} fields are {@code sounds} ("sound" channel, {@code isRandom=true}),
- * {@code streamingSounds} ("streaming" channel, {@code isRandom} forced false in {@code loadSounds}),
- * and {@code music}.</p>
+ * Runs the {@link SoundAutoLoader} at the TAIL of {@code SoundManager.loadSounds(GameOptions)}, the
+ * per-startup init after which the three per-channel {@code SoundEntry} holders exist: {@code sounds}
+ * ("sound" channel, {@code isRandom=true}), {@code streamingSounds} ("streaming" channel) and
+ * {@code music}. Same hook point as StationAPI's {@code SoundManagerMixin}.
  *
  * <p>Disabled by {@code RetroAPIMixinPlugin} when StationAPI is present (its
  * {@code station-audio-loader-v0} owns this).</p>

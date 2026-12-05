@@ -10,10 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Wires {@link RetroRecipes#addFuel(int, int)} into the furnace so registered fuels burn.
- * Without this the FUEL_MAP would be dead code. Disabled when StationAPI is present
- * (StationAPI owns {@code FurnaceBlockEntity.getFuelTime}); see RetroAPIMixinPlugin.
- *
- * <p>Out of scope: smelting-output overstack (count &gt; 1) - Aether smelts nothing.</p>
+ * Disabled when StationAPI is present (StationAPI owns {@code FurnaceBlockEntity.getFuelTime});
+ * see RetroAPIMixinPlugin.
  */
 @Mixin(FurnaceBlockEntity.class)
 public class FurnaceBlockEntityMixin {

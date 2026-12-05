@@ -18,10 +18,9 @@ import java.util.List;
 
 /**
  * Completes the singleplayer half of the vehicle logout/login fix: {@code PlayerVehicleMixin}'s
- * {@code readNbt} may run before the saved vehicle's chunk has loaded the old entity back in, so it
- * only records what to look for. Once that entity actually gets spawned back into the world - by
- * chunk loading, restoring it from disk - this catches it and remounts the local player. From
- * AnnoyanceFix's {@code LevelMixin} and UniTweaksTelsAddons's identical {@code WorldMixin}.
+ * {@code readNbt} may run before the saved vehicle's chunk has loaded, so it only records what to
+ * look for; when chunk loading spawns that entity back in, this remounts the local player. From
+ * AnnoyanceFix and UniTweaksTelsAddons.
  */
 @Mixin(World.class)
 public abstract class WorldVehicleSpawnMixin {

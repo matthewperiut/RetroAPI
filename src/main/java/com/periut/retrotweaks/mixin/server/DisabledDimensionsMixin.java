@@ -16,9 +16,8 @@ import org.spongepowered.asm.mixin.injection.At;
  * Skips loading any dimension id listed in {@link Config.System#disabledDimensions} on server boot.
  * From UniTweaks (General: Disabled Dimensions).
  *
- * <p>{@code loadWorld} guards its per-world chunk preparation loops with {@code this.running}; wrapping
- * that field read lets a matching world id short-circuit those loops (and, since they are {@code &&}
- * chained, the outer preparation for that world) without touching the loop structure itself.
+ * <p>{@code loadWorld} guards its per-world chunk preparation loops with {@code this.running};
+ * reading that as false for a matching world id skips them.
  */
 @Mixin(MinecraftServer.class)
 public class DisabledDimensionsMixin {

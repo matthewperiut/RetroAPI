@@ -97,12 +97,16 @@ public class TestMod implements RetroModInitializer {
 	public static com.periut.retroapi.component.RetroComponentType<int[]> TEST_PAIR;
 	public static com.periut.retroapi.component.RetroComponentType<java.util.List<Integer>> TEST_LIST;
 
-	private static NamespacedIdentifier id(String name) {
+	static NamespacedIdentifier id(String name) {
 		return NamespacedIdentifiers.from("retroapi_test", name);
 	}
 
 	@Override
 	public void initRetro() {
+		com.periut.retrocommands.api.CommandRegistry.add(
+			new com.periut.retroapi.testmod.smoke.WorldCommandSmoke.LegacyEcho());
+		com.periut.retroapi.register.blockentity.RetroBlockEntities.register(
+			"retroapi_test:smoke_sync", com.periut.retroapi.testmod.smoke.SmokeTest.SyncedTestBlockEntity.class);
 		LOGGER.info("RetroAPI Test Mod initializing");
 
 		TEST_BLOCK = RetroBlockAccess.create(Material.STONE)
@@ -605,5 +609,8 @@ public class TestMod implements RetroModInitializer {
 		//     Verifies modded crafted outputs round-trip through the inventory sidecar.
 		RetroRecipes.addShaped(new ItemStack(TEST_ITEM),
 			"CC", "CC", 'C', Block.COBBLESTONE);
+
+		// (d) Modded smelting recipe; with (c), checked by the smoke test to outlive RetroTweaks' rebuilds.
+		RetroRecipes.addSmelting(TEST_ITEM.id, new ItemStack(Block.COBBLESTONE));
 	}
 }

@@ -1,9 +1,5 @@
 package com.periut.retroapi.client.gui;
 
-import com.periut.retroapi.client.gui.RetroClipboard;
-import com.periut.retroapi.client.gui.RetroKeys;
-import com.periut.retroapi.client.gui.RetroTextDrawer;
-
 import com.periut.retroapi.text.Style;
 import com.periut.retroapi.text.Texts;
 import net.minecraft.client.font.TextRenderer;
@@ -17,15 +13,13 @@ import java.util.function.Consumer;
 /**
  * A text field: RetroAPI's backport of modern Minecraft's {@code EditBox}.
  *
- * <p>Beta's own text field is a single string with a cursor pinned to the end - no selection, no
- * scrolling, no keyboard shortcuts. This one has all of it: a cursor and a selection anchor,
- * {@code Ctrl+A/C/X/V}, word-wise movement and deletion with {@code Ctrl}, {@code Home} and
- * {@code End}, shift-selection, arrows that collapse a selection to its edge, a window that scrolls
- * horizontally when the text outruns the box, and grey ghost text for a suggested completion.
+ * <p>Beta's own text field is a single string with a cursor pinned to the end. This one has a cursor
+ * and a selection anchor, {@code Ctrl+A/C/X/V}, word-wise movement and deletion with {@code Ctrl},
+ * {@code Home} and {@code End}, shift-selection, a window that scrolls horizontally when the text
+ * outruns the box, and grey ghost text for a suggested completion.
  *
- * <p>Nothing about it is chat-specific, which is why it is here rather than in the chat package: it
- * is the field behind the chat bar, the command block editor and the creative search box alike, and
- * a mod wanting a usable text box in beta should reach for this rather than write a fourth one.
+ * <p>Nothing about it is chat-specific: it is the field behind the chat bar, the command block
+ * editor and the creative search box, and mods wanting a usable text box in beta should use it too.
  *
  * <pre>{@code
  * field = new RetroTextField(textRenderer, 200);   // width in pixels
@@ -199,10 +193,7 @@ public class RetroTextField extends DrawContext {
                 return true;
             }
             case RetroKeys.LEFT -> {
-                // With text selected and no shift held, the arrow collapses the selection to its edge
-                // rather than stepping one character from wherever the cursor happens to be - which is
-                // what every text field does, and what makes "select, then left" put you before the
-                // selection instead of somewhere inside it.
+                // With a selection and no modifier, the arrow collapses the selection to its edge.
                 if (!shift && !control && cursor != selectionAnchor) {
                     setCursor(Math.min(cursor, selectionAnchor));
                     setSelectionAnchor(cursor);
@@ -358,13 +349,12 @@ public class RetroTextField extends DrawContext {
 
     /** The slice of the text that fits in the box, given where the window has scrolled to. */
     public String visibleText() {
-        final int available = width;
         int accumulated = 0;
         int index = firstCharacterIndex;
 
         while (index < text.length()) {
             final int charWidth = textRenderer.getWidth(String.valueOf(text.charAt(index)));
-            if (accumulated + charWidth > available) {
+            if (accumulated + charWidth > width) {
                 break;
             }
             accumulated += charWidth;
@@ -393,9 +383,8 @@ public class RetroTextField extends DrawContext {
             }
         }
 
-        // Springs back when the text shrinks. Without this the window only ever moves right: delete
-        // the tail of a long line and the box sits half empty with the start of the line still
-        // scrolled off it. Modern's EditBox pulls its own displayPos back for the same reason.
+        // Springs back when the text shrinks, or the box would sit half empty with the start of the
+        // line still scrolled off it.
         while (firstCharacterIndex > 0
             && textRenderer.getWidth(text.substring(firstCharacterIndex - 1)) <= width) {
             firstCharacterIndex--;
@@ -406,5 +395,4 @@ public class RetroTextField extends DrawContext {
         suggestion = "";
         changedListener.accept(text);
     }
-
 }

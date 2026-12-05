@@ -19,15 +19,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Client half of the last durability point fix, for offline singleplayer: unlike real multiplayer and
- * hosted/LAN games (see the server-side {@code LastDurabilityFixMixin}), a plain singleplayer world
- * never touches {@code ServerPlayerInteractionManager} at all - {@link SingleplayerInteractionManager}
- * decides drops by itself. From UniTweaks
+ * Client half of the last durability point fix, for offline singleplayer, where
+ * {@link SingleplayerInteractionManager} decides drops itself (see the server-side
+ * {@code LastDurabilityFixMixin} for multiplayer and hosted/LAN games). From UniTweaks
  * (mixin/bugfixes/lastdurabilityfix/SingleplayerInteractionManagerMixin).
  *
- * <p>Extends {@code InteractionManager} rather than {@code @Shadow}-ing {@code minecraft}: that field
- * is declared {@code protected final} on the superclass, and {@code @Shadow} only resolves members the
- * target class declares itself - same inherited-member trap as {@code SingleplayerWoodenSlabMiningFixMixin}.
+ * <p>Extends {@code InteractionManager} rather than {@code @Shadow}-ing {@code minecraft}: the
+ * field is declared on the superclass, and {@code @Shadow} only resolves members the target class
+ * declares itself.
  */
 @Mixin(SingleplayerInteractionManager.class)
 public abstract class SingleplayerLastDurabilityFixMixin extends InteractionManager {
@@ -61,10 +60,6 @@ public abstract class SingleplayerLastDurabilityFixMixin extends InteractionMana
 	@WrapWithCondition(method = "breakBlock",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;afterBreak(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/PlayerEntity;IIII)V"))
 	private boolean retrotweaks$cancelAfterBreak(Block instance, World world, PlayerEntity player, int x, int y, int z, int meta) {
-		if (!Config.BUGFIXES.lastDurabilityFix) {
-			return true;
-		}
-
-		return !retrotweaks$afterBreakHandled;
+		return !Config.BUGFIXES.lastDurabilityFix || !retrotweaks$afterBreakHandled;
 	}
 }

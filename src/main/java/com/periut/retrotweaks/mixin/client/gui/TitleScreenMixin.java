@@ -21,18 +21,15 @@ public abstract class TitleScreenMixin extends Screen {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void retrotweaks$onInit(CallbackInfo ci) {
-		// The first title screen is the earliest point every mod is guaranteed to have finished
-		// initialising, which is what the UniTweaks config adjustment has to wait for.
+		// The first title screen is the earliest point every mod has finished initialising, which
+		// the UniTweaks config adjustment has to wait for.
 		UniTweaksCompat.patchIfNeeded();
 	}
 
 	/**
 	 * Sends the "Multiplayer" button to {@link MultiplayerScreen} instead of vanilla's single-field
-	 * one. From MojangFix's "Enable Multiplayer Server Changes"
-	 * ({@code mixin/client/multiplayer/TitleScreenMixin}, a {@code @Redirect} there; MixinExtras'
-	 * {@code @WrapOperation} does the same job here, matching {@code ImprovedControlsMixin} next
-	 * door). Button 2 in {@code TitleScreen.buttonClicked} is the only one that opens
-	 * {@code MultiplayerScreen}, i.e. the third {@code setScreen} call in that method - ordinal 2.
+	 * one. From MojangFix's "Enable Multiplayer Server Changes". The multiplayer button's is the
+	 * third {@code setScreen} call in {@code TitleScreen.buttonClicked} - ordinal 2.
 	 */
 	@WrapOperation(method = "buttonClicked", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screen/Screen;)V", ordinal = 2))
@@ -40,8 +37,8 @@ public abstract class TitleScreenMixin extends Screen {
 		original.call(minecraft, new MultiplayerScreen(this));
 	}
 
-	// Ported from HudTweaks by Telvarost (TitleScreenMixin). Extra HUD-layout-recompute safety net,
-	// fired every time the title screen is (re)initialized, alongside the config-save listener.
+	// From HudTweaks by Telvarost: forces a HUD layout recompute whenever the title screen is
+	// (re)initialized, as a safety net alongside the config-save listener.
 	@Inject(method = "init", at = @At("HEAD"), cancellable = true)
 	private void retrotweaks$onInitHudLayout(CallbackInfo ci) {
 		HudLayout.configUpdated = true;

@@ -1,7 +1,9 @@
 package com.periut.retrotweaks.feature.options;
 
+import com.periut.retrotweaks.compat.ApiBridge;
 import com.periut.retrotweaks.compat.Mods;
 import com.periut.retrotweaks.config.Config;
+import com.periut.retrotweaks.config.Enums;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -14,13 +16,12 @@ import org.lwjgl.input.Keyboard;
  * The video settings b1.7.3 never had, added as real entries in vanilla's {@code Option} enum.
  * From UniTweaks.
  *
- * <p>They have to be enum constants rather than a parallel list because every part of the options
- * machinery - the buttons, the sliders, saving to options.txt - is keyed on {@code Option}. The
- * constants are appended from the enum's own class initialiser; see {@code OptionMixin}.
+ * <p>They have to be enum constants because every part of the options machinery - buttons, sliders,
+ * saving to options.txt - is keyed on {@code Option}. The constants are appended from the enum's own
+ * class initialiser; see {@code OptionMixin}.
  *
- * <p>Values are held here rather than on {@code GameOptions} so that a RetroTweaks jar dropped in or
- * pulled out never leaves unreadable lines in options.txt: they are saved under their own keys and
- * anything missing falls back to the vanilla-equivalent default.
+ * <p>Values are held here rather than on {@code GameOptions} and saved under their own keys, so
+ * adding or removing the jar never leaves unreadable lines in options.txt.
  */
 @Environment(EnvType.CLIENT)
 public final class ModOptions {
@@ -29,19 +30,11 @@ public final class ModOptions {
 
 	/**
 	 * Forces vanilla's {@code Option} enum to initialise, which is what makes the eight settings below
-	 * exist at all.
+	 * exist: {@code OptionMixin} appends them from inside {@code Option.<clinit>}, and nothing on the
+	 * startup path touches {@code Option}. Without this call from the client entry point the handles
+	 * stay null and every saved override is ignored until the options screen is first opened.
 	 *
-	 * <p>{@code OptionMixin} appends them from inside {@code Option.<clinit>}, and a Java class
-	 * initialises lazily - on first active use. Nothing on the startup path touches {@code Option}, so
-	 * until the player opened a screen that did (Video Settings, in practice), all eight handles stayed
-	 * null, {@link #enabled} answered false for every one of them, and every override stood down: the
-	 * saved render distance, fog, brightness, FOV, GUI scale and frame cap were all read from
-	 * {@code retrotweaks-video.txt} at startup and then ignored, coming into force only once the options
-	 * screen had been visited. Calling this from the client entry point moves that moment to before the
-	 * first frame, where it belongs.
-	 *
-	 * <p>{@code values()} is used rather than reading a constant because it cannot be optimised away as
-	 * an unused field read, and it needs no particular constant to still exist.
+	 * <p>{@code values()} rather than a constant read: it cannot be optimised away.
 	 */
 	public static void ensureRegistered() {
 		Option.values();
@@ -60,14 +53,12 @@ public final class ModOptions {
 	/**
 	 * Where each slider starts on a fresh install, all 0..1 as the vanilla slider widget expects.
 	 *
-	 * <p>Two of these are deliberately not at the end of their track. Fog density sits where
-	 * {@link #fogMultiplier()} reads 1.0 - i.e. vanilla fog - because the slider's own top end is 4.0
-	 * ("400%"), and starting a fresh install four times past vanilla made the world look wrong out of
-	 * the box. Render distance sits where {@link #renderDistanceChunks()} reads 12, vanilla's own "Far",
-	 * rather than at the bottom of the track, which reads 2 and left new players in a fog bank.
+	 * <p>Two are deliberately not at the end of their track: fog density sits where
+	 * {@link #fogMultiplier()} reads 1.0 (vanilla fog; the top end is 400%), and render distance where
+	 * {@link #renderDistanceChunks()} reads 12, vanilla's own "Far".
 	 *
-	 * <p>Named constants rather than bare literals on the fields below because the config screen's
-	 * "Defaults" has to be able to put them back - see {@link #restoreVideoDefaults}.
+	 * <p>Named constants because the config screen's "Defaults" puts them back - see
+	 * {@link #restoreVideoDefaults}.
 	 */
 	public static final float DEFAULT_FOG_DENSITY = 0.2F;
 	public static final float DEFAULT_CLOUD_HEIGHT = 0.0F;
@@ -109,9 +100,8 @@ public final class ModOptions {
 	 *
 	 * <p>The fields are assigned directly rather than through {@code GameOptions.setFloat}: that path is
 	 * cancelled for any option whose override flag is off (see {@code GameOptionsMixin}), which would
-	 * quietly exempt exactly those settings from a reset the screen said covered everything. Saving goes
-	 * through {@code GameOptions.save}, which the same mixin extends to write the RetroTweaks file
-	 * alongside vanilla's, so this needs no access to that private writer.
+	 * exempt exactly those settings from the reset. {@code GameOptions.save} is extended by the same
+	 * mixin to write the RetroTweaks file alongside vanilla's.
 	 */
 	public static void restoreVideoDefaults(Minecraft minecraft) {
 		fogDensity = DEFAULT_FOG_DENSITY;
@@ -137,12 +127,12 @@ public final class ModOptions {
 	 * or Hide HUD's "third person with the HUD off means front view" shorthand.
 	 */
 	public static boolean isFrontView(Minecraft minecraft) {
-		if (Config.INTERFACE.frontViewThirdPerson == com.periut.retrotweaks.config.Enums.FrontView.DISABLED) {
+		if (Config.INTERFACE.frontViewThirdPerson == Enums.FrontView.DISABLED) {
 			return false;
 		}
 		if (frontView) return true;
 		if (minecraft == null || minecraft.options == null) return false;
-		return Config.INTERFACE.frontViewThirdPerson == com.periut.retrotweaks.config.Enums.FrontView.HIDE_HUD
+		return Config.INTERFACE.frontViewThirdPerson == Enums.FrontView.HIDE_HUD
 			&& minecraft.options.thirdPerson && minecraft.options.hideHud;
 	}
 
@@ -158,11 +148,7 @@ public final class ModOptions {
 		return 0.25F + fogDensity * 3.75F;
 	}
 
-	/**
-	 * The three things the FPS limit slider can select. Replaces the old convention of overloading
-	 * {@code frameLimit() == 0} to mean "unlimited" - a third state (VSync) makes that ambiguous, so
-	 * the mode is modelled explicitly instead of left for the next reader to infer from a magic int.
-	 */
+	/** The three things the FPS limit slider can select. */
 	public enum FrameLimitMode { VSYNC, CAPPED, UNLIMITED }
 
 	/**
@@ -189,9 +175,8 @@ public final class ModOptions {
 
 	/**
 	 * The fps target in {@link FrameLimitMode#CAPPED}, 10..250 in steps of ten. Meaningless in either
-	 * other mode (it evaluates to 0 at the VSync stop and 260 at the Unlimited stop) - callers must
-	 * check {@link #frameLimitMode()} first, exactly as they must not read a paused-menu fps value
-	 * without checking whether the menu is even open.
+	 * other mode (0 at the VSync stop, 260 at the Unlimited stop) - callers must check
+	 * {@link #frameLimitMode()} first.
 	 */
 	public static int frameLimit() {
 		return frameLimitStopIndex() * 10;
@@ -199,16 +184,12 @@ public final class ModOptions {
 
 	/**
 	 * Rounds a raw 0..1 slider position onto the stop it is currently displaying, the FPS-limit
-	 * counterpart of {@link #snapToGuiScaleStep}: same reasoning (release lands on the value the
-	 * label showed while dragging, not a value between two stops) and the same rounding the label
-	 * itself uses ({@link #frameLimitStopIndex()}'s {@code round}, not {@code floor} - unlike GUI
-	 * scale, stop 0 is a real selectable state (VSync) rather than a distinct "auto" case, so there
-	 * is no reason to bias away from it).
+	 * counterpart of {@link #snapToGuiScaleStep}. Uses {@link #frameLimitStopIndex()}'s {@code round},
+	 * not {@code floor}: unlike GUI scale, stop 0 (VSync) is a real selectable state.
 	 */
 	public static float snapToFpsLimitStep(float value) {
 		float clamped = Math.max(0.0F, Math.min(1.0F, value));
-		int index = Math.max(0, Math.min(FRAME_LIMIT_STEPS, Math.round(clamped * FRAME_LIMIT_STEPS)));
-		return index / (float) FRAME_LIMIT_STEPS;
+		return Math.round(clamped * FRAME_LIMIT_STEPS) / (float) FRAME_LIMIT_STEPS;
 	}
 
 	/** True when the FPS limit override flag is on, whatever mode it is currently set to. */
@@ -219,63 +200,44 @@ public final class ModOptions {
 	/**
 	 * True when RetroTweaks' own numeric frame pacing - the vanilla Performance-tier override in
 	 * {@code FpsLimitMixin} and the {@code Display.sync} call in {@code FpsLimitSyncMixin} - should
-	 * govern the frame rate: the config toggle is on AND something can actually act on a numeric
-	 * target.
+	 * govern the frame rate: the config toggle is on AND something can act on a numeric target.
 	 *
-	 * <p>That second half used to be simply "RetroDragon is not installed", because two sleep-based
-	 * limiters fighting is worse than either. It is no longer the right test. RetroDragon 0.1.6 added
-	 * a real frame limiter to its own pacer ({@code RetroSettings.setFrameLimit}), so under 0.1.6 or
-	 * newer the cap is expressed THROUGH RetroDragon rather than against it, and standing down would
-	 * just mean the cap silently does nothing - which is exactly what a user reported.
+	 * <p>That is when RetroDragon is absent (vanilla LWJGL 2 {@code Display.sync} paces it) or new
+	 * enough (0.1.6+) to take the cap through {@code RetroSettings.setFrameLimit}. It stands down
+	 * only for an older RetroDragon, where nothing would act on the target.
 	 *
-	 * <p>So the cap applies when RetroDragon is absent (vanilla LWJGL 2 {@code Display.sync} paces it)
-	 * or when it is present and new enough to accept one. It still stands down for a RetroDragon older
-	 * than 0.1.6, where nothing would act on the target.
-	 *
-	 * <p>VSync is deliberately NOT gated by this - see {@code FpsLimitSyncMixin}'s VSync block, which
-	 * checks {@link #fpsLimitEnabled()} alone. VSync is a driver-level swap interval rather than a
-	 * sleep, and RetroDragon 0.1.6 wired its own {@code Display.setVSyncEnabled} shim through to the
-	 * same pacer, so it works on both backends regardless.
+	 * <p>VSync is deliberately NOT gated by this - {@code FpsLimitSyncMixin}'s VSync block checks
+	 * {@link #fpsLimitEnabled()} alone, because VSync is a driver-level swap interval that works on
+	 * both backends.
 	 */
 	public static boolean fpsLimitActive() {
 		return fpsLimitEnabled()
-			&& (!Mods.HAS_RETRODRAGON || com.periut.retrotweaks.compat.ApiBridge.hasFrameLimit());
+			&& (!Mods.HAS_RETRODRAGON || ApiBridge.hasFrameLimit());
 	}
 
 	/**
-	 * True unless the slider sits at Unlimited. Vanilla's own Performance-tier bookkeeping in
-	 * {@code FpsLimitMixin} only cares whether something is bounding the frame rate, not what - so
-	 * both VSync and a numeric cap count as "limited" here. Do not use this where a numeric fps value
-	 * is actually needed ({@link #frameLimit()}'s caller must check for {@link FrameLimitMode#CAPPED}
-	 * specifically instead), since VSync passes this check but has no numeric target.
+	 * True unless the slider sits at Unlimited: both VSync and a numeric cap count as "limited", which
+	 * is all vanilla's Performance-tier bookkeeping in {@code FpsLimitMixin} cares about. Where a
+	 * numeric fps value is needed, check for {@link FrameLimitMode#CAPPED} instead.
 	 */
 	public static boolean frameLimited() {
 		return frameLimitMode() != FrameLimitMode.UNLIMITED;
 	}
 
 	/**
-	 * Render distance in chunks, beyond vanilla's four fixed steps. Matches UniTweaks'
-	 * {@code getRenderDistanceChunks()} (2 plus up to 30 more, floor there vs round here - an existing
-	 * RetroTweaks choice, not changed by the render-distance mixins that read this).
-	 *
-	 * <p>{@link #MAX_RENDER_DISTANCE_CHUNKS} is the deliberate ceiling this always stays within - see
-	 * that constant's own doc for what it costs. {@code renderDistance} is itself always 0..1 (the
-	 * vanilla slider-widget convention every other option here follows), so this can never return
-	 * less than 2 or more than {@link #MAX_RENDER_DISTANCE_CHUNKS}.
+	 * Render distance in chunks, beyond vanilla's four fixed steps: 2..{@link
+	 * #MAX_RENDER_DISTANCE_CHUNKS}. Matches UniTweaks' {@code getRenderDistanceChunks()} except that
+	 * it rounds where UniTweaks floors.
 	 */
 	public static int renderDistanceChunks() {
 		return 2 + Math.round(renderDistance * 30.0F);
 	}
 
 	/**
-	 * The highest {@link #renderDistanceChunks()} can return - mirrors UniTweaks' own
-	 * {@code maxRenderDistance}. {@code WorldRendererMixin} sizes the chunk grid at
-	 * {@code chunks * 2 + 1} per axis, so this is also this mod's ceiling on
-	 * {@code chunkCountX}/{@code chunkCountZ}: {@code 32*2+1 = 65}, against vanilla's own worst case of
-	 * 26 (`WorldRenderer.reload()`'s 400-block clamp, {@code 400/16+1}). That is roughly 6x the
-	 * {@code ChunkBuilder} objects vanilla ever allocates ({@code 65*8*65 = 33800} vs
-	 * {@code 26*8*26 = 5408}) - the entire point of the slider, so it is not raised past what
-	 * UniTweaks itself shipped.
+	 * The highest {@link #renderDistanceChunks()} can return - UniTweaks' own {@code maxRenderDistance}.
+	 * Do not raise it: {@code WorldRendererMixin} sizes the chunk grid at {@code chunks * 2 + 1} per
+	 * axis, so 32 already means 65 against vanilla's worst case of 26 - roughly 6x the
+	 * {@code ChunkBuilder} objects.
 	 */
 	public static final int MAX_RENDER_DISTANCE_CHUNKS = 32;
 
@@ -285,11 +247,10 @@ public final class ModOptions {
 	}
 
 	/**
-	 * Steps the render distance through the same four stops - 2 (Tiny), 4 (Short), 8 (Normal), 12
-	 * (Far) - vanilla's own four tiers land near, cycling forward or, with either Shift held,
-	 * backward. Bound to the vanilla render-distance key ("F", {@code GameOptions.fogKey}) by
-	 * {@code MinecraftRenderDistanceMixin} so that key still does something once the slider has
-	 * replaced vanilla's own four-tier option. From UniTweaks' {@code ModOptions.cycleRenderDistance()}.
+	 * Steps the render distance through 2 (Tiny), 4 (Short), 8 (Normal), 12 (Far), forward or, with
+	 * Shift held, backward. Bound to the vanilla render-distance key by
+	 * {@code MinecraftRenderDistanceMixin} so that key still works once the slider has replaced
+	 * vanilla's four-tier option. From UniTweaks' {@code ModOptions.cycleRenderDistance()}.
 	 */
 	public static void cycleRenderDistance() {
 		boolean inverted = Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT);
@@ -331,11 +292,8 @@ public final class ModOptions {
 
 	/**
 	 * Highest GUI scale this window can actually reach, so the slider never offers a step that does
-	 * nothing. Kept up to date by {@code ScreenScalerMixin}, which is handed the framebuffer size
-	 * every frame; 8 until the first frame builds one, and it self-corrects immediately after.
-	 *
-	 * <p>UniTweaks hardcodes 8. That is fine until you shrink the window, at which point the top of
-	 * the slider is inert and lies about what it will do.
+	 * nothing (UniTweaks hardcodes 8). Kept up to date by {@code ScreenScalerMixin} every frame; 8
+	 * until the first frame.
 	 */
 	private static int guiScaleMaxSteps = 8;
 
@@ -354,13 +312,9 @@ public final class ModOptions {
 	}
 
 	/**
-	 * The scale actually applied to the render, e.g. by {@code ScreenScalerMixin}.
-	 *
-	 * <p>{@code floor(x * ceiling)}. UniTweaks uses {@code floor(x * 8)}; the ceiling is the one
-	 * deliberate change, so the range matches what the window can do. The port before this used
-	 * {@code round(x * 5)}, a different top step and a different rounding rule again.
-	 *
-	 * <p>0 means "auto" - vanilla reads it as 1000 and takes the largest that fits.
+	 * The scale actually applied to the render, e.g. by {@code ScreenScalerMixin}:
+	 * {@code floor(x * ceiling)} (UniTweaks uses {@code floor(x * 8)}). 0 means "auto" - vanilla
+	 * reads it as 1000 and takes the largest that fits.
 	 */
 	public static int guiScaleSteps() {
 		return (int) Math.floor(realGuiScale * guiScaleMaxSteps);
@@ -369,8 +323,7 @@ public final class ModOptions {
 	/**
 	 * The scale the slider is currently showing, updated every frame while dragging. Separate from
 	 * {@link #guiScaleSteps()} so the label tracks the drag live even though the render is only
-	 * re-applied on release - see {@code GameOptionsMixin.retrotweaks$setFloat}. Matches UniTweaks'
-	 * {@code getGuiScaleDisplayValue()} apart from the dynamic ceiling.
+	 * re-applied on release - see {@code GameOptionsMixin.retrotweaks$setFloat}.
 	 */
 	public static int guiScaleDisplaySteps() {
 		return (int) Math.floor(guiScale * guiScaleMaxSteps);
@@ -378,12 +331,8 @@ public final class ModOptions {
 
 	/**
 	 * Rounds a raw 0..1 slider position onto the step it is currently displaying, so releasing the
-	 * mouse lands the handle on a whole scale rather than between two. Uses the same {@code floor}
-	 * and the same ceiling as {@link #guiScaleDisplaySteps()} on purpose - snapping to a different
-	 * step than the label showed while dragging would make the value jump under the cursor at the
-	 * moment of release.
-	 *
-	 * <p>Not something UniTweaks does; requested for RetroTweaks.
+	 * mouse lands the handle on a whole scale. Same {@code floor} and ceiling as
+	 * {@link #guiScaleDisplaySteps()} on purpose, or the value would jump under the cursor on release.
 	 */
 	public static float snapToGuiScaleStep(float value) {
 		float clamped = Math.max(0.0F, Math.min(1.0F, value));
@@ -415,10 +364,8 @@ public final class ModOptions {
 
 	/**
 	 * The "Label: " prefix {@code GameOptionsMixin.retrotweaks$getString} prepends to one of our
-	 * options' value text - shared out to a single place so
-	 * {@link com.periut.retrotweaks.client.gui.ConfigScreen}'s Graphics-tab row can show the
-	 * same prefix in front of a suppression reason when the option's override flag is off, instead of
-	 * inventing a second copy of this mapping that could drift from the one the vanilla screen uses.
+	 * options' value text; also used by {@link com.periut.retrotweaks.client.gui.ConfigScreen}'s
+	 * Graphics-tab rows so the two never drift.
 	 */
 	public static String optionLabel(Option option) {
 		if (option == fogDensityOption) return "Fog Density: ";

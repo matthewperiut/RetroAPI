@@ -30,12 +30,10 @@ public abstract class GameRendererMixin {
     @Shadow
     private float viewDistance;
 
-
     /**
      * Beta puts the camera at {@code y - (standingEyeHeight - 1.62)} so that entities with a
      * different eye-height convention (OtherPlayerEntity pins it to 0) still frame at 1.62 above
-     * the feet. That normalisation would exactly cancel the swimming pose - eye drops 1.22, camera
-     * rises 1.22 - and leave first person looking like nothing happened. Reporting the standing
+     * the feet. That normalisation would exactly cancel the swimming pose; reporting the standing
      * height turns the correction into a no-op, which puts the camera on the swimming eye at 0.4
      * above the feet, where modern Minecraft has it.
      */
@@ -56,10 +54,6 @@ public abstract class GameRendererMixin {
     public float getFovMultiplier(float f, boolean isHand) {
         LivingEntity entity = this.client.camera;
         float fov = 70F;
-
-        if (isHand) {
-            fov = 70F;
-        }
 
         if (entity.isInFluid(Material.WATER)) {
             fov *= 60.0F / 70.0F;

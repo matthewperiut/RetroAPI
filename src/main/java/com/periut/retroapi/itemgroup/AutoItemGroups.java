@@ -4,12 +4,13 @@ import com.periut.retroapi.RetroAPI;
 import com.periut.retroapi.compat.StationBridge;
 import com.periut.retroapi.compat.StationBridges;
 import com.periut.retroapi.entity.spawnegg.SpawnEggs;
-import net.minecraft.item.Item;
 import com.periut.retroapi.registry.BlockRegistration;
 import com.periut.retroapi.registry.ItemRegistration;
 import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.text.Text;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
@@ -18,28 +19,26 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
  * A creative tab for a mod that registered content but no tab of its own.
  *
- * <p>Content with nowhere to be found is content nobody finds. So a mod that adds blocks or items and
- * never says where they go gets a tab named after itself - the name out of its own
- * {@code fabric.mod.json} - holding everything it registered, in the order it registered it, with the
+ * <p>A mod that adds blocks or items and registers no tab gets one named after itself (the name from
+ * its {@code fabric.mod.json}), holding everything it registered in registration order, with the
  * first of those as the icon.
  *
- * <p><b>It steps aside.</b> Registering any tab under your own namespace is enough to be left alone;
- * this only fills a gap, it never competes. And it can be turned off outright:
+ * <p><b>It steps aside.</b> Registering any tab under your own namespace turns this off for that
+ * namespace, and it can be turned off outright:
  *
  * <pre>{@code
  * AutoItemGroups.exclude("mymod");
  * }</pre>
  *
- * <p>StationAPI mods are collected too. Their content never passes through RetroAPI's registry, so it
- * is read back out of StationAPI's instead, and a mod that never heard of RetroAPI still gets its tab.
- * A mod that does not depend on RetroAPI can opt out reflectively through
- * {@link com.periut.retroapi.compat.RetroOptional}.
+ * <p>StationAPI mods are collected too, read back out of StationAPI's registry. A mod that does not
+ * depend on RetroAPI can opt out reflectively through {@link com.periut.retroapi.compat.RetroOptional}.
  */
 public final class AutoItemGroups {
     private AutoItemGroups() {
@@ -97,10 +96,7 @@ public final class AutoItemGroups {
     private record StationItem(NamespacedIdentifier id, int itemId) {
     }
 
-    /**
-     * Everything StationAPI has registered, so a StationAPI mod gets a tab on the same terms as a
-     * RetroAPI one. Empty when StationAPI is absent, which is also when this whole path is pointless.
-     */
+    /** Everything StationAPI has registered; empty when StationAPI is absent. */
     private static List<StationItem> stationItems() {
         if (!FabricLoader.getInstance().isModLoaded("stationapi")) {
             return List.of();
@@ -166,7 +162,7 @@ public final class AutoItemGroups {
 
     private static void explain(final String namespace, final List<Object> content) {
         final NamespacedIdentifier first = idOf(content.get(0));
-        final String firstName = first == null ? "MY_BLOCK" : first.identifier().toUpperCase(java.util.Locale.ROOT);
+        final String firstName = first == null ? "MY_BLOCK" : first.identifier().toUpperCase(Locale.ROOT);
 
         RetroAPI.LOGGER.info("[RetroAPI] {} notice: no creative tab of your own was found, so one named \"{}\" "
                 + "was generated for you, holding all {} of your blocks and items in registration order."
@@ -189,10 +185,9 @@ public final class AutoItemGroups {
     /**
      * The eggs RetroAPI put in the Spawn Eggs tab, by numeric item id.
      *
-     * <p>An automatic egg belongs to the mod whose mob it hatches, so it would otherwise be collected
-     * into that mod's own tab as well and show up twice. Only RetroAPI's own eggs are listed here: an
-     * egg some other mod registered is not in the Spawn Eggs tab, so dropping it would leave it with
-     * nowhere to be found at all.
+     * <p>An automatic egg belongs to the mod whose mob it hatches, so it would otherwise also land in
+     * that mod's own tab and show up twice. Only RetroAPI's own eggs are listed: an egg another mod
+     * registered is not in the Spawn Eggs tab, and dropping it would leave it nowhere.
      *
      * <p>Safe to read at this point because both {@code SpawnEggs.register()} and
      * {@code RetroSpawnEggs.registerAll()} run earlier in RetroAPI's init than this pass does.
@@ -241,6 +236,6 @@ public final class AutoItemGroups {
         if (registration instanceof StationItem station) {
             return new ItemStack(station.itemId(), 1, 0);
         }
-        return new ItemStack(net.minecraft.block.Block.STONE);
+        return new ItemStack(Block.STONE);
     }
 }

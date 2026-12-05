@@ -21,18 +21,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * it renders as a normal cube with the per-face rotation fields set, then clears them again so no
  * other block inherits the rotation. From MiscTweaks.
  *
- * <p>Deliberately its own class rather than part of {@link BlockRenderManagerMixin}: that one holds
- * UniTweaks-derived fixes and is skipped wholesale when UniTweaks is installed, while log rotation is
- * RetroTweaks' own feature and {@code LogBlockMixin} keeps answering render type 18 regardless - so
- * this renderer has to stay applied or every log turns invisible (nothing draws type 18, but the
- * block is still opaque, so its neighbours cull their faces against it and the world x-rays). That
- * is exactly the breakage the two classes being one file caused in the field.
+ * <p>Deliberately not part of {@link BlockRenderManagerMixin}, which is skipped wholesale when
+ * UniTweaks is installed: {@code LogBlockMixin} answers render type 18 regardless, so this renderer
+ * must stay applied or every log turns invisible while still culling its neighbours' faces (x-ray).
  *
- * <p>Safe alongside UniTweaks 0.29.0 by instruction-level check of its four BlockRenderManager
- * mixins: they wrap {@code renderSmooth}'s getLuminance calls, {@code render(Block;IF)V}'s
- * renderTopFace call and {@code renderTiltedTorch}'s vertices - none of which is an instruction
- * this class matches ({@code getRenderType} in {@code render(Block;IF)V}, {@code isSideLit}'s HEAD,
- * {@code render(Block;III)Z}'s TAIL).
+ * <p>Does not overlap UniTweaks 0.29.0's BlockRenderManager mixins, which wrap
+ * {@code renderSmooth}'s getLuminance calls, {@code render(Block;IF)V}'s renderTopFace call and
+ * {@code renderTiltedTorch}'s vertices; this class matches {@code getRenderType} in
+ * {@code render(Block;IF)V}, {@code isSideLit}'s HEAD and {@code render(Block;III)Z}'s TAIL.
  */
 @Mixin(BlockRenderManager.class)
 public abstract class RotatedLogRenderMixin {

@@ -57,10 +57,8 @@ public class AchievementPage {
 	/**
 	 * Whether this page is kept off the achievements screen's normal navigation.
 	 *
-	 * <p>For a set of pages that should exist - their achievements registered, their ids agreed
-	 * between client and server, their progress tracked - without being in everyone's face on the main
-	 * screen. A hidden page is reachable through {@link #setViewingHidden}, which is what a mod's own
-	 * "viewer" button opens.
+	 * <p>A hidden page still exists (achievements registered, progress tracked) and is reachable
+	 * through {@link #setViewingHidden}, which is what a mod's own "viewer" button opens.
 	 */
 	private boolean hidden;
 
@@ -82,10 +80,8 @@ public class AchievementPage {
 	/**
 	 * Registers work to do just before an achievements screen is built.
 	 *
-	 * <p>For anything deciding what belongs on the screen from state this class cannot see - a mod's
-	 * own setting, most obviously, which is what {@link #setHidden} is usually driven from. Without
-	 * it the pages carry whatever visibility they were last given, which on the first screen of a
-	 * session is none at all: every page shows, however the setting reads.
+	 * <p>For deciding page visibility ({@link #setHidden}) from state this class cannot see, such as
+	 * a mod's own setting; without it the first screen of a session shows every page.
 	 */
 	public static void onBeforeScreen(final Runnable action) {
 		if (action != null) BEFORE_SCREEN.add(action);
@@ -212,9 +208,8 @@ public class AchievementPage {
 	@SuppressWarnings("unchecked")
 	public List<Achievement> getAchievements() {
 		if (isDefault) {
-			// Vanilla page: everything currently in Achievements.ACHIEVEMENTS that is not claimed by a
-			// custom page. Computed at call time so it reflects late registrations and avoids snapshot
-			// ordering bugs (it always excludes achievements explicitly placed on another page).
+			// Vanilla page: everything in Achievements.ACHIEVEMENTS not claimed by a custom page.
+			// Computed at call time so it reflects late registrations.
 			List<Achievement> all = new ArrayList<>((List<Achievement>) (List<?>) Achievements.ACHIEVEMENTS);
 			all.removeIf(AchievementPage::retroapi$isOnCustomPage);
 			return Collections.unmodifiableList(all);

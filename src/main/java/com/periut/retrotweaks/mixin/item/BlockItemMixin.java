@@ -15,12 +15,11 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * The general-block half of plant replacement: lets any block be placed straight into tall
- * grass/dead bush by redirecting {@code BlockItem.useOnBlock}'s placement-target lookup to treat
- * grass/dead bush as snow (a replaceable block), then forcing the follow-up canPlace check to
- * succeed. The slab-specific half lives in {@link SlabBlockItemMixin}, which overrides
- * {@code useOnBlock} entirely instead of going through this class.
+ * grass/dead bush by making {@code BlockItem.useOnBlock} see them as snow (a replaceable block),
+ * then forcing the follow-up canPlace check to succeed. The slab half lives in
+ * {@link SlabBlockItemMixin}, which overrides {@code useOnBlock} entirely.
  *
- * <p>From AnnoyanceFix and UniTweaksTelsAddons (identical implementations in both).
+ * <p>From AnnoyanceFix and UniTweaksTelsAddons.
  */
 @Mixin(BlockItem.class)
 public class BlockItemMixin {

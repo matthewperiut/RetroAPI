@@ -30,20 +30,14 @@ public class WorldRendererMixin {
 		if (event == 2001) {
 			// Decode the block-break packing. Must match the encode side (Client/Server
 			// PlayerInteractionManager mixins) AND StationAPI's flattening layout: blockId in the low
-			// 28 bits, metadata in bits 28+. Using a 12-bit layout here against StationAPI's 28-bit
-			// encode silently dropped metadata, breaking particles for metadata-driven blocks (tall
-			// grass / ferns / cross plants). See RetroIds.
+			// 28 bits, metadata in bits 28+. See RetroIds.
 			int blockId = data & RetroIds.BREAK_EVENT_ID_MASK;
 			int metadata = (data >> RetroIds.BREAK_EVENT_META_SHIFT) & 0xF;
 
-			// A disguised block breaks with the sound of what it was wearing. This has to be answered
-			// HERE rather than by a hook on vanilla's break sound, because the branch below replaces
-			// vanilla's and cancels it: anything bound to the call this one supersedes would apply
-			// cleanly and then never run.
-			//
-			// The position is asked first and the record of what left is the fallback. Playing alone the
-			// event is fired just before the block is taken out, so the disguise is still there to read;
-			// arriving from a server it may land after.
+			// A disguised block breaks with the sound of what it was wearing. Answered HERE rather
+			// than by a hook on vanilla's break sound, because this branch cancels vanilla's. The live
+			// position is asked first, the remembered disguise is the fallback: in singleplayer the
+			// event fires before the block is removed, from a server it may land after.
 			Block worn = RetroDisguises.liveOrRemembered(this.world, x, y, z);
 			if (worn != null) {
 				retroapi$playBreakSound(worn, x, y, z);
@@ -70,4 +64,3 @@ public class WorldRendererMixin {
 		);
 	}
 }
-

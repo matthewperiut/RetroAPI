@@ -22,15 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Controls what explosions destroy and how much they drop. From MiscTweaks.
  *
- * <p>Reworked: MiscTweaks decided this with static counters that creepers, TNT and ghasts each
- * incremented before exploding and this class decremented afterwards. Two explosions in the same
- * tick could take each other's counter, so a creeper could spare a TNT blast's blocks or vice
- * versa. {@code Explosion.source} already says who caused it for creepers ({@code
- * CreeperEntity.attack()} passes {@code this}), so that case is asked directly. TNT and ghast
- * fireballs are not so lucky: {@code TntEntity.explode()} and {@code FireballEntity.tick()} both
- * call {@code World.createExplosion(null, ...)}, so {@code source} is always null for them. {@code
- * retrotweaks$cause} fills that gap per-instance, via {@link PendingExplosionSource} - see there for
- * why that single slot does not reintroduce MiscTweaks' cross-explosion race.
+ * <p>The cause is tracked per explosion, never in shared counters (two explosions in one tick would
+ * swap causes). {@code Explosion.source} identifies creepers, but TNT and ghast fireballs call
+ * {@code World.createExplosion(null, ...)}; {@code retrotweaks$cause} fills that gap via
+ * {@link PendingExplosionSource}.
  */
 @Mixin(Explosion.class)
 public class ExplosionMixin {
@@ -53,8 +48,7 @@ public class ExplosionMixin {
 	private void retrotweaks$maybeSpareBlocks(boolean addParticles, CallbackInfo ci) {
 		if (!retrotweaks$shouldSpareBlocks()) return;
 
-		// The sound and particles are vanilla's; only the block destruction loop below them is
-		// being skipped, so an explosion with block damage off still looks and sounds like one.
+		// Replays vanilla's sound and particles; only the block destruction loop is skipped.
 		if (Config.SOUNDS.explosionSoundWithoutBlocks) {
 			this.world.playSound(this.x, this.y, this.z, "random.explode", 4.0F,
 				(1.0F + (this.world.random.nextFloat() - this.world.random.nextFloat()) * 0.2F) * 0.7F);
@@ -78,9 +72,7 @@ public class ExplosionMixin {
 	/**
 	 * The chance each destroyed block drops itself. Vanilla hard-codes 30%.
 	 *
-	 * <p>{@code ordinal = 1} matters: the method contains an earlier 0.3F that scales debris
-	 * particle velocity, and MiscTweaks replaced both, so raising the drop chance also made the
-	 * particles fly further.
+	 * <p>{@code ordinal = 1} matters: the earlier 0.3F in the method scales debris particle velocity.
 	 */
 	@ModifyConstant(method = "playExplosionSound", constant = @Constant(floatValue = 0.3F, ordinal = 1), require = 0)
 	private float retrotweaks$blockDropChance(float vanilla) {

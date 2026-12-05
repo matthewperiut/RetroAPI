@@ -18,17 +18,13 @@ import java.util.Map;
  *
  * <h2>Why mirroring rather than a second implementation</h2>
  *
- * <p>RetroAPI has its own paged achievements screen, and the obvious move is to let it run here too.
- * That was tried and reverted: it filters a page by swapping the static {@code Achievements.ACHIEVEMENTS}
- * list for the duration of {@code renderIcons}, while StationAPI filters by CANCELLING per-icon events
- * ({@code AchievementPageImpl}) from injectors whose local indices were computed against the original
- * list. Two mechanisms over one method, and the shorter list desynchronised the other one: icons drew
- * white and the ordinary screen stayed broken afterwards.
+ * <p>RetroAPI's own paged screen must not run here: it filters a page by swapping the static
+ * {@code Achievements.ACHIEVEMENTS} list during {@code renderIcons}, while StationAPI filters by
+ * CANCELLING per-icon events from injectors whose local indices assume the original list. The shorter
+ * list desynchronises them (white icons, and the screen stays broken afterwards).
  *
  * <p>So nothing here draws or filters anything. Each RetroAPI page gets a StationAPI page holding the
- * same achievements, and StationAPI's screen does all of it - navigation, titles, icon filtering,
- * backgrounds - exactly as it does for a StationAPI-native mod. One implementation, the one that owns
- * the screen.
+ * same achievements, and StationAPI's screen does the rest.
  *
  * <h2>Hidden pages</h2>
  *
@@ -52,10 +48,8 @@ public final class StationAchievementPages {
 	 * Every page that is not one of ours - StationAPI's own "Minecraft" page, and any other mod's -
 	 * remembered the first time it is seen.
 	 *
-	 * <p>Remembered rather than re-read, because the viewer takes them OUT of the live list: reading
-	 * that list to rebuild the ordinary set therefore found only our own mirrors and rebuilt the
-	 * viewer, so once the viewer had been opened the ordinary achievements screen never came back.
-	 * The list is the working copy; this is what it is restored from.
+	 * <p>Remembered rather than re-read, because the viewer takes them OUT of the live list; this is
+	 * what the ordinary set is restored from.
 	 */
 	private static final List<AchievementPage> FOREIGN = new ArrayList<>();
 
@@ -99,18 +93,15 @@ public final class StationAchievementPages {
 			if (source.isDefaultPage()) {
 				continue;
 			}
-			// The viewer shows OUR pages - all of them, whether or not they are currently hidden.
-			// Asking for hidden ones specifically was wrong: with the setting turned on nothing is
-			// hidden, so the viewer selected nothing and left the screen with no pages at all, which
-			// is a crash rather than an empty screen (StationAPI reads PAGES.get(index) unguarded).
-			// Outside the viewer it is the setting that decides, which is what hidden means.
+			// The viewer shows ALL of our pages, hidden or not: selecting only hidden ones can yield
+			// no pages at all, which crashes (StationAPI reads PAGES.get(index) unguarded).
+			// Outside the viewer, hidden pages are left out.
 			if (viewingHidden || !source.isHidden()) {
 				wanted.add(mirror(source));
 			}
 		}
 
-		// Never hand StationAPI an empty list. Every route here should leave at least one page, but a
-		// list it indexes without checking is not the place to find out otherwise.
+		// Never hand StationAPI an empty list: it indexes it without checking.
 		if (wanted.isEmpty()) {
 			LOGGER.debug("Achievement page sync produced no pages; leaving StationAPI's list alone");
 			return;

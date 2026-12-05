@@ -17,10 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Armour durability and defence points. From MiscTweaks.
  *
  * <p>Vanilla gives each slot a different base durability (helmet 11, chestplate 16, leggings 15,
- * boots 13) and one shared protection table. Both options here move that towards modern Minecraft,
- * where every slot of a material shares a durability and protection varies by material.
+ * boots 13) and one shared protection table; modern Minecraft shares durability across a
+ * material's slots and varies protection by material.
  *
- * <p>These take effect when the item is constructed, which is why they need a restart.
+ * <p>Applied when the item is constructed, hence the restart requirement.
  */
 @Mixin(ArmorItem.class)
 public abstract class ArmorStatsMixin extends Item {
@@ -37,8 +37,7 @@ public abstract class ArmorStatsMixin extends Item {
 	@Inject(method = "<init>", at = @At("RETURN"))
 	private void retrotweaks$modernArmorStats(int id, int type, int textureIndex, int equipmentSlot, CallbackInfo ci) {
 		if (Config.EQUIPMENT.equalizeBaseArmorDurability) {
-			// 14 is the average of vanilla's four per-slot values, so total set durability is
-			// unchanged - it is just distributed evenly, as modern Minecraft does.
+			// 14 is the average of vanilla's four per-slot values, so total set durability is unchanged.
 			this.setMaxDamage(14 * 3 << type);
 		}
 		if (Config.EQUIPMENT.modernArmorDefensePoints) {

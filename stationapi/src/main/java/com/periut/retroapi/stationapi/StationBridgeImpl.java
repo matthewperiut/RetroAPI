@@ -41,15 +41,12 @@ public final class StationBridgeImpl implements StationBridge {
 		// StationAPI looks up block items via its BLOCK_ITEMS map, which gets
 		// populated by BlockItemTracker when a BlockItem is registered in ItemRegistry.
 		//
-		// Built by the block's own factory, not `new BlockItem(...)`: a block that registered a BlockItem
-		// subclass keeps its placement rules under StationAPI, which is where they matter most, since
-		// StationAPI has no equivalent of them to fall back on.
+		// Built by the block's own factory, not `new BlockItem(...)`, so a block that registered a
+		// BlockItem subclass keeps its placement rules under StationAPI.
 		BlockItem blockItem = itemFactory.apply(block.id - 256);
 		Registry.register(ItemRegistry.INSTANCE, id, blockItem);
 
-		// Per-registration lines are debug: a modpack forwards hundreds of these at boot, and a
-		// hundred identical INFO lines are not information. RetroAPI already logs one summary line
-		// with the counts once registration is done.
+		// Per-registration lines are debug; RetroAPI logs one summary line with the counts.
 		LOGGER.debug("Registered block {} with StationAPI", id);
 	}
 

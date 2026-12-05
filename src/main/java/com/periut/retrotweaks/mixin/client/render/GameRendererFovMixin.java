@@ -27,11 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * The FOV offset (Graphics-tab slider, and the vanilla screen while {@code fovOverride} is on) and
  * the Zoom key. From UniTweaks (mixin.tweaks.fov.GameRendererMixin).
- *
- * <p>Kept in its own file, separate from this class's other mixin(s), so it does not collide with
- * unrelated {@code GameRenderer} work landing around the same time (see {@code FpsLimitMixin} and
- * the sleeping-camera-rotation fix) - Mixin is happy to have several mixin classes target the same
- * vanilla class as long as each is registered.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(GameRenderer.class)
@@ -56,9 +51,8 @@ public abstract class GameRendererFovMixin {
 	private boolean zoomedIn = false;
 
 	/**
-	 * Applies the slider offset to whatever vanilla already computed for the frame, then - while the
-	 * Zoom key is held - divides it down for a telescope-style zoom and lets scrolling nudge the zoom
-	 * level further. {@code isHand} takes a shallower zoom-in (a flat 50 degree cut) so the held item
+	 * Adds the slider offset to vanilla's FOV; while the Zoom key is held, divides it for a telescope
+	 * zoom that scrolling adjusts. {@code isHand} takes a flat 50 degree cut instead so the held item
 	 * does not clip into the camera.
 	 */
 	@Unique

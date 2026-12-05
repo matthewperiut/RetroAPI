@@ -34,7 +34,7 @@ public class DisableBlockInteractionsKeybindMixin {
 	private int retrotweaks$disableBlockInteractionsKeybind(World world, int x, int y, int z, Operation<Integer> original) {
 		if (Config.GAMEPLAY.disableBlockInteractionsKeybind
 			&& Keyboard.isKeyDown(ModKeyBindings.DISABLE_BLOCK_INTERACTIONS.code)
-			&& !(this.minecraft.player.getHand() == null)
+			&& this.minecraft.player.getHand() != null
 		) {
 			return 0;
 		}

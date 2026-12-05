@@ -26,66 +26,25 @@ public class RegionSidecar {
 	private boolean dirty = false;
 
 	/**
-	 * Modded entries that could not be restored at load time: a vanilla session placed a REAL block
-	 * at the (invisible) position - the vanilla block wins while it is there - or the block's mod is
-	 * currently missing. Kept per chunk and merged back into the chunk's sidecar entry at save so a
-	 * save never drops them; re-checked on every load (restored once the position is air again /
-	 * the mod returns). Instance field - RegionSidecar instances are per-world (dropped by
-	 * SidecarManager.flush), so deferrals cannot leak across worlds.
+	 * Modded entries that could not be restored at load: a vanilla session placed a REAL block at the
+	 * position (the vanilla block wins while it is there), or the block's mod is missing. Kept per
+	 * chunk and merged back at save so a save never drops them; rebuilt on every load (restored once
+	 * the position is air again / the mod returns). Per instance, and instances are per-world
+	 * (dropped by SidecarManager.flush), so deferrals cannot leak across worlds.
 	 */
 	private final Map<String, List<Deferred>> deferred = new HashMap<>();
 
-	/**
-	 * The same story for {@link RetroBlockData} block references: a stored reference names its block
-	 * by string id, and the mod that owns that block may be absent this session. Dropping the entry
-	 * would silently un-clad half a build the first time someone launches without an optional mod, so
-	 * unresolvable references are parked here and written back out on save.
-	 */
+	/** Likewise for {@link RetroBlockData} block references whose owning mod is absent this session. */
 	private final Map<String, List<DeferredData>> deferredData = new HashMap<>();
 
-	private static final class Deferred {
-		final int position;
-		final String stringId;
-		final int meta;
-
-		Deferred(int position, String stringId, int meta) {
-			this.position = position;
-			this.stringId = stringId;
-			this.meta = meta;
-		}
-	}
-
-	private static final class DeferredData {
-		final String dataKey;
-		final int position;
-		final String stringId;
-		final int meta;
-
-		DeferredData(String dataKey, int position, String stringId, int meta) {
-			this.dataKey = dataKey;
-			this.position = position;
-			this.stringId = stringId;
-			this.meta = meta;
-		}
-	}
-
-	/**
-	 * And the same story again for cubic biome cells: a cell names its biome by string id, and the mod
-	 * that registered that biome may be absent this session. Dropping the cell would silently repaint a
-	 * cavern the first time someone launches without an optional cave-biome add-on, so unresolvable
-	 * cells are parked here and written back out on save.
-	 */
+	/** Likewise for cubic biome cells whose biome's mod is absent this session. */
 	private final Map<String, List<DeferredCell>> deferredCells = new HashMap<>();
 
-	private static final class DeferredCell {
-		final int cellY;
-		final String biomeId;
+	private record Deferred(int position, String stringId, int meta) {}
 
-		DeferredCell(int cellY, String biomeId) {
-			this.cellY = cellY;
-			this.biomeId = biomeId;
-		}
-	}
+	private record DeferredData(String dataKey, int position, String stringId, int meta) {}
+
+	private record DeferredCell(int cellY, String biomeId) {}
 
 	public RegionSidecar(File file) {
 		this.file = file;
@@ -112,15 +71,11 @@ public class RegionSidecar {
 	/**
 	 * A chunk's arbitrary mod data, live: write into it and it is saved with the region.
 	 *
-	 * <p>Deliberately its own top-level section rather than a corner of the chunk's entry under
-	 * {@code chunks}. That entry is rebuilt from scratch every time the chunk saves - from the live
-	 * extended-block map, and replaced wholesale with an empty compound for a chunk that has no modded
-	 * blocks - so anything parked inside it would be dropped by the next save of an ordinary chunk.
-	 * Here nothing else writes, and the region file carries it.
+	 * <p>Its own top-level section, not part of the chunk's entry under {@code chunks}: that entry is
+	 * rebuilt from scratch on every chunk save, which would drop anything parked inside it.
 	 *
-	 * <p>Marks the region dirty on the way out, because a caller writing into the returned compound has
-	 * no way to say so afterwards. The cost is a region file rewritten after a read that changed
-	 * nothing; the alternative is data that silently does not save.
+	 * <p>Always marks the region dirty, because a caller writing into the returned compound has no way
+	 * to say so afterwards.
 	 */
 	public NbtCompound customChunkData(int chunkX, int chunkZ) {
 		if (!root.contains("custom")) {
@@ -159,10 +114,8 @@ public class RegionSidecar {
 
 	/**
 	 * Everything a position carries that is not a block id: secondary meta, {@link RetroBlockData}, cubic
-	 * biome cells, out-of-column terrain.
-	 *
-	 * <p>All of it under StationAPI, which owns block ids and stores them in its own chunk sections - so
-	 * the id restore below has nothing to do there, and no vanilla byte array to read while doing it.
+	 * biome cells, out-of-column terrain. This is all there is to load under StationAPI, which owns
+	 * block ids and stores them in its own chunk sections.
 	 */
 	public void loadChunkAuxData(Chunk chunk, ChunkExtendedBlocks extended) {
 		loadAuxSections(chunk, extended);
@@ -195,15 +148,12 @@ public class RegionSidecar {
 			}
 		}
 
-		// v4: auxiliary per-position data (RetroBlockData). Also loaded before the modded-position
-		// check below - a chunk may carry data for vanilla-stored blocks and nothing else.
+		// The rest likewise load regardless of modded positions.
+		// v4: auxiliary per-position data (RetroBlockData).
 		loadBlockData(key, chunkNbt, extended);
-
-		// v5: cubic biome cells. Also before the modded-position check - a chunk of ordinary vanilla
-		// stone can perfectly well carry cave biome cells and no modded blocks at all.
+		// v5: cubic biome cells.
 		loadCubicBiomes(key, chunkNbt, extended);
-
-		// v5: out-of-vanilla-column terrain (RetroWorldHeight). Same story again.
+		// v5: out-of-vanilla-column terrain (RetroWorldHeight).
 		loadExtendedSections(chunkNbt, extended);
 
 		return chunkNbt;
@@ -324,8 +274,7 @@ public class RegionSidecar {
 					int meta = i < metas.length ? (metas[i] & 0xF) : 0;
 					int blockId = resolveBlockRef(stringId);
 					if (blockId <= 0) {
-						// The mod that owns this block is not here right now. Park the entry so the
-						// next save carries it forward instead of silently erasing the reference.
+						// Owning mod missing: park the entry so the next save carries it forward.
 						deferredData.computeIfAbsent(chunkKey, k -> new ArrayList<>())
 							.add(new DeferredData(dataKey, positions[i], stringId, meta));
 						continue;
@@ -405,13 +354,8 @@ public class RegionSidecar {
 					paletteIdx[i] = (byte) paletteIndex(palette, d.stringId, chunkKey);
 					i++;
 				}
-				StringBuilder paletteBuilder = new StringBuilder();
-				for (String id : palette.keySet()) {
-					if (paletteBuilder.length() > 0) paletteBuilder.append('\0');
-					paletteBuilder.append(id);
-				}
 				section.putByteArray("pos", intsToBytes(positions));
-				section.putString("palette", paletteBuilder.toString());
+				section.putString("palette", String.join("\0", palette.keySet()));
 				section.putByteArray("idx", paletteIdx);
 				section.putByteArray("meta", metas);
 			} else {
@@ -435,9 +379,8 @@ public class RegionSidecar {
 	// --- v5: cubic biome cells ------------------------------------------------------------------
 
 	/**
-	 * Reads a chunk's cubic biome cells. Cells name their biome through a per-chunk string palette, the
-	 * same discipline as modded blocks and block references, because a runtime biome id belongs to the
-	 * installed mod set rather than to the world.
+	 * Reads a chunk's cubic biome cells. Cells name their biome through a per-chunk string palette,
+	 * because a runtime biome id belongs to the installed mod set rather than to the world.
 	 */
 	private void loadCubicBiomes(String chunkKey, NbtCompound chunkNbt, ChunkExtendedBlocks extended) {
 		if (!chunkNbt.contains("cbio")) {
@@ -460,8 +403,7 @@ public class RegionSidecar {
 			com.periut.retroapi.biome.cubic.RetroCubicBiome biome =
 				com.periut.retroapi.biome.cubic.RetroCubicBiomes.byId(biomeId);
 			if (biome == null) {
-				// The mod that registered this biome is not here right now. Park the cell so the next
-				// save carries it forward instead of silently repainting the cavern.
+				// Biome's mod missing: park the cell so the next save carries it forward.
 				deferredCells.computeIfAbsent(chunkKey, k -> new ArrayList<>())
 					.add(new DeferredCell(cells[i], biomeId));
 				continue;
@@ -519,16 +461,10 @@ public class RegionSidecar {
 			return;
 		}
 
-		StringBuilder paletteBuilder = new StringBuilder();
-		for (String id : palette.keySet()) {
-			if (paletteBuilder.length() > 0) paletteBuilder.append('\0');
-			paletteBuilder.append(id);
-		}
-
 		NbtCompound section = new NbtCompound();
 		// i may be below total if a live runtime id went stale mid-session; trim so the arrays agree.
 		section.putByteArray("cells", intsToBytes(java.util.Arrays.copyOf(cells, i)));
-		section.putString("palette", paletteBuilder.toString());
+		section.putString("palette", String.join("\0", palette.keySet()));
 		section.putByteArray("idx", java.util.Arrays.copyOf(paletteIdx, i));
 		chunkNbt.put("cbio", section);
 	}
@@ -631,12 +567,7 @@ public class RegionSidecar {
 			sectionNbt.putByteArray("ids", raw);
 			sectionNbt.putByteArray("meta", meta.clone());
 			if (!palette.isEmpty()) {
-				StringBuilder paletteBuilder = new StringBuilder();
-				for (String id : palette.keySet()) {
-					if (paletteBuilder.length() > 0) paletteBuilder.append('\0');
-					paletteBuilder.append(id);
-				}
-				sectionNbt.putString("palette", paletteBuilder.toString());
+				sectionNbt.putString("palette", String.join("\0", palette.keySet()));
 			}
 			vext.put(Integer.toString(entry.getKey()), sectionNbt);
 		}
@@ -706,9 +637,8 @@ public class RegionSidecar {
 		String key = chunkX + "," + chunkZ;
 
 		// Deferred entries (displaced by a vanilla session, or owned by a missing mod) are merged
-		// back in so a save NEVER drops them - previously the save rebuilt purely from the live
-		// extended map, silently losing anything that couldn't be restored at load. An entry whose
-		// position got re-occupied by a live modded block this session is superseded and dropped.
+		// back in so a save NEVER drops them. An entry whose position got re-occupied by a live
+		// modded block this session is superseded and dropped.
 		List<Deferred> kept = new ArrayList<>();
 		List<Deferred> chunkDeferred = deferred.get(key);
 		if (chunkDeferred != null) {
@@ -756,15 +686,9 @@ public class RegionSidecar {
 			i++;
 		}
 
-		StringBuilder paletteBuilder = new StringBuilder();
-		for (String id : palette.keySet()) {
-			if (paletteBuilder.length() > 0) paletteBuilder.append('\0');
-			paletteBuilder.append(id);
-		}
-
 		NbtCompound chunkNbt = new NbtCompound();
 		chunkNbt.putByteArray("positions", intsToBytes(positions));
-		chunkNbt.putString("palette", paletteBuilder.toString());
+		chunkNbt.putString("palette", String.join("\0", palette.keySet()));
 		chunkNbt.putByteArray("paletteIdx", paletteIdx);
 		chunkNbt.putByteArray("metadata", metadata);
 		writeXmeta(chunkNbt, extended);

@@ -152,11 +152,7 @@ public final class ArgumentTypes {
         final String id = buffer.readString();
         final Entry<?> entry = BY_ID.get(id);
         if (entry == null) {
-            // A whole token, not Brigadier's word(): word() stops at anything outside its unquoted
-            // alphabet, and ':' is outside it - so an unregistered block or item type parsed
-            // "minecraft" out of "minecraft:diamond_block" and left the rest as trailing data, which
-            // the client then reported as a syntax error for a command the server runs happily. An
-            // unknown type should cost colour and completions, never correctness.
+            // A whole token, not Brigadier's word(), which stops at ':' - see UnknownArgumentType.
             return UnknownArgumentType.INSTANCE;
         }
         return entry.serializer().read(buffer);

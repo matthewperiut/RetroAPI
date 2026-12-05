@@ -21,13 +21,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Turns entity models to match the flipped camera. From UniTweaks.
  *
- * <p>Without this the camera swings round to the front but every model keeps facing as though it
- * were still behind, so the player is seen from the back while the world is seen from the front.
- * The dispatcher's yaw and pitch are what every renderer orients against, so flipping them here
- * covers the player and everything else in one place.
- *
- * <p>Note the full parameter list: {@code init} takes six arguments, and Mixin will not attach an
- * injector whose descriptor does not match.
+ * <p>Without this the camera swings round to the front but every model still faces as though it
+ * were behind. The dispatcher's yaw and pitch are what every renderer orients against, so flipping
+ * them here covers the player and everything else.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(EntityRenderDispatcher.class)

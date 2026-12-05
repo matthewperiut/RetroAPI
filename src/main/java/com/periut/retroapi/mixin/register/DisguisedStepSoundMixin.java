@@ -15,14 +15,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * Makes a disguised block sound like what it is wearing when you walk on it. See
  * {@link com.periut.retroapi.register.block.RetroBlockDisguise}.
  *
- * <p>{@code Block.soundGroup} is a field on the block type, so beta has exactly one step sound for every
- * position of a block and no hook that is given both the sound and the place it came from.
- *
- * <p>So the sound call itself is redirected and the position recomputed from the entity, with the same
- * arithmetic vanilla used a few lines earlier to find the block it was standing on, including its habit
- * of looking one block lower when that block is a fence. Recomputing rather than capturing vanilla's
- * locals is the point: the locals are unnamed and their slots are a compiler detail, while the entity's
- * own feet are not going to move between one statement and the next.
+ * <p>Beta has no hook that is given both the step sound and the place it came from, so the sound call
+ * itself is redirected and the position recomputed from the entity with vanilla's own arithmetic
+ * (including the fence rule). Recomputing avoids capturing vanilla's unnamed locals, whose slots are a
+ * compiler detail.
  */
 @Mixin(Entity.class)
 public class DisguisedStepSoundMixin {

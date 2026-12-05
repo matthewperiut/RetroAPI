@@ -26,26 +26,23 @@ import java.util.Locale;
 /**
  * The creative inventory, ported from modern's {@code CreativeModeInventoryScreen}.
  *
- * <p>It is a real {@link HandledScreen} over a real {@link CreativeScreenHandler}, so everything a
- * container screen does in beta, it does here: vanilla draws the slots and the items in them (which
- * is what puts them at the right offset), vanilla carries the stack on the cursor, vanilla draws the
- * item tooltips, and the row along the bottom is the player's actual hotbar rather than a picture of
- * one. This class only adds what modern adds on top - the tab strip, the scrollbar, the search box
- * and the page arrows.
+ * <p>A real {@link HandledScreen} over a real {@link CreativeScreenHandler}: vanilla draws the slots,
+ * their items, the cursor stack and the item tooltips, and the bottom row is the player's actual
+ * hotbar. This class only adds the tab strip, the scrollbar, the search box and the page arrows.
  *
  * <p>Measurements are modern's: a 195x136 panel, picker slots from {@code (9, 18)} on an 18-pixel
- * pitch, hotbar at {@code y=112}, destroy slot at {@code (173, 112)}, search field at {@code (82, 6)}
- * eighty wide, a 12x15 scroller at {@code x=175} riding {@code y=18..130}, and 26x32 tabs spaced 27
- * apart with the top row 28 above the panel and the bottom row four inside its lower edge.
+ * pitch, hotbar at {@code y=112}, destroy slot at {@code (173, 112)}, a 12x15 scroller at
+ * {@code x=175} riding {@code y=18..130}, and 26x32 tabs spaced 27 apart with the top row 28 above
+ * the panel and the bottom row four inside its lower edge.
  *
- * <p>Paging is Fabric API's: ten tabs a page, the search tab pinned to every page, 10x12 arrows at
+ * <p>Paging is Fabric API's: ten tabs a page, the pinned tabs on every page, 10x12 arrows at
  * {@code (171, 4)} and {@code (181, 4)}, Page Up and Page Down as shortcuts.
  */
 public class RetroCreativeScreen extends HandledScreen {
 
     /**
-     * Modern's own sprites, repacked into 256x256 sheets because beta's {@code drawTexture} maps
-     * every texture as 256x256 while modern ships one file per sprite. Nothing is redrawn.
+     * Modern's sprites, repacked into 256x256 sheets because beta's {@code drawTexture} maps every
+     * texture as 256x256.
      */
     private static final String PANEL_TEXTURE = "/assets/retroapi/gui/creative_panel.png";
     private static final String SEARCH_PANEL_TEXTURE = "/assets/retroapi/gui/creative_panel_search.png";
@@ -64,7 +61,7 @@ public class RetroCreativeScreen extends HandledScreen {
     private static final int TAB_SHEET_PITCH_Y = 36;
     private static final int SCROLLER_WIDTH = 12;
     private static final int SCROLLER_HEIGHT = 15;
-    /** Fabric API adds its buttons at {@code leftPos + 171} and the ten pixels after it. */
+    /** Fabric API's page buttons. */
     private static final int BUTTON_WIDTH = 10;
     private static final int BUTTON_HEIGHT = 12;
     private static final int BUTTON_PREVIOUS_X = 171;
@@ -72,26 +69,15 @@ public class RetroCreativeScreen extends HandledScreen {
     private static final int BUTTON_Y = 4;
     /** LWJGL's key code for {@code 1}; the hotbar keys run from it. */
     private static final int KEY_1 = 2;
-    /**
-     * Fabric API's page size, and the reason it is ten: modern's own layout keeps the top-right slot
-     * for the hotbar tab and the two bottom-right ones for operator and inventory, leaving columns
-     * 0..4 of each row.
-     */
+    /** Modern's layout leaves columns 0..4 of each row to paginate: ten tabs. */
     private static final int TABS_PER_PAGE = 10;
     private static final int TABS_PER_ROW = 5;
     /**
-     * The slot modern reserves for its hotbar tab (top row, column 5). RetroAPI has no hotbar tab, so
-     * it is an empty space in the strip - and on the FIRST page it stays empty, because that is where
-     * the eye expects vanilla's own layout. Later pages are all RetroAPI's, so a tab may sit there.
+     * Modern's hotbar-tab slot (top row, column 5). RetroAPI has no hotbar tab, so it stays empty on
+     * the first page, which keeps vanilla's layout; later pages may put a tab there.
      */
     private static final int GAP_COLUMN = 5;
     private static final int TABS_PER_LATER_PAGE = TABS_PER_PAGE + 1;
-    /**
-     * The first page is modern's own ten: five along the top and five along the bottom, ending with
-     * Spawn Eggs at bottom-4. The gap at top-5 is modern's hotbar tab, which RetroAPI has no
-     * equivalent of, so it stays empty here - but only on this page, where the eye expects vanilla's
-     * layout. Later pages are all RetroAPI's and may use it.
-     */
     private static final int TABS_PER_FIRST_PAGE = TABS_PER_PAGE;
     /** Modern's search box: {@code (82,6)}, 80 wide, 9 tall. */
     private static final int SEARCH_X = 82;
@@ -113,15 +99,9 @@ public class RetroCreativeScreen extends HandledScreen {
 
     private List<RetroItemGroup> groups = List.of();
     private List<ItemStack> visible = new ArrayList<>();
-    /**
-     * Modern's search box is an {@code EditBox}, and RetroAPI has that widget backported as
-     * {@link RetroTextField} - selection, click-to-place and drag-to-select, {@code Ctrl+A/C/X/V},
-     * word-wise movement, {@code Home}/{@code End}, and a window that scrolls with the cursor so a
-     * long query is clipped to the box instead of running out of it.
-     */
     private RetroTextField searchField;
     private boolean selecting;
-    /** Ticked so a key that arrives twice in one tick swaps once. See {@code keyPressed}. */
+    /** Ticked so a key that arrives twice in one tick swaps once. See {@link #keyPressed}. */
     private int ticks;
     private int lastSwapTick = -1;
     private int lastSwapDigit = -1;
@@ -138,8 +118,7 @@ public class RetroCreativeScreen extends HandledScreen {
     @Override
     public void init() {
         super.init();
-        // Modern's own EditBox: 80 wide at (82,6), fifty characters, white rather than the widget's
-        // usual grey.
+        // Modern's EditBox: fifty characters, white rather than the widget's usual grey.
         searchField = new RetroTextField(textRenderer, SEARCH_WIDTH);
         searchField.setMaxLength(50);
         searchField.setTextColor(0xFFFFFF);
@@ -152,10 +131,8 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * Every tab, less the ones this world hides.
-     *
-     * <p>Only Operator Utilities is hidden, and only when {@code operatorItemsTab} is off - the rule
-     * standing in for modern's "Operator Items Tab" option, which is likewise off until asked for.
+     * Every tab, less Operator Utilities while the {@code operatorItemsTab} rule (modern's "Operator
+     * Items Tab" option) is off.
      */
     private static List<RetroItemGroup> visibleGroups() {
         final List<RetroItemGroup> all = RetroItemGroups.all();
@@ -183,11 +160,8 @@ public class RetroCreativeScreen extends HandledScreen {
     // --- tabs, pages and contents -------------------------------------------------------------------
 
     /**
-     * The tabs modern nails to fixed corners, which are also Fabric's "common" tabs: they sit on
-     * every page rather than taking one of the ten paginated slots.
-     *
-     * <p>Modern's own coordinates: hotbar top-5, search top-6, operator bottom-5, inventory bottom-6,
-     * all right-aligned. That is exactly why ten slots paginate - top 0..4 and bottom 0..4.
+     * The tabs modern nails to fixed, right-aligned corners (search top-6, operator bottom-5,
+     * inventory bottom-6). They sit on every page rather than taking a paginated slot.
      *
      * @return {@code {row, column}} with row 0 for the top, or null when the tab paginates
      */
@@ -219,11 +193,7 @@ public class RetroCreativeScreen extends HandledScreen {
         return position;
     }
 
-    /**
-     * How many tabs a page holds: nine on the first - the hotbar gap at top-5 and the spawn-egg slot
-     * at bottom-4 are both held empty there - and eleven after it, where only the strip's shape
-     * matters. See {@link #GAP_COLUMN} and {@link #TABS_PER_FIRST_PAGE}.
-     */
+    /** How many tabs a page holds; later pages also use the {@link #GAP_COLUMN}. */
     private static int capacityOf(final int page) {
         return page == 0 ? TABS_PER_FIRST_PAGE : TABS_PER_LATER_PAGE;
     }
@@ -274,10 +244,8 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * Where a page slot sits: {@code {row, column}}, row 0 for the top.
-     *
-     * <p>The first five are the top row, the last five the bottom row, and on a page that has one, the
-     * eleventh is the gap at top-5.
+     * Where a page slot sits: {@code {row, column}}, row 0 for the top. The first five are the top
+     * row, the next five the bottom row, and a later page's eleventh is the gap at top-5.
      */
     private int[] slotPosition(final int slot) {
         if (currentPage > 0 && slot == TABS_PER_PAGE) {
@@ -385,8 +353,7 @@ public class RetroCreativeScreen extends HandledScreen {
     // --- geometry, all of it modern's ---------------------------------------------------------------
 
     private int tabX(final int groupIndex) {
-        // Modern's right-aligned formula, so a pinned tab sits hard against the panel's edge; the
-        // paginated ones are a plain 27 apart from the left.
+        // Pinned tabs use modern's right-aligned formula; paginated ones are 27 apart from the left.
         final int[] position = positionOf(groupIndex);
         return isCommon(groupIndex)
             ? backgroundWidth - TAB_SPACING * (7 - position[1]) + 1
@@ -414,12 +381,8 @@ public class RetroCreativeScreen extends HandledScreen {
     // --- drawing ------------------------------------------------------------------------------------
 
     /**
-     * Binds a sheet, and survives one that is not there.
-     *
-     * <p>Beta's own miss path is a crash: a texture it cannot find falls back to a placeholder image
-     * that is itself null in this build, so {@code TextureManager.load} throws NPE and takes the game
-     * with it. A creative screen missing one of its panels should draw wrong, not close the game, so
-     * a failed bind is logged once and the panel is skipped.
+     * Binds a sheet, and survives one that is not there: beta's own miss path throws an NPE from
+     * {@code TextureManager.load}, so a failed bind is logged once and the panel is skipped.
      */
     private void bind(final String texture) {
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -435,10 +398,7 @@ public class RetroCreativeScreen extends HandledScreen {
     /** Reported once each, because this runs every frame. */
     private static final java.util.Set<String> missingTextures = new java.util.HashSet<>();
 
-    /**
-     * Everything behind the slots. Vanilla's {@code HandledScreen} draws the slots, their items, the
-     * cursor stack and the tooltips on top of this, which is why none of that is here.
-     */
+    /** Everything behind the slots; {@code HandledScreen} draws the slots, items and tooltips on top. */
     @Override
     protected void drawBackground(final float delta) {
         final int left = left();
@@ -473,15 +433,10 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * The player in the inventory tab's black box, which is beta's own {@code InventoryScreen} block
-     * with modern's creative measurements: modern renders into {@code (73,6)-(105,49)} at size 20
-     * where survival's box is {@code (26,8)-(75,78)} at 30, and this panel's box is those same pixels.
-     *
-     * <p>Beta anchors the render three pixels above the box's lower edge rather than at its centre, so
-     * the anchor here is the same three pixels scaled with the render: {@code 49 - 3 * 20 / 30}. Every
-     * offset in the block is in render units, so scaling the anchor with {@link #PLAYER_SCALE} keeps
-     * the figure sitting in the small box exactly as the big one sits in survival's - the mouse-follow
-     * head offset ({@code 50} at 30) included.
+     * The player in the inventory tab's black box: beta's own {@code InventoryScreen} block with
+     * modern's creative measurements (box {@code (73,6)-(105,49)} at size 20, where survival's is
+     * size 30). Beta anchors the render three pixels above the box's lower edge, so the anchor is
+     * scaled with the render: {@code 49 - 3 * 20 / 30}; the head offset ({@code 50} at 30) likewise.
      */
     private void drawPlayer() {
         final PlayerEntity player = minecraft.player;
@@ -492,10 +447,8 @@ public class RetroCreativeScreen extends HandledScreen {
         final int x = left() + PLAYER_X;
         final int y = top() + PLAYER_Y;
 
-        // Beta's InventoryScreen never touches the depth test because it is already on: nothing in a
-        // vanilla container screen turns it off. This screen does - drawTabIcon leaves it off - and the
-        // entity renderer disables face culling and leans on the depth buffer instead, so without this
-        // the player's back faces draw over its front ones. Left on afterwards, which is the state
+        // Unlike a vanilla container screen, this one turns the depth test off (drawTabIcon), and the
+        // entity renderer relies on it instead of face culling. Left on afterwards, which is the state
         // HandledScreen draws its slots in.
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glEnable(GL12.GL_RESCALE_NORMAL);
@@ -541,8 +494,7 @@ public class RetroCreativeScreen extends HandledScreen {
         final int x = left() + tabX(groupIndex);
         final int y = tabScreenY(groupIndex);
 
-        // Modern has a sprite per column so neighbouring tabs join up; the repacked sheet keeps that,
-        // column across and tab state down.
+        // The sheet has modern's sprite per column so neighbouring tabs join up; tab state runs down.
         final int column = tabColumn(groupIndex);
         final int variant = (top ? 0 : 2) + (selected ? 1 : 0);
 
@@ -554,18 +506,10 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * The tab icons are not slots, so they are the one place this screen draws an item itself - which
-     * means setting the state up itself too, and doing it exactly as {@code HandledScreen} does before
-     * it draws the items in the slots.
-     *
-     * <p>Two things it used to skip. The lights were never aimed - {@code GL_LIGHTING} was switched on
-     * but {@code Lighting.turnOn()} was not called, so an icon was lit by whatever the last caller left
-     * configured. And {@code GL_RESCALE_NORMAL} was never enabled: an item is drawn scaled, so without it
-     * the normals come out scaled too and every lit face is darker than it should be. That is the dim.
-     *
-     * <p>Both were invisible without StationAPI, where something earlier in the frame happened to leave
-     * the state RetroAPI wanted. Setting it here rather than inheriting it is what makes the icons match
-     * the slots in either build.
+     * Tab icons are not slots, so this sets up the item-drawing state itself, exactly as
+     * {@code HandledScreen} does for its slots. Both {@code Lighting.turnOn()} (aims the lights) and
+     * {@code GL_RESCALE_NORMAL} (items are drawn scaled) are required, or icons come out dim; do not
+     * rely on state inherited from earlier in the frame, which differs under StationAPI.
      */
     private void drawTabIcon(final ItemStack stack, final int x, final int y) {
         if (stack == null) {
@@ -600,11 +544,9 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * Fabric API's page arrows, its {@code CreativeModeTabButton} drawn by hand because beta's
-     * {@code ButtonWidget} has none of its states: 10x12 at {@code (171, 4)} and {@code (181, 4)},
-     * present only while there is more than one page, greyed out at the ends rather than hidden, and
-     * captioned "Page n/m" whenever the pointer is over one - greyed or not, which is what Fabric does
-     * by testing {@code isHovered()} outside the {@code active} check.
+     * Fabric API's page arrows, drawn by hand because beta's {@code ButtonWidget} lacks the states:
+     * shown only with more than one page, greyed out at the ends rather than hidden, and captioned
+     * "Page n/m" while hovered, greyed or not.
      */
     private void drawPageButtons(final int mouseX, final int mouseY) {
         drawPageButton(left() + BUTTON_PREVIOUS_X, top() + BUTTON_Y, false, currentPage > 0, mouseX, mouseY);
@@ -615,8 +557,8 @@ public class RetroCreativeScreen extends HandledScreen {
                                 final int mouseX, final int mouseY) {
         final boolean hovered = mouseX >= x && mouseX < x + BUTTON_WIDTH
             && mouseY >= y && mouseY < y + BUTTON_HEIGHT;
-        // Fabric's own sheet coordinates: hovering moves 20 across, being disabled moves 12 down, and
-        // the forward arrow is the 10 pixels after the back one. A disabled button has no hover state.
+        // Fabric's sheet: hovering moves 20 across, disabled moves 12 down, the forward arrow is the
+        // 10 pixels after the back one. A disabled button has no hover state.
         final int u = enabled && hovered ? 20 : 0;
         final int v = enabled ? 0 : BUTTON_HEIGHT;
 
@@ -643,36 +585,27 @@ public class RetroCreativeScreen extends HandledScreen {
             return;
         }
 
-        // Vanilla calls this with the item lighting already off. The "items no longer draw under
-        // container text" fix - ours, or UniTweaks' identical one, whichever is installed - moves the
-        // call earlier, to a point where that lighting is still ON, and lit text comes out shaded: the
-        // two lights were aimed under a 120-degree rotation for drawing item cubes, so a flat glyph
-        // facing +Y catches almost none of them and white typing lands on screen grey.
-        //
-        // Handled here rather than at either call site because only one of those is ours to patch.
+        // Vanilla calls this with item lighting off, but the "items no longer draw under container
+        // text" fix (ours or UniTweaks') calls it earlier, while lighting is still on, and lit text
+        // comes out grey. Handled here because only one of those call sites is ours to patch.
         final boolean lit = retroapi$drawnLit();
         if (lit) {
             Lighting.turnOff();
         }
 
-        // Modern draws the tab's title unless the tab asked for it to be hidden, and the inventory tab
-        // is the only builder in CreativeModeTabs that calls hideTitle() - the search tab keeps its
-        // "Search Items" beside the box.
+        // Modern hides the title only on the inventory tab.
         if (!isInventoryTab()) {
             textRenderer.draw(groups.get(selectedGroup).getDisplayName().getString(), 8, 6, 0x404040);
         }
 
         if (isSearchTab()) {
-            // The box is focused the whole time the tab is open, exactly as modern focuses it on the
-            // way in, so it always draws its cursor.
+            // The box is focused the whole time the tab is open, so it always draws its cursor.
             searchField.render(SEARCH_X, SEARCH_Y);
         }
 
         if (lit) {
-            // The four enables turnOn sets, and NOT turnOn itself: that also re-issues glLight, whose
-            // directions are taken from the modelview at the time of the call, and the rotation they
-            // were aimed under has long been popped. Only the enable bits were touched; the light
-            // parameters are still exactly as they were set.
+            // Only the enable bits, NOT Lighting.turnOn(): that re-issues glLight, whose directions
+            // depend on the modelview, and the rotation they were aimed under has been popped.
             GL11.glEnable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_LIGHT0);
             GL11.glEnable(GL11.GL_LIGHT1);
@@ -681,19 +614,16 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * Whether this is being drawn inside the lit part of the render, i.e. whether the early-foreground
-     * fix is in force.
-     *
-     * <p>Asked of the setting rather than of GL. {@code glIsEnabled} is the obvious question, and it is
-     * the wrong one to ask here: a replacement renderer that does not implement an entry point gives it
-     * an empty body, so the answer comes back false whether or not the light is on, and this would
-     * "restore" the state to something it never was. The setting is the same one both implementations
-     * of the fix read - the tweaks half's own mixin, and UniTweaks' copy, which RetroTweaks hands this
-     * very value to - so it says which ordering is in effect without asking the driver anything.
+     * Whether the early-foreground fix is in force, i.e. this is drawn inside the lit part of the
+     * render. Asked of the setting, not {@code glIsEnabled}: a replacement renderer may stub that
+     * entry point and always answer false.
      */
     private static boolean retroapi$drawnLit() {
-        return com.periut.retrotweaks.config.ConfigManager.chosenBoolean("bugfixes.itemstackRenderingFix", false);
+        return drawnLit.getAsBoolean();
     }
+
+    /** Set by whoever applies the early-foreground fix (RetroTweaks); RetroAPI alone never does. */
+    public static java.util.function.BooleanSupplier drawnLit = () -> false;
 
     @Override
     public void tick() {
@@ -718,8 +648,7 @@ public class RetroCreativeScreen extends HandledScreen {
             updateSlots();
         }
 
-        // Beta reports presses and releases and nothing between them, so dragging a selection across
-        // the search box means following the held button ourselves, as the chat screen does.
+        // Beta reports presses and releases only, so a drag-selection follows the held button here.
         if (selecting) {
             if (Mouse.isButtonDown(0)) {
                 searchField.click(mouseX - left() - SEARCH_X, true);
@@ -754,10 +683,9 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * A tooltip drawn exactly the way beta draws the one over an item slot: the same offsets from the
-     * pointer, the same three-pixel padding, the same {@code 0xC0000000} gradient box, the same white
-     * shadowed text - and with lighting and the depth test off first, which is what stops the text
-     * being drawn underneath the box and underneath the block models in the slots.
+     * A tooltip drawn the way beta draws an item slot's: same offsets, padding, gradient box and
+     * shadowed text, with lighting and the depth test off first so the text is not drawn under the
+     * box or the block models in the slots.
      */
     private void drawItemStyleTooltip(final String text, final int mouseX, final int mouseY) {
         if (text == null || text.isEmpty()) {
@@ -779,27 +707,16 @@ public class RetroCreativeScreen extends HandledScreen {
 
     // --- input --------------------------------------------------------------------------------------
 
-    /**
-     * The draggable part of the scrollbar: the whole track, as modern has it.
-     *
-     * <p>It once stopped short, because the destroy slot sat at {@code (173, 112)} underneath it and a
-     * click down there was aimed at the bin rather than the bar. The bin now exists only on the
-     * inventory tab - which has no scrollbar - so nothing is under the track any more and the bottom
-     * fifth of it was simply refusing to be grabbed.
-     */
+    /** The draggable part of the scrollbar: the whole track {@code 18..130}, as modern has it. */
     private boolean insideScrollbar(final int mouseX, final int mouseY) {
-        // The inventory tab has no scrollbar - it is not drawn there - and its destroy slot sits at
-        // (173, 112), right under the track. Claiming that area on a tab with no bar to grab is what
-        // stopped shift-clicking the bin from clearing the inventory.
+        // The inventory tab draws no scrollbar, and its destroy slot at (173, 112) sits under the
+        // track: claiming the area there would swallow clicks on the bin.
         if (isInventoryTab()) {
             return false;
         }
 
         final int x = left() + 175;
         final int top = top() + 18;
-        // The whole track, {@code 18..130}, which is modern's own insideScrollbar. It used to stop at
-        // 112 to keep its hands off the destroy slot below - but that slot now exists only on the
-        // inventory tab, which has no scrollbar at all, so the bottom of the bar was simply dead.
         final int bottom = top() + 130;
         return mouseX >= x && mouseX < x + SCROLLER_WIDTH && mouseY >= top && mouseY < bottom;
     }
@@ -807,8 +724,8 @@ public class RetroCreativeScreen extends HandledScreen {
     @Override
     protected void mouseClicked(final int mouseX, final int mouseY, final int button) {
         if (button == 0) {
-            // A Fabric button swallows the click either way, but a greyed one does nothing and stays
-            // silent: modern's AbstractWidget only runs onPress, sound included, while it is active.
+            // A page button swallows the click either way, but a greyed one does nothing and stays
+            // silent.
             if (pageCount() > 1 && mouseY >= top() + BUTTON_Y && mouseY < top() + BUTTON_Y + BUTTON_HEIGHT) {
                 if (mouseX >= left() + BUTTON_PREVIOUS_X && mouseX < left() + BUTTON_PREVIOUS_X + BUTTON_WIDTH) {
                     if (currentPage > 0) {
@@ -857,11 +774,8 @@ public class RetroCreativeScreen extends HandledScreen {
     }
 
     /**
-     * Which hotbar slot a key means, or -1 for a key that is not one.
-     *
-     * <p>Read from the key code where there is one and from the typed character otherwise, because a
-     * character-only event carries no usable code and must still be recognised - if only to be
-     * swallowed rather than typed into the search box.
+     * Which hotbar slot a key means, or -1. Falls back to the typed character because a
+     * character-only event carries no usable key code and must still be recognised (and swallowed).
      */
     private static int retroapi$hotbarDigit(final char typed, final int keyCode) {
         if (keyCode >= KEY_1 && keyCode <= KEY_1 + NUM_COLS - 1) {
@@ -910,15 +824,10 @@ public class RetroCreativeScreen extends HandledScreen {
             return;
         }
 
-        // Modern's hotbar swap, which beta has no equivalent of at all: a number key over ANY slot
-        // puts what is under the pointer into that hotbar slot, over whatever was there.
-        //
-        // The pointer decides, not the result: while a slot is hovered the number is this screen's and
-        // the search box never sees it, however the swap turned out. That matters here in a way it does
-        // not in modern, because a key can arrive twice - the press itself and, on backends that send
-        // text separately, a character-only echo with no key code. Swallowing on "a slot is hovered"
-        // catches both, and the same-tick guard below stops the echo swapping a second time and undoing
-        // the first.
+        // Modern's hotbar swap: a number key over any slot puts what is under the pointer into that
+        // hotbar slot. While a slot is hovered the number is always swallowed, whatever the swap did,
+        // because a key can arrive twice (the press, and on some backends a character-only echo);
+        // the same-tick guard stops the echo swapping a second time and undoing the first.
         final int digit = retroapi$hotbarDigit(typed, keyCode);
         if (digit >= 0) {
             final int hovered = hoveredSlotId(lastMouseX, lastMouseY);
@@ -932,9 +841,8 @@ public class RetroCreativeScreen extends HandledScreen {
             }
         }
 
-        // The search field only exists on the search tab, exactly as in modern; everywhere else the
-        // keys belong to vanilla, so E still closes the screen. Modern rebuilds the results only when
-        // the key actually changed the text - a bare arrow key or Ctrl+C must not re-search.
+        // The search field only exists on the search tab; elsewhere the keys belong to vanilla, so E
+        // still closes the screen. Results are rebuilt only when the key actually changed the text.
         if (isSearchTab()) {
             final String before = searchField.getText();
             if (searchField.keyPressed(typed, keyCode)) {
@@ -944,11 +852,8 @@ public class RetroCreativeScreen extends HandledScreen {
                 return;
             }
 
-            // Typing is active, so the inventory key is a letter being typed, not a way out - it
-            // belongs to the box exactly as it does to modern's focused EditBox. Held here rather
-            // than left to the box's own character filter, because the key can be rebound to one
-            // the filter does not take and closing the screen mid-search is the one thing it must
-            // never do. Escape still closes, as it does in modern.
+            // While searching, the inventory key must never close the screen, even when rebound to
+            // a key the box's character filter does not take. Escape still closes.
             if (keyCode == minecraft.options.inventoryKey.code) {
                 return;
             }

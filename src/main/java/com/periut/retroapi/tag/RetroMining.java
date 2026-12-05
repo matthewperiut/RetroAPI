@@ -17,15 +17,11 @@ import java.util.Collections;
 import java.util.Set;
 
 /**
- * What a tool does to a block: whether it harvests, and how fast. The whole of RetroAPI's answer, in one
- * place because it has to be asked from two.
- *
- * <p>Beta asks these questions on {@code PlayerEntity}, and RetroAPI answers there with a mixin. StationAPI
- * moves them: its flattening module gives {@code PlayerInventory} position-aware overloads that fire
- * {@code PlayerStrengthOnBlockEvent} and {@code IsPlayerUsingEffectiveToolEvent}, and the vanilla methods
- * RetroAPI hooked are simply no longer on the path. Two call sites, one set of rules; a second
- * implementation behind the StationAPI events is how the tag system came to be missing there entirely, so
- * both sides call this and neither owns the logic.
+ * What a tool does to a block: whether it harvests, and how fast. One place, because it is asked from
+ * two: beta asks on {@code PlayerEntity} (answered by a mixin), while under StationAPI those vanilla
+ * methods are off the path and its {@code PlayerStrengthOnBlockEvent} /
+ * {@code IsPlayerUsingEffectiveToolEvent} are used instead. Both call sites call this; neither owns
+ * the logic.
  */
 public final class RetroMining {
 
@@ -98,18 +94,11 @@ public final class RetroMining {
 		RetroBlockAccess access = (RetroBlockAccess) block;
 
 		// Explicit per-block declarations win ties with the tag system.
-		if (access.isAlwaysEffectiveTool()) {
+		Class<? extends Item> effectiveTool = access.getEffectiveTool();
+		if (access.isAlwaysEffectiveTool() || (effectiveTool != null && effectiveTool.isInstance(item))) {
 			Float speed = toolSpeed(player, held, null);
 			if (speed != null) {
 				return speed;
-			}
-		} else {
-			Class<? extends Item> effectiveTool = access.getEffectiveTool();
-			if (effectiveTool != null && effectiveTool.isInstance(item)) {
-				Float speed = toolSpeed(player, held, null);
-				if (speed != null) {
-					return speed;
-				}
 			}
 		}
 
@@ -126,8 +115,7 @@ public final class RetroMining {
 
 	private static Float toolSpeed(PlayerEntity player, ItemStack held, Block block) {
 		Item item = held.getItem();
-		// An explicitly declared speed wins: that is the whole point of building a tool from parameters
-		// instead of a ToolMaterial (which mods cannot extend - it is an enum).
+		// An explicitly declared speed wins.
 		float declared = ((RetroItemAccess) item).getMiningSpeed();
 		if (declared > 0.0F && !RetroTool.kindsOf(item).isEmpty()) {
 			return declared;

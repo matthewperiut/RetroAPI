@@ -12,21 +12,14 @@ import net.minecraft.client.resource.language.TranslationStorage;
 import java.util.List;
 
 /**
- * A controls screen that names the thing being rebound and does not run off the bottom of the window.
+ * A controls screen that scrolls and names the thing being rebound.
  *
- * <p>Vanilla lays every keybind out in a fixed two-column grid with no scrolling, so the moment a mod
- * adds keys - or the window is short - the last few are drawn off screen and cannot be rebound at all.
- * This scrolls, on the same list as the config screen next door, so the two feel like one mod.
+ * <p>Vanilla lays every keybind out in a fixed two-column grid with no scrolling, so once a mod adds
+ * keys - or the window is short - the last few are off screen and cannot be rebound. Here the
+ * binding's name is the row's label and the key is its value.
  *
- * <p>It also says what each key DOES. Vanilla's grid puts the binding's name in a label beside its
- * button; the paged port that came before this kept only the buttons, which left a column of key names
- * ("W", "S", "E") with nothing to say which was which. Here the name is the row's label and the key is
- * its value, so the two can never come apart.
- *
- * <p>Rebinding is unchanged: click a row, press a key. Restoring one key to the default it was
- * constructed with (from MojangFix) is a right-click rather than a second button per row - a 40px
- * "Reset" beside every row cost more width than the key names did, and re-checking whether it should be
- * greyed out every frame only to have it inert most of the time was noise.
+ * <p>Rebinding is unchanged: click a row, press a key. Right-click restores that key's default (from
+ * MojangFix) instead of a per-row "Reset" button.
  */
 @Environment(EnvType.CLIENT)
 public class ControlsScreen extends ListScreen {
@@ -86,8 +79,7 @@ public class ControlsScreen extends ListScreen {
 			return options.getKeybindName(index);
 		}
 
-		/** The bound key, under the binding's name rather than beside it - see {@link Row#subLabel()}.
-		 *  Both can be long, and a name cut in half is exactly what this screen exists to fix. */
+		/** The bound key, under the binding's name rather than beside it - see {@link Row#subLabel()}. */
 		@Override
 		public String subLabel() {
 			String key = options.getKeybindKey(index);

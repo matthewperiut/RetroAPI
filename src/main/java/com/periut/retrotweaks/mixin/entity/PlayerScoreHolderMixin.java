@@ -11,9 +11,7 @@ import org.spongepowered.asm.mixin.Unique;
 /**
  * Gives every player their own score counters.
  *
- * <p>WhatAreYouScoring kept these in statics, which is invisible in singleplayer and wrong the
- * moment a second player joins: both would share one set of counters, so one player's mining would
- * raise the other's score and either one dying would reset both.
+ * <p>Per-player on purpose: statics would make every player on a server share one set of counters.
  */
 @Mixin(PlayerEntity.class)
 public class PlayerScoreHolderMixin implements ScoreHolder {

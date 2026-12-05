@@ -9,10 +9,7 @@ import com.periut.retroapi.text.Text;
 
 import static com.periut.retroapi.commands.RetroCommandManager.literal;
 
-/**
- * {@code /clearchat} - what {@code /clear} used to do here before modern's inventory-clearing
- * {@code /clear} took the name.
- */
+/** {@code /clearchat} - clears the chat window ({@code /clear} is modern's inventory clear). */
 public final class ClearChatCommand {
     private ClearChatCommand() {
     }

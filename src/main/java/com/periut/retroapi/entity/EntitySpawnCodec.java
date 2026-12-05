@@ -8,10 +8,9 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.util.math.MathHelper;
+import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.networking.api.PacketBuffer;
 import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
-
-import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -35,13 +34,10 @@ public final class EntitySpawnCodec {
 
 	/**
 	 * Spawn sends attempted before the player's OSL channel handshake completes, queued for re-send at
-	 * {@code PLAY_READY}. OSL's {@code ServerPlayNetworking.send(player, ...)} SILENTLY DROPS packets
-	 * until {@code isPlayReady(player, channel)} - and the entity tracker sends spawns on the joining
-	 * player's very first ticks (vanilla {@code EntityTracker.onEntityAdded(ServerPlayerEntity)} pushes
-	 * every existing tracked entity through {@code updateListener} immediately), which is before the
-	 * handshake. Vanilla then marks the player as a listener and never re-sends, so without this queue
-	 * every modded entity is permanently invisible to a joining client. (StationAPI doesn't need this:
-	 * its MessagePacket is a vanilla-registered packet with no readiness gate.) Weak keys so entries
+	 * {@code PLAY_READY}. OSL's {@code ServerPlayNetworking.send} SILENTLY DROPS packets until
+	 * {@code isPlayReady(player, channel)}, and the entity tracker pushes every existing tracked entity
+	 * to a joining player on their first ticks - before the handshake - then never re-sends. Without
+	 * this queue every modded entity is permanently invisible to a joining client. Weak keys so entries
 	 * vanish with disconnected players (e.g. vanilla clients whose handshake never completes).
 	 */
 	private static final Map<ServerPlayerEntity, Set<Entity>> PENDING = new WeakHashMap<>();

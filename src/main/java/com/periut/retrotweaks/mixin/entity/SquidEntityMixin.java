@@ -15,8 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Squid can be milked with a bucket, an old joke behaviour. From BetaTweaks and UniTweaksTelsAddons.
  *
- * <p>Injected rather than overridden so that another mod's {@code interact} still runs when this is
- * off, which an unconditional override would have swallowed.
+ * <p>Injected rather than overridden so another mod's {@code interact} still runs when this is off.
  */
 @Mixin(SquidEntity.class)
 public class SquidEntityMixin {

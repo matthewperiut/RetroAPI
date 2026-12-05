@@ -6,12 +6,9 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
  * A registered cubic biome: an identity a volume of the world can be tagged with, independent of the
  * surface {@link net.minecraft.world.biome.Biome} above it.
  *
- * <p>Deliberately almost empty. A surface biome in beta is a bundle of concrete decisions - grass
- * colour, top block, spawn lists, rainfall - because beta's generator consults it while building
- * terrain. A cubic biome is consulted by <em>mods</em>, and every mod wants different things from it: a
- * cave mod wants a block palette and a feature list, an ambience mod wants a fog colour and a sound
- * loop, a mob mod wants spawn entries. Baking any one of those in would make the other two wrong. So
- * this carries an identity and nothing else, and mods key their own tables off it.
+ * <p>Deliberately almost empty: a cubic biome is consulted by <em>mods</em>, each wanting different
+ * things (block palette, fog colour, spawn entries), so it carries an identity and nothing else, and
+ * mods key their own tables off it.
  *
  * @see RetroCubicBiomes
  */

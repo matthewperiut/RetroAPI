@@ -1,5 +1,6 @@
 package com.periut.retroapi.commands;
 
+import com.periut.retroapi.commands.network.RichMessages;
 import com.periut.retroapi.text.Texts;
 import com.periut.retroapi.commands.util.ServerUtil;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -9,8 +10,8 @@ import net.minecraft.world.World;
 /**
  * Builds command sources on the server side.
  *
- * <p>Feedback goes out as {@code §}-coded text for now; the rich-component channel upgrades that for
- * clients running the mod (see {@code com.periut.retroapi.commands.network}).
+ * <p>Player feedback goes through {@code RichMessages}: a component for clients running the mod,
+ * {@code §}-coded text otherwise.
  */
 public final class ServerCommandSources {
     private ServerCommandSources() {
@@ -20,7 +21,7 @@ public final class ServerCommandSources {
         final int level = ServerUtil.isOp(player.name) ? RetroCommandSource.LEVEL_OWNER : RetroCommandSource.LEVEL_ALL;
 
         return new RetroCommandSource(
-            message -> ServerFeedback.send(player, message),
+            message -> RichMessages.send(player, message),
             player,
             player.world,
             new Position(player.x, player.y, player.z),
@@ -50,15 +51,5 @@ public final class ServerCommandSources {
             RetroCommandSource.LEVEL_OWNER,
             ServerUtil.getServer(),
             false);
-    }
-
-    /** Split out so the rich-message path has one place to hook into. */
-    static final class ServerFeedback {
-        private ServerFeedback() {
-        }
-
-        static void send(final ServerPlayerEntity player, final com.periut.retroapi.text.Text message) {
-            com.periut.retroapi.commands.network.RichMessages.send(player, message);
-        }
     }
 }

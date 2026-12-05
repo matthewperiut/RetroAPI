@@ -17,9 +17,8 @@ import java.util.Random;
 /**
  * Bookshelves drop their three books instead of nothing. From AnnoyanceFix and UniTweaks.
  *
- * <p>Both the count and the item have to change: vanilla returns a drop count of zero, so changing
- * only the item id would still drop nothing. The id comes from an override rather than an inject
- * because {@code BookshelfBlock} does not declare that method at all - it inherits it.
+ * <p>Both the count and the item have to change: vanilla's drop count is zero. The id is an
+ * override, not an inject, because {@code BookshelfBlock} inherits that method.
  */
 @Mixin(BookshelfBlock.class)
 public abstract class BookshelfBlockMixin extends Block {

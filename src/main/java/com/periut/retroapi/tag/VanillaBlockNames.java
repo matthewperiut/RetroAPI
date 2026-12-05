@@ -133,16 +133,9 @@ public final class VanillaBlockNames {
 	 * or null if the name has no beta equivalent (post-beta blocks fall in here, which is
 	 * exactly what makes modern tag files copy across safely: unknown entries just skip).
 	 *
-	 * <p>Two vocabularies answer here, because two are in circulation. The table above is modern
-	 * Minecraft's, which is what a tag file copied from a modern version speaks. StationAPI's
-	 * flattening schema names some of the same blocks differently - {@code furnace_lit} where modern
-	 * says {@code lit_furnace}, {@code slab} where modern says {@code smooth_stone_slab} - and a tag
-	 * file written for StationAPI speaks that one. Falling through to {@link VanillaIds}, which is
-	 * already a verbatim copy of that schema, makes both readable without a second table to keep in
-	 * step with the first.
-	 *
-	 * <p>Nothing is registered anywhere to make this work: it is a lookup that runs after the first
-	 * one misses. The block registry - vanilla's array, or StationAPI's own view of it - is only read.
+	 * <p>Two vocabularies answer here: the table above is modern Minecraft's; StationAPI's flattening
+	 * schema names some blocks differently ({@code furnace_lit} vs {@code lit_furnace}), so a miss
+	 * falls through to {@link VanillaIds}, a verbatim copy of that schema.
 	 */
 	public static Block resolve(String name) {
 		int colon = name.indexOf(':');

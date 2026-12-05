@@ -24,8 +24,7 @@ import java.util.Map;
  * }
  * }</pre>
  *
- * <p>What that one call buys, all of it shared with RetroAPI's own settings rather than
- * reimplemented per mod:
+ * <p>What that one call buys:
  * <ul>
  *   <li>A page under <b>Options &gt; Configs... &gt; Mods</b>, with the right widget per field type,
  *       descriptions, search-free nesting, Defaults and per-page reset.</li>

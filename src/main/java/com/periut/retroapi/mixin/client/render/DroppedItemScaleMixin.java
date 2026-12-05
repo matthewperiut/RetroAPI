@@ -15,24 +15,17 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
  * How big a dropped item is drawn: what the block asked for, else what the config asked for, else
  * beta's own number.
  *
- * <p>Two separate features want this one constant, and a constant only has room for one writer.
- * {@link RetroBlockAccess#droppedItemScale(float)} lets a block state its own size instead of having
- * beta guess it from {@code isFullCube()} - see that method for why the guess is wrong for a custom
- * shape - while the tweaks half's "Dropped Item Size" makes every OTHER item the quarter size that
- * every version after b1.7.3 draws them at. Both used to write it from their own
- * {@code @ModifyConstant}, and mixin resolved that the only way it can: the higher priority won and
- * the other was skipped with a warning, which silently killed the per-block API.
+ * <p>Two features want this one constant: {@link RetroBlockAccess#droppedItemScale(float)} (a block
+ * states its own size instead of beta guessing from {@code isFullCube()}) and the tweaks half's
+ * "Dropped Item Size" (the quarter size every later version draws). They MUST stay one injector:
+ * two {@code @ModifyConstant}s on the same constant make mixin skip the lower priority one with
+ * only a warning. Precedence is explicit: a block's declared size wins, everything else takes the
+ * config, and a config that is off leaves beta's 0.5F.
  *
- * <p>So they are one injector, and the precedence is stated rather than left to a priority number: a
- * block that named a size gets that size, because a mod author asking for 0.4 means 0.4 and not "0.4
- * unless a setting says otherwise". Everything else takes the config's answer, and a config that is
- * off leaves beta's 0.5F exactly as it was.
- *
- * <p>Priority 1100 for the same reason the tweaks mixin carried it: it buys ordering against another
- * mod that injects here (UniTweaks' {@code droppeditemfix} rewrites this identical constant). It buys
- * nothing against one that REPLACES the method, which is what StationAPI's arsenic renderer does -
- * there this mixin is disabled outright by {@code RetroAPIMixinPlugin} and
- * {@code ArsenicDroppedItemScaleMixin} carries both rules instead.
+ * <p>Priority 1100 orders this against other mods injecting here (UniTweaks' {@code droppeditemfix}
+ * rewrites the same constant). It does nothing against a mod that REPLACES the method, as
+ * StationAPI's arsenic renderer does: there this mixin is disabled by {@code RetroAPIMixinPlugin}
+ * and {@code ArsenicDroppedItemScaleMixin} carries both rules.
  */
 @Mixin(value = ItemRenderer.class, priority = 1100)
 @Environment(EnvType.CLIENT)

@@ -14,9 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Step assist and fence jumping. From UniTweaks.
  *
- * <p>Step height is set every tick rather than once, so toggling the option takes effect
- * immediately and sneaking still drops it back to vanilla - stepping up a full block while
- * crouching at a ledge is exactly what crouching is meant to prevent.
+ * <p>Step height is set every tick, so toggling the option takes effect immediately and sneaking
+ * drops it back to vanilla.
  */
 @Mixin(PlayerEntity.class)
 public abstract class PlayerMovementMixin extends Entity {
@@ -32,8 +31,7 @@ public abstract class PlayerMovementMixin extends Entity {
 
 	@Inject(method = "jump", at = @At("TAIL"))
 	private void retrotweaks$fenceJump(CallbackInfo ci) {
-		// Fences are a block and a half tall; a jump clears exactly 1.5 blocks less a rounding
-		// error, so the smallest nudge that closes the gap is all this adds.
+		// A jump clears a 1.5-block fence less a rounding error; this nudge closes the gap.
 		if (Config.GAMEPLAY.fenceJumping) this.velocityY += 0.002F;
 	}
 }

@@ -95,6 +95,11 @@ final class CreativeScreenSmoke {
 		int rows = atlasSize / spriteSize;
 		com.periut.retroapi.testmod.TestMod.LOGGER.info(
 			"[smoke] item atlas {}x{}, sprite {}px, {} rows", atlasSize, atlasSize, spriteSize, rows);
+		// StationAPI owns the atlases when installed: RetroAPI composites nothing, so the sheet
+		// checks below do not apply.
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi")) {
+			return;
+		}
 		for (Entry entry : items) {
 			int slot = entry.item().getTextureId(0);
 			if (slot >= columns * rows) {

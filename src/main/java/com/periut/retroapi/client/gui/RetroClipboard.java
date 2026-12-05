@@ -9,18 +9,11 @@ import java.lang.reflect.Method;
 /**
  * RetroClipboard access.
  *
- * <p>Beta can only read: {@link Screen#getClipboard()} is the one clipboard call it has, so copying
- * has to find its own way out. Which way that should be depends on what is driving the window.
- *
- * <p>Under retrodragon the window is SDL, and retrodragon redirects {@code Screen.getClipboard()} at
- * its own {@code Display.getClipboard()}, so reads already come from the compositor.
- * {@code Display.setClipboard()} is the matching write, and going through it is what keeps copy and
- * paste on one backend - AWT would put the text somewhere the read side never looks.
- *
- * <p>On a plain LWJGL 2 install that method does not exist and AWT is all there is. That is also
- * where the two can disagree: AWT is an XWayland client, so it cannot see a selection owned by a
- * Wayland-native application, though it can always read back whatever it wrote itself - copy
- * appears to work while pasting from a browser or a terminal silently yields nothing.
+ * <p>Beta can only read ({@link Screen#getClipboard()}), so copying finds its own way out. Under
+ * retrodragon (SDL window) reads are redirected to its {@code Display.getClipboard()}, and the
+ * matching {@code Display.setClipboard()} keeps copy and paste on one backend. On plain LWJGL 2 that
+ * method does not exist and AWT is the fallback; as an XWayland client AWT cannot see selections
+ * owned by Wayland-native applications.
  *
  * <p>Every call is guarded: a headless JVM, or a desktop that refuses clipboard access, must cost
  * the player a copy rather than the chat screen.
@@ -55,11 +48,8 @@ public final class RetroClipboard {
     }
 
     /**
-     * {@code org.lwjgl.opengl.Display.setClipboard}, by reflection.
-     *
-     * <p>The class is on the compile classpath, but as LWJGL 2, whose clipboard is read-only - the
-     * setter exists only on the replacement LWJGL 3 stack, so it cannot be named directly. Looked up
-     * once, on first use.
+     * {@code org.lwjgl.opengl.Display.setClipboard}, by reflection: the compile classpath has LWJGL 2,
+     * whose clipboard is read-only; the setter exists only on the replacement LWJGL 3 stack.
      */
     private static final class Display {
         private static final Method SET;

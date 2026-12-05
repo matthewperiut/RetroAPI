@@ -8,9 +8,7 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
 /**
  * One modded entity registration: its namespaced id, class, tracking params, living-ness, and the
- * client factory. Mirrors StationAPI's per-entity provider data but collapsed into one record so the
- * tracker mixin can read everything from a single object (massive code reduction vs StationAPI's
- * HasTrackingParameters / TrackingParametersProvider / CustomTracking machinery).
+ * client factory, in one object the tracker mixin reads.
  *
  * <p>The entity id is stored as a {@link NamespacedIdentifier}; the string written into vanilla's
  * {@code EntityRegistry} (and therefore the saved {@code Entities} NBT {@code id} tag) is

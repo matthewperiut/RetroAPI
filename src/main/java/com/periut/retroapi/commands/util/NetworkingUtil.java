@@ -11,8 +11,6 @@ import com.periut.retroapi.text.Translations;
 import net.minecraft.client.resource.language.I18n;
 import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
 
-import java.util.List;
-
 /**
  * The client's command-channel listeners. Called from {@code RetroAPIClient}, so every reference to a
  * client-only class here is only ever loaded on a client.
@@ -39,11 +37,6 @@ public final class NetworkingUtil {
         ClientPlayNetworking.registerListener(RetroCommandsNetworking.PLAYERS_CHANNEL, (ctx, buffer) -> {
             ctx.ensureOnMainThread();
             RetroCommands.player_names = buffer.readString().split(",");
-        });
-
-        ClientPlayNetworking.registerListener(RetroCommandsNetworking.DISABLED_CHANNEL, (ctx, buffer) -> {
-            ctx.ensureOnMainThread();
-            RetroCommands.disabled_commands = List.of(buffer.readString().split(","));
         });
 
         // The server's command tree: what this player may run, described well enough to parse,

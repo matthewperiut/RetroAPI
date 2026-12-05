@@ -14,23 +14,16 @@ import java.util.Map;
 /**
  * A representative colour for a mob, read off the mob's own skin.
  *
- * <p>A mod that has not drawn a spawn egg gets the plain one, and a mod with six mobs gets the plain one
- * six times over - six identical items in the tab. Tinting each of them by its mob's own colours makes
- * them tellable apart before anybody draws a sprite, and costs the mod nothing.
+ * <p>Tints the plain fallback egg so a mod's undrawn eggs are tellable apart.
  *
- * <p><b>Why the mean is weighted by saturation.</b> A flat average of every pixel makes almost every mob
- * the same muddy grey-brown, because a skin is mostly shading, hooves, snout and shadow - large areas of
- * near-grey - with the colour that actually identifies the mob confined to a few small patches. Weighting
- * each pixel by its HSB saturation lets those patches carry the result: the creeper comes out green and
- * the pig comes out pink, rather than both coming out beige.
+ * <p><b>Why the mean is weighted by saturation.</b> A flat average makes almost every mob the same
+ * grey-brown, because a skin is mostly shading with the identifying colour in a few small patches.
+ * Weighting each pixel by HSB saturation lets those patches carry the result (creeper green, pig pink).
+ * The weight is {@code 0.05 + saturation} so an all-greyscale texture still has weight to divide by
+ * and degrades to an unweighted mean.
  *
- * <p>The weight is {@code 0.05 + saturation} rather than plain {@code saturation} so that a texture which
- * is genuinely greyscale everywhere - saturation zero on every pixel - still has weight to divide by, and
- * degrades to an ordinary unweighted mean instead of a division by zero.
- *
- * <p>Deliberately standalone: nothing here touches RetroAPI, and nothing logs. The caller decides what a
- * failure means and says so. Anything that goes wrong - no texture, no such constructor, a constructor
- * that will not run without a world - comes back as {@link #NO_TINT}.
+ * <p>Standalone: touches nothing in RetroAPI and logs nothing. Any failure - no texture, no such
+ * constructor, a constructor that needs a world - comes back as {@link #NO_TINT}.
  */
 public final class EggTint {
 	private EggTint() {
@@ -46,11 +39,8 @@ public final class EggTint {
 	private static final float SATURATION_FLOOR = 0.05F;
 
 	/**
-	 * Derived tints, by entity class.
-	 *
-	 * <p>A plain {@link HashMap} on purpose: every call happens during init, on the one thread that
-	 * registers items, so there is nothing to synchronise against. Failures are cached too - a mob whose
-	 * constructor needs a world will fail identically every time, and is not worth retrying.
+	 * Derived tints, by entity class. A plain {@link HashMap}: every call happens during init on the one
+	 * registering thread. Failures are cached too - they would fail identically every time.
 	 */
 	private static final Map<Class<?>, Integer> CACHE = new HashMap<>();
 
@@ -83,21 +73,15 @@ public final class EggTint {
 		}
 
 		final BufferedImage texture = load(texturePath(entityClass));
-		if (texture == null) {
-			return NO_TINT;
-		}
-		return averageColour(texture);
+		return texture == null ? NO_TINT : averageColour(texture);
 	}
 
 	/**
 	 * The mob's texture path, which is only readable off an instance.
 	 *
-	 * <p>There is no world at init time, so the mob is built against a null one. {@code Entity(World)} and
-	 * {@code LivingEntity(World)} only store the reference, but a subclass constructor is free to walk it -
-	 * to ask for a random number, or register itself with something - and that is fine: it throws, and this
-	 * mob simply does not get a tint. Hence {@link Throwable} rather than {@link Exception}, since a
-	 * constructor can fail as a {@code NullPointerException}, an {@code ExceptionInInitializerError} or a
-	 * {@code NoSuchMethodError} depending on how far it gets.
+	 * <p>There is no world at init time, so the mob is built against a null one. A subclass constructor
+	 * that walks the world simply throws and the mob gets no tint - hence {@link Throwable}: it can fail
+	 * as a {@code NullPointerException}, {@code ExceptionInInitializerError} or {@code NoSuchMethodError}.
 	 */
 	private static String texturePath(final Class<?> entityClass) {
 		try {
@@ -114,9 +98,8 @@ public final class EggTint {
 	 * The texture as an image, or null.
 	 *
 	 * <p>{@code getTexture()} gives a classloader path such as {@code /assets/mymod/textures/entity/dog.png}.
-	 * A mod laid out for StationAPI keeps the same file one segment deeper, under {@code stationapi/}, so
-	 * both layouts are tried - the given path first, then the same path with that segment added or removed.
-	 * This is the policy {@code AtlasExpander} uses for block and item sprites.
+	 * A StationAPI-layout mod keeps the file one segment deeper, under {@code stationapi/}, so both layouts
+	 * are tried - the same policy {@code AtlasExpander} uses for block and item sprites.
 	 */
 	private static BufferedImage load(final String path) {
 		if (path == null || path.isBlank()) {
@@ -210,7 +193,6 @@ public final class EggTint {
 	}
 
 	private static int channel(final double value) {
-		final long rounded = Math.round(value);
-		return (int) Math.max(0L, Math.min(255L, rounded));
+		return (int) Math.max(0L, Math.min(255L, Math.round(value)));
 	}
 }

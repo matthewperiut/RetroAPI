@@ -45,7 +45,6 @@ public abstract class EntityMixin implements EntitySprinting, EntitySwimming {
     @Shadow
     public double y;
 
-
     @Shadow
     public float standingEyeHeight;
 
@@ -78,9 +77,8 @@ public abstract class EntityMixin implements EntitySprinting, EntitySwimming {
 
     /**
      * Sprinting is off unless the world's {@code sprinting} game rule says otherwise. Gating the
-     * flag itself - rather than each thing that reads it - means speed, FOV, particles, the model
-     * and the network flag all fall back to plain beta behaviour together, with no second switch to
-     * keep in agreement.
+     * flag itself means speed, FOV, particles, the model and the network flag all fall back to
+     * plain beta behaviour together.
      */
     @Override
     public void setSprinting(boolean sprinting) {
@@ -90,13 +88,8 @@ public abstract class EntityMixin implements EntitySprinting, EntitySwimming {
     }
 
     /**
-     * Water refuses the sprint flag outright when swimming is off.
-     *
-     * <p>In modern there is no such thing as sprinting through water: entering it while sprinting turns
-     * the sprint into a swim. With {@code sprinting} on and {@code swimming} off the sprint flag would
-     * otherwise survive into the water and drive half of the swim - the speed and the particles - while
-     * the stroke, the pose and the camera stayed behind. Refusing the flag is what makes the two rules
-     * independent instead of one being a broken half of the other.
+     * Water refuses the sprint flag outright when swimming is off; otherwise the flag would survive
+     * into the water and drive half a swim (speed, particles) without the stroke, pose or camera.
      */
     @Unique
     private boolean retroapi$inWater() {
@@ -156,10 +149,7 @@ public abstract class EntityMixin implements EntitySprinting, EntitySwimming {
 
     /**
      * Vanilla asks "am I in water?" with {@code boundingBox.expand(0, -0.4, 0)}, which trims 0.4
-     * off the top AND the bottom. That is fine for a 1.8 tall box and inverts a 0.6 one: the query
-     * box ends up 0.2 tall upside down, and whether it still overlaps a water block then depends
-     * on where the feet sit inside the block. A swimmer bobbing across that boundary flickers in
-     * and out of "in water", which flickers the swim state, the pose, and the camera with it.
+     * off the top AND the bottom. That inverts a 0.6 tall box, making the swim state flicker.
      * While in the swimming pose, ask about the whole box instead - which is what modern does.
      */
     @Inject(method = "checkWaterCollisions", at = @At("HEAD"), cancellable = true)
@@ -188,9 +178,8 @@ public abstract class EntityMixin implements EntitySprinting, EntitySwimming {
         int n3;
         int n2;
         int n;
-        // Entity.canSpawnSprintParticle gates on !isInWater(), and isSubmergedInWater() is beta's
-        // name for exactly that. The mod's old hand-rolled box test shrank the box by 0.4 on each
-        // side, which inverts against the 0.6 swimming box and let sprint dust spawn mid-swim.
+        // Entity.canSpawnSprintParticle gates on !isInWater(); isSubmergedInWater() is beta's name
+        // for that. Do not hand-roll a shrunken box test: it inverts against the 0.6 swimming box.
         if (this.isSprinting() && !this.isSubmergedInWater() && (n4 = this.world.getBlockId(n3 = MathHelper.floor(this.x), n2 = MathHelper.floor(this.y - (double) 0.2f - (double) this.standingEyeHeight), n = MathHelper.floor(this.z))) > 0) {
             this.world.addParticle("tilecrack_" + n4, this.x + ((double) this.random.nextFloat() - 0.5) * (double) this.width, this.boundingBox.minY + 0.1, this.z + ((double) this.random.nextFloat() - 0.5) * (double) this.width, -this.velocityX * 4.0, 1.5, -this.velocityZ * 4.0);
         }

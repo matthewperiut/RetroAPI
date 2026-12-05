@@ -5,9 +5,8 @@ import java.util.Locale;
 /**
  * The four modern game modes, backported.
  *
- * <p>Beta has exactly one way to play, so all four are RetroAPI's own: nothing in the vanilla code
- * knows they exist, and each one is a set of rules applied on top of survival by the
- * {@code mixin/gamemode} package.
+ * <p>Beta has one way to play, so all four are RetroAPI's own: each is a set of rules applied on top
+ * of survival by the {@code mixin/gamemode} package.
  *
  * <p>Ids match modern's, so {@code /gamemode 1} means creative here too.
  */
@@ -36,9 +35,8 @@ public enum RetroGameMode {
     /**
      * Whether this mode hands out flight without anyone asking - modern's {@code mayfly} default.
      *
-     * <p>Creative and spectator do; survival and adventure do not, and need {@code /fly}. Changing
-     * mode resets the permission to this, so the wings come and go with the mode unless someone says
-     * otherwise afterwards.
+     * <p>Creative and spectator do; survival and adventure need {@code /fly}. Changing mode resets the
+     * permission to this.
      */
     public boolean allowsFlightByDefault() {
         return this == CREATIVE || this == SPECTATOR;

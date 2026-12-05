@@ -17,25 +17,17 @@ import org.spongepowered.asm.mixin.injection.At;
  * {@link InGameHudMixin} because it must sit at a DIFFERENT mixin priority than the rest of the HUD
  * work to survive UniTweaks.
  *
- * <p><b>The bug this exists for:</b> UniTweaks 0.29.0's
- * {@code tweaks.frontviewthirdperson.InGameHudMixin} wraps this same draw, and its handler has a
- * fall-through: when its {@code frontViewThirdPerson} mode is {@code DISABLED} it calls the draw once
- * for the DISABLED branch and then AGAIN because front view is not active - two draws. The crosshair
- * is drawn with inverting blend ({@code GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR}), so the
- * second draw inverts the first back out: net effect, no crosshair. UniTweaks alone defaults the mode
- * to {@code NORMAL} (single draw), which is why only its own users who pick DISABLED ever saw it - but
- * RetroTweaks defaults front view OFF and {@code UniTweaksBridge} pushes that {@code DISABLED} into
- * UniTweaks' live config, so the combination hit the bug out of the box: crosshair missing whenever
- * both mods are installed.
+ * <p><b>The bug:</b> UniTweaks 0.29.0's {@code tweaks.frontviewthirdperson.InGameHudMixin} wraps
+ * this same draw and, when its {@code frontViewThirdPerson} mode is {@code DISABLED}, falls through
+ * and draws twice. The crosshair uses inverting blend, so the second draw cancels the first: no
+ * crosshair. RetroTweaks defaults front view OFF and {@code UniTweaksBridge} pushes that
+ * {@code DISABLED} into UniTweaks' config, so the combination hits it out of the box.
  *
- * <p><b>The fix:</b> priority 1100 makes this wrap apply after UniTweaks' (1000), i.e. OUTERMOST in
- * MixinExtras' chain. When UniTweaks is installed and the front-view mode RetroTweaks pushed is
- * {@code DISABLED} - exactly the case whose UniTweaks branch is broken, and a case where UniTweaks'
- * feature semantics are simply "draw the crosshair normally" - this calls the real
+ * <p><b>The fix:</b> priority 1100 applies this wrap after UniTweaks' (1000), i.e. OUTERMOST in
+ * MixinExtras' chain. With UniTweaks installed and front view {@code DISABLED}, it calls the real
  * {@code drawTexture} directly instead of {@code original}, skipping UniTweaks' handler and drawing
- * exactly once. Every other case (front view enabled, or no UniTweaks) defers to the chain, so
- * UniTweaks' hide-crosshair-in-front-view behaviour keeps working. If UniTweaks fixes the
- * double-draw upstream, the bypass still draws exactly once and nothing regresses.
+ * exactly once. Every other case defers to the chain, so UniTweaks' hide-crosshair-in-front-view
+ * still works.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(value = InGameHud.class, priority = 1100)

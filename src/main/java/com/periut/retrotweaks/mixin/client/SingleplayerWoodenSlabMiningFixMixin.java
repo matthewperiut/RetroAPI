@@ -23,29 +23,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Client half of the wooden slab mining fix, for offline singleplayer: unlike real multiplayer and
- * hosted/LAN games (see the server-side {@code WoodenSlabMiningFixMixin}), a plain singleplayer world
- * never touches {@code ServerPlayerInteractionManager} at all - {@link SingleplayerInteractionManager}
- * both decides drops and scores mining progress by itself. From AnnoyanceFix and UniTweaks
- * (bugfixes/slabminingfix/MiningListener).
+ * Client half of the wooden slab mining fix, for offline singleplayer, where
+ * {@link SingleplayerInteractionManager} decides drops and mining progress itself and
+ * {@code ServerPlayerInteractionManager} (see the server-side {@code WoodenSlabMiningFixMixin}) is
+ * never involved. From AnnoyanceFix and UniTweaks (bugfixes/slabminingfix/MiningListener).
  *
- * <p>Two things here are only discoverable from the bytecode, and both crashed the game on entering
- * a world - which is the first moment this class is loaded, and therefore long after the smoke test's
- * "client reached the title screen" marker:
+ * <p>Two bytecode-level gotchas, both of which crash on entering a world (when this class loads):
  *
  * <ul>
- * <li>Extends {@code InteractionManager} rather than {@code @Shadow}-ing {@code minecraft}. That
- *     field is declared {@code protected final} on the superclass, and {@code @Shadow} only resolves
- *     members the target class declares itself. Same inherited-member trap as {@code @Inject} on an
- *     inherited method, same cure.
- * <li>The {@code canHarvest} wrap targets {@code ClientPlayerEntity}, not {@code PlayerEntity}. The
- *     method is declared on {@code PlayerEntity}, but {@code Minecraft.player} is typed
- *     {@code ClientPlayerEntity}, so javac emitted
- *     {@code invokevirtual ClientPlayerEntity.canHarvest} and an injector aimed at the declaring
- *     class matches nothing. The two {@code Block.getHardness} wraps below are aimed at the
- *     declaring class correctly, because {@code Block.BLOCKS[i]} really is statically a
- *     {@code Block} - the owner is whatever the call site's static type is, not where the method
- *     lives.
+ * <li>Extends {@code InteractionManager} rather than {@code @Shadow}-ing {@code minecraft}: the
+ *     field is declared on the superclass, and {@code @Shadow} only resolves members the target
+ *     class declares itself.
+ * <li>The {@code canHarvest} wrap targets {@code ClientPlayerEntity}, not the declaring
+ *     {@code PlayerEntity}: the injector owner must be the call site's static type, and
+ *     {@code Minecraft.player} is typed {@code ClientPlayerEntity}. ({@code Block.BLOCKS[i]} is
+ *     statically a {@code Block}, so the {@code getHardness} wraps target {@code Block}.)
  * </ul>
  */
 @Mixin(SingleplayerInteractionManager.class)

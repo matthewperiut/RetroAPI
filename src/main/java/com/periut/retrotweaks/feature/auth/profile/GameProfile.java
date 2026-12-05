@@ -4,22 +4,19 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.util.Base64;
-import java.util.Objects;
 
 public class GameProfile {
     private final String id;
     private final String name;
     private final String textureValue;
-    private final String textureSignature;
-    private final String capeUrl;    // NEW FIELD
-    private final String skinUrl;    // NEW FIELD
+    private final String capeUrl;
+    private final String skinUrl;
 
-    public GameProfile(String id, String name, String textureValue, String textureSignature,
-                       String capeUrl, String skinUrl) {
+    /** {@code capeUrl}/{@code skinUrl}, when given, win over what {@code textureValue} decodes to. */
+    public GameProfile(String id, String name, String textureValue, String capeUrl, String skinUrl) {
         this.id = id;
         this.name = name;
         this.textureValue = textureValue;
-        this.textureSignature = textureSignature;
         this.capeUrl = capeUrl;
         this.skinUrl = skinUrl;
     }
@@ -39,43 +36,7 @@ public class GameProfile {
         return name;
     }
 
-    public String getTextureValue() {
-        return textureValue;
-    }
-
-    public String getTextureSignature() {
-        return textureSignature;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        GameProfile that = (GameProfile) o;
-        return Objects.equals(id, that.id) &&
-                Objects.equals(name, that.name) &&
-                Objects.equals(textureValue, that.textureValue) &&
-                Objects.equals(textureSignature, that.textureSignature);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(id, name, textureValue, textureSignature);
-    }
-
-    @Override
-    public String toString() {
-        return "GameProfile{" +
-                "id='" + id + '\'' +
-                ", name='" + name + '\'' +
-                ", textureValue='" + textureValue + '\'' +
-                ", textureSignature='" + textureSignature + '\'' +
-                '}';
-    }
-
-    /**
-     * Parses the texture data to extract the skin model.
-     */
+    /** The skin model named by the texture data, "default" if none. */
     public String getModel() {
         JsonObject textures = parseTextureData();
         if (textures != null && textures.has("SKIN")) {
@@ -84,12 +45,10 @@ public class GameProfile {
                 return skin.getAsJsonObject("metadata").get("model").getAsString();
             }
         }
-        return "default"; // Default model if none specified
+        return "default";
     }
 
-    /**
-     * Extracts the skin URL from the texture data.
-     */
+    /** The explicit skin URL, else the one in the texture data, else null. */
     public String getSkinUrl() {
         if (skinUrl != null)
             return skinUrl;
@@ -98,12 +57,10 @@ public class GameProfile {
         if (textures != null && textures.has("SKIN")) {
             return textures.getAsJsonObject("SKIN").get("url").getAsString();
         }
-        return null; // No skin URL available
+        return null;
     }
 
-    /**
-     * Extracts the cape URL from the texture data.
-     */
+    /** The explicit cape URL, else the one in the texture data, else null. */
     public String getCapeUrl() {
         if (capeUrl != null)
             return capeUrl;
@@ -112,12 +69,10 @@ public class GameProfile {
         if (textures != null && textures.has("CAPE")) {
             return textures.getAsJsonObject("CAPE").get("url").getAsString();
         }
-        return null; // No cape URL available
+        return null;
     }
 
-    /**
-     * Helper method to parse the Base64-encoded texture value.
-     */
+    /** The "textures" object of the Base64-encoded texture value, or null if it does not parse. */
     private JsonObject parseTextureData() {
         try {
             String decodedData = new String(Base64.getDecoder().decode(textureValue));

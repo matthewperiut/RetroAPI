@@ -22,13 +22,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Item interactions that vanilla routes through the generic {@code Item} class: defusing TNT with
  * shears, glueing a trapdoor with a slimeball, and colouring a sign with dye. From MiscTweaks.
  *
- * <p>They share a mixin because they share a hook, not because they are related - splitting them
- * would mean three mixins on the same two methods of the same class.
+ * <p>They share a mixin only because they share a hook.
  */
 @Mixin(Item.class)
 public class ItemUseMixin {
 
-	/** Metadata bit marking a trapdoor as glued shut; see {@code TrapdoorBlockMixin}. */
+	/** Metadata bit marking a trapdoor as glued shut; see {@code GluedTrapdoorMixin}. */
 	@Unique
 	private static final int RETROTWEAKS_GLUED_BIT = 0x8;
 
@@ -69,8 +68,6 @@ public class ItemUseMixin {
 				world.setBlockMeta(x, y, z, meta ^ RETROTWEAKS_GLUED_BIT);
 				if (!wasGlued) {
 					stack.count--;
-					// From MiscTweaks: a confirmation cue for the glue taking, distinct from the
-					// break-sound refusal TrapdoorBlockMixin plays when trying to open a glued one.
 					if (Config.SOUNDS.trapdoorGlueSound) world.playSound(user, "mob.slime", 1.0F, 0.9F);
 				}
 				cir.setReturnValue(true);

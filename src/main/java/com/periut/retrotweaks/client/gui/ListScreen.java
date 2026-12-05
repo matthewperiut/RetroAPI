@@ -2,7 +2,6 @@ package com.periut.retrotweaks.client.gui;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.ScreenScaler;
 
@@ -15,27 +14,19 @@ import java.util.List;
 /**
  * The scrolling list every RetroTweaks screen is built on.
  *
- * <p>The screens this replaces paged: b1.7.3's own {@code EntryListWidget} draws rows itself and has
- * no notion of interactive widgets inside them, so the previous port kept every row a real 20px
- * {@code ButtonWidget} and stepped through them a page at a time. That capped a window at a dozen or
- * so options and made "where was that setting" a hunt through pages. Rows here are drawn directly
- * instead of being widgets, which makes them cost 12px each rather than 21, lets the whole list scroll
- * under the wheel, and lets a row carry a checkbox and a value at once.
+ * <p>Rows are drawn directly rather than being 20px {@code ButtonWidget}s, so they cost 12px each,
+ * the whole list scrolls under the wheel, and a row can carry a checkbox and a value at once.
  *
  * <p>Layout, top to bottom: a title strip, the scrolling row viewport, a chin showing the hovered
- * row's description, and a footer of buttons. Only the viewport scrolls; the chin and the footer are
- * fixed, which is the point of them - a description that scrolled away with the row it describes would
- * be no use. In a world the whole thing is pinned to the left edge and drawn on opaque black, so the
- * live world (or the HUD being positioned) stays visible beside it at any window size; with no world
- * loaded there is nothing to keep clear of, so it centres on the dirt background instead - see
+ * row's description, and a footer of buttons. Only the viewport scrolls. In a world the panel is
+ * pinned to the left edge on opaque black, so the live world (or the HUD being positioned) stays
+ * visible beside it; with no world loaded it centres on the dirt background instead - see
  * {@link #panelCentered()} and {@link #renderBackdrop()}.
  *
- * <p>Clipping the viewport is done by painting the header and chin bands back over the rows after
- * they are drawn, not with {@code glScissor}: the panel is opaque black by design, so black over black
- * cuts a row off exactly where the viewport ends and costs two more quads instead of a scissor
- * rectangle that has to be computed in framebuffer pixels (i.e. undone and redone for every GUI
- * scale). Every quad here goes through {@link net.minecraft.client.gui.DrawContext#fill}, which is
- * {@code Tessellator.INSTANCE}, so nothing in this file talks to GL directly.
+ * <p>The viewport is clipped by painting the header and chin bands back over the rows after they are
+ * drawn, not with {@code glScissor}: the panel is opaque black by design, so black over black cuts a
+ * row off exactly at the viewport edge with no framebuffer-pixel maths per GUI scale. Every quad
+ * goes through {@link net.minecraft.client.gui.DrawContext#fill}; nothing here talks to GL directly.
  */
 @Environment(EnvType.CLIENT)
 public abstract class ListScreen extends Screen {
@@ -132,12 +123,9 @@ public abstract class ListScreen extends Screen {
 	protected void buildFooter(List<FooterButton> out) {}
 
 	/**
-	 * A single line of warning text between the chin and the footer buttons, or null for none.
-	 *
-	 * <p>The panel grows by exactly one line to hold it, so a page that has something to say does not
-	 * cost every other page the room. Drawn in {@link #TEXT_WARN}, because the only thing worth a
-	 * permanent line here is a consequence that reaches past this client - what the red asterisk on a
-	 * row means.
+	 * A single line of warning text between the chin and the footer buttons, or null for none. The
+	 * panel grows by one line to hold it. Drawn in {@link #TEXT_WARN}: it is for a consequence that
+	 * reaches past this client - what the red asterisk on a row means.
 	 */
 	protected String footnote() {
 		return null;
@@ -153,31 +141,18 @@ public abstract class ListScreen extends Screen {
 
 	/**
 	 * False turns the whole panel off - no rows, no chin, no footer, and no input handling - leaving
-	 * the screen as a bare {@link Screen} with whatever widgets the subclass added itself. The HUD
-	 * element editor uses this: while you are dragging a HUD element around, a list covering the left
-	 * third of the screen is in the way of the thing being positioned.
+	 * a bare {@link Screen} with whatever widgets the subclass added itself. The HUD element editor
+	 * uses this so the list is not in the way of the element being dragged.
 	 */
 	protected boolean listVisible() {
 		return true;
 	}
 
 	/**
-	 * What goes behind the panel: in a world, nothing at all; outside one, the dirt texture every other
-	 * out-of-world screen uses.
-	 *
-	 * <p>Vanilla screens open with {@code renderBackground()}, which lays a dark gradient (or the dirt
-	 * texture) over the entire window. In a world that exists because a vanilla screen's controls are
-	 * spread across the middle of the screen with nothing behind them, so the view has to be dimmed for
-	 * them to be legible. This layout does not have that problem: everything lives on an opaque black
-	 * panel down the left edge, which is already as readable as it can get. Dimming the other two thirds
-	 * bought nothing and cost the view of the world - the very thing you are usually changing settings
-	 * to look at.
-	 *
-	 * <p>Out of a world the opposite holds. Nothing repaints the area the panel does not cover, so
-	 * whatever was on screen when this one opened - the options screen this was reached from, title
-	 * screen and all - stays there frame after frame beside a black column. So the dirt texture goes
-	 * down over the whole window first, which both wipes that and makes this read as the same kind of
-	 * screen as the one it was opened from.
+	 * What goes behind the panel: in a world, nothing at all (the opaque panel needs no dimming, and
+	 * the world is usually what the setting is being judged against); outside one, the dirt texture
+	 * over the whole window - nothing else repaints the area the panel does not cover, so the
+	 * previous screen would otherwise stay on screen beside it.
 	 */
 	protected void renderBackdrop() {
 		if (this.minecraft != null && this.minecraft.world == null) this.renderBackgroundTexture(0);
@@ -185,12 +160,7 @@ public abstract class ListScreen extends Screen {
 
 	/**
 	 * Whether the panel is centred rather than pinned to the left edge. True exactly when there is no
-	 * world loaded.
-	 *
-	 * <p>Left-bound is a concession to the world behind it: the panel gets out of the way of the terrain
-	 * or the HUD you are looking at while you change a setting. With no world there is nothing behind it
-	 * to get out of the way of - only the dirt background - and a column jammed against one edge of an
-	 * otherwise empty screen is just off-centre, which is not how any other menu in the game is laid out.
+	 * world loaded: left-bound exists only to keep clear of the world behind it.
 	 */
 	protected boolean panelCentered() {
 		return this.minecraft == null || this.minecraft.world == null;
@@ -211,9 +181,7 @@ public abstract class ListScreen extends Screen {
 
 	@Override
 	public void init() {
-		// Held keys repeat: without this, deleting a resource URL in a TextPopup is one keypress per
-		// character, and nudging a HUD element with an arrow key is one pixel per press. Off again in
-		// removed(), matching the convention the multiplayer screens next door already use.
+		// Held keys repeat (deleting text in a TextPopup, nudging a HUD element). Off again in removed().
 		Keyboard.enableRepeatEvents(true);
 		rebuildRows();
 	}
@@ -340,11 +308,8 @@ public abstract class ListScreen extends Screen {
 		renderBackdrop();
 		renderBeforeWidgets(mouseX, mouseY, delta);
 		super.render(mouseX, mouseY, delta);
-		// The panel steps aside entirely while a popup is up. A popup is always about ONE setting, and
-		// most of them - the render scale above all - are judged by looking at the world, not at the
-		// list. Leaving a black column down a third of the screen while you drag a scale slider hides
-		// the only thing you are trying to see. It comes straight back when the popup closes, which is
-		// Escape, Done, or a click outside it.
+		// The panel steps aside entirely while a popup is up: a popup is about ONE setting, and most
+		// (render scale above all) are judged by looking at the world, not at the list.
 		if (listVisible() && popup == null) {
 			layout();
 			renderPanel(mouseX, mouseY);
@@ -360,20 +325,11 @@ public abstract class ListScreen extends Screen {
 	 * Re-lays the screen out when the scaled size has changed underneath it.
 	 *
 	 * <p>{@code Screen.init(minecraft, width, height)} is the only thing that updates {@link #width}/
-	 * {@link #height}, and b1.7.3 only calls it from {@code Minecraft.resize}, which only runs when
-	 * {@code Display.wasResized()} says the WINDOW changed. A mod that changes the framebuffer without
-	 * resizing the window - RetroDragon's render scale does exactly that - moves what
-	 * {@code ScreenScaler} reports while leaving this screen laid out for the old size, and everything
-	 * anchored to the bottom (the chin, Done, Defaults) ends up below the visible area.
-	 *
-	 * <p>Not to be confused with the same symptom on the VANILLA video settings screen, which had a
-	 * different cause entirely - see {@code VideoOptionsScreenRetroDragonMixin}. RGSS and Mipmaps cannot
-	 * trigger this one: RetroDragon's {@code setRgss} is a single volatile store and {@code setMipmap}
-	 * at most re-uploads the terrain atlas; neither touches the display size.
-	 *
-	 * <p>So the size is taken from the same {@code ScreenScaler} the game itself would build, every
-	 * frame, and any disagreement re-inits. It converges after one frame because it is computed from
-	 * the same inputs {@code Minecraft.resize} uses.
+	 * {@link #height}, and b1.7.3 only calls it from {@code Minecraft.resize}, i.e. when the WINDOW
+	 * changed. A mod that changes the framebuffer without resizing the window (RetroDragon's render
+	 * scale) moves what {@code ScreenScaler} reports while this screen stays laid out for the old
+	 * size, pushing everything anchored to the bottom off screen. So the size is taken from a fresh
+	 * {@code ScreenScaler} every frame and any disagreement re-inits; it converges after one frame.
 	 */
 	private void syncToDisplaySize() {
 		if (this.minecraft == null || this.minecraft.options == null) return;
@@ -472,10 +428,8 @@ public abstract class ListScreen extends Screen {
 	/**
 	 * Draws one line of text, scrolling it back and forth when it does not fit.
 	 *
-	 * <p>Cutting a name off with ".." saves the layout and loses the information - "Achievements Done
-	 * Ret.." and "Achievements Done Ren.." are different options that read the same. So an overflowing
-	 * line slides left until its end is visible, holds there, slides back, and holds again; the pauses
-	 * are what make it readable rather than a permanently moving thing the eye cannot settle on.
+	 * <p>Cutting a name off with ".." loses information (two options can read the same), so an
+	 * overflowing line slides left until its end is visible, holds, slides back, and holds again.
 	 *
 	 * <p>Clipping is the same trick the viewport uses: the strips either side are repainted in the row's
 	 * own background colour afterwards. That is why everything sharing the line - the checkbox, the
@@ -490,10 +444,8 @@ public abstract class ListScreen extends Screen {
 			return;
 		}
 
-		// Only the slice that can land INSIDE the panel is drawn. Repainting the strips either side is
-		// what clips this, and a repaint must stop at the panel's own right edge or it would be painting
-		// over the world - so drawing the whole string offset leftwards would leave everything past that
-		// edge on screen with nothing able to cover it.
+		// Only the slice that can land INSIDE the panel is drawn: the clipping repaint must stop at
+		// the panel's right edge (past it is the world), so nothing could cover text drawn beyond it.
 		int offset = marqueeOffset(width - available);
 		int start = 0;
 		int skipped = 0;
@@ -590,15 +542,10 @@ public abstract class ListScreen extends Screen {
 	}
 
 	/**
-	 * The click every vanilla button makes when it is pressed.
-	 *
-	 * <p>Vanilla does not play this from the button: {@code Screen.mouseClicked} plays it itself once a
-	 * {@code ButtonWidget} has claimed the press. Nothing on these screens is a {@code ButtonWidget} -
-	 * rows, footer buttons and everything in a popup are drawn, not widgets - so no press here went
-	 * through the code that makes the sound, and the one mod screen you spend the most time clicking
-	 * around in was the one screen that was silent. Every control that actually does something calls
-	 * this; grabbing a scrollbar or dismissing a popup by clicking outside it does not, matching the
-	 * vanilla rule that the sound means "a control was pressed".
+	 * The click every vanilla button makes when it is pressed. Vanilla plays it from
+	 * {@code Screen.mouseClicked} once a {@code ButtonWidget} claims the press, and nothing on these
+	 * screens is a {@code ButtonWidget}, so every control that actually does something calls this.
+	 * Grabbing a scrollbar or dismissing a popup by clicking outside it does not.
 	 */
 	public void playClick() {
 		if (this.minecraft != null && this.minecraft.soundManager != null) {
@@ -623,10 +570,6 @@ public abstract class ListScreen extends Screen {
 
 	int gWidth(String text) {
 		return this.textRenderer.getWidth(text);
-	}
-
-	TextRenderer font() {
-		return this.textRenderer;
 	}
 
 	int screenWidth() {
@@ -730,32 +673,31 @@ public abstract class ListScreen extends Screen {
 			return;
 		}
 		if (listVisible() && mouseX >= panelLeft && mouseX < panelRight()) {
-			if (clickedPanel(mouseX, mouseY, button)) return;
-			// A click anywhere else on the panel is absorbed rather than falling through to whatever
-			// is behind it - the panel is opaque, so passing a click through it would be a lie.
+			// A click that hits nothing is absorbed too rather than falling through: the panel is opaque.
+			clickedPanel(mouseX, mouseY, button);
 			return;
 		}
 		super.mouseClicked(mouseX, mouseY, button);
 	}
 
-	private boolean clickedPanel(int mouseX, int mouseY, int button) {
+	private void clickedPanel(int mouseX, int mouseY, int button) {
 		if (button == 0) {
 			if (header != null && header.enabled && header.contains(mouseX, mouseY)) {
 				playClick();
 				header.action.run();
-				return true;
+				return;
 			}
 			for (FooterButton footer : footerButtons) {
 				if (footer.enabled && footer.contains(mouseX, mouseY)) {
 					playClick();
 					footer.action.run();
-					return true;
+					return;
 				}
 			}
 			if (scrollbarVisible() && mouseX >= panelRight() - PAD - 1 && mouseY >= listTop && mouseY < listBottom) {
 				scrollbarDragging = true;
 				dragScrollbarTo(mouseY);
-				return true;
+				return;
 			}
 		}
 		int index = rowAt(mouseX, mouseY);
@@ -765,9 +707,7 @@ public abstract class ListScreen extends Screen {
 				playClick();
 				row.click(this, mouseX - panelLeft - PAD, button);
 			}
-			return true;
 		}
-		return false;
 	}
 
 	private void dragScrollbarTo(int mouseY) {
@@ -836,10 +776,8 @@ public abstract class ListScreen extends Screen {
 		 * A second, dimmer line under the label, or null for a single-line row.
 		 *
 		 * <p>This is where every value lives - the current enum choice, the number, the string, and the
-		 * reason an option cannot be changed at all ("handled by unitweaks"). Putting them under the
-		 * label instead of beside it gives both the full width of the panel, which is what stops a long
-		 * option name and a long value from squeezing each other into nothing. Booleans have no
-		 * subLabel: the checkbox is the value.
+		 * reason an option cannot be changed at all ("handled by unitweaks") - so label and value each
+		 * get the panel's full width. Booleans have no subLabel: the checkbox is the value.
 		 */
 		public String subLabel() {
 			return null;
@@ -848,8 +786,7 @@ public abstract class ListScreen extends Screen {
 		/**
 		 * True to mark this row as one whose value belongs to the server rather than to this client, so
 		 * changing it changes the server's settings for everybody. Drawn as a red asterisk at the right
-		 * of the row; the page says what it means once, in its {@link ListScreen#footnote()}, rather
-		 * than on every row that carries one.
+		 * of the row; the page explains it once, in its {@link ListScreen#footnote()}.
 		 */
 		public boolean serverEdit() {
 			return false;

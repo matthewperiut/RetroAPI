@@ -1,6 +1,6 @@
 package com.periut.retrotweaks.feature.scoring.achievement;
 
-import com.periut.retrotweaks.compat.ApiBridge;
+import com.periut.retroapi.achievement.AchievementPage;
 import com.periut.retrotweaks.feature.scoring.Score;
 
 import net.minecraft.achievement.Achievement;
@@ -32,68 +32,59 @@ final class Ways404Achievements {
 	static Achievement break20SugarCanes, break32Cacti, break15Wheat, break3Pumpkins, breakAnObsidianBlock;
 	static Achievement exitTheNether, placeGlowstoneInTheOverworld;
 
-	/** The registered page, kept so {@link ScoreAchievements#applyPageVisibility()} can hide or
-	 *  show it long after registration - the setting is a screen toggle, not a launch flag. */
-	static Object page;
+	/** Kept so {@link ScoreAchievements#applyPageVisibility()} can hide or show it after registration. */
+	static AchievementPage page;
 
 	static void register() {
-		page = ApiBridge.newAchievementPage("retrotweaks", "ways404");
-		if (page == null) return;
+		page = ScoreAchievements.newPage("ways404");
 
-		start = ApiBridge.registerAchievement("retrotweaks", "start_404", "retrotweaks.start_404", 0, 0, Item.BOOK, null);
+		start = ScoreAchievements.register("start_404", 0, 0, Item.BOOK, null);
 
-		craftBowAndArrows = ApiBridge.registerAchievement("retrotweaks", "craft_bow_and_arrows", "retrotweaks.craft_bow_and_arrows", 2, -1, Item.BOW, start);
-		craftBread = ApiBridge.registerAchievement("retrotweaks", "craft_bread", "retrotweaks.craft_bread", 2, -2, Item.BREAD, start);
-		craftJackOLantern = ApiBridge.registerAchievement("retrotweaks", "craft_jack_o_lantern", "retrotweaks.craft_jack_o_lantern", 2, -3, Block.JACK_O_LANTERN, start);
+		craftBowAndArrows = ScoreAchievements.register("craft_bow_and_arrows", 2, -1, Item.BOW, start);
+		craftBread = ScoreAchievements.register("craft_bread", 2, -2, Item.BREAD, start);
+		craftJackOLantern = ScoreAchievements.register("craft_jack_o_lantern", 2, -3, Block.JACK_O_LANTERN, start);
 
-		leatherArmor = ApiBridge.registerAchievement("retrotweaks", "leather_armor", "retrotweaks.leather_armor", 3, 0, Item.LEATHER_CHESTPLATE, start);
-		ironArmor = ApiBridge.registerAchievement("retrotweaks", "iron_armor", "retrotweaks.iron_armor", 3, -1, Item.IRON_CHESTPLATE, start);
-		goldArmor = ApiBridge.registerAchievement("retrotweaks", "gold_armor", "retrotweaks.gold_armor", 3, -2, Item.GOLDEN_CHESTPLATE, start);
-		diamondArmor = ApiBridge.registerAchievement("retrotweaks", "diamond_armor", "retrotweaks.diamond_armor", 3, -3, Item.DIAMOND_CHESTPLATE, start);
+		leatherArmor = ScoreAchievements.register("leather_armor", 3, 0, Item.LEATHER_CHESTPLATE, start);
+		ironArmor = ScoreAchievements.register("iron_armor", 3, -1, Item.IRON_CHESTPLATE, start);
+		goldArmor = ScoreAchievements.register("gold_armor", 3, -2, Item.GOLDEN_CHESTPLATE, start);
+		diamondArmor = ScoreAchievements.register("diamond_armor", 3, -3, Item.DIAMOND_CHESTPLATE, start);
 
-		craftLapisLazuliBlock = ApiBridge.registerAchievement("retrotweaks", "craft_lapis_lazuli_block", "retrotweaks.craft_lapis_lazuli_block", 4, 0, Block.LAPIS_BLOCK, start);
-		craftIronBlock = ApiBridge.registerAchievement("retrotweaks", "craft_iron_block", "retrotweaks.craft_iron_block", 4, -1, Block.IRON_BLOCK, start);
-		craftGoldBlock = ApiBridge.registerAchievement("retrotweaks", "craft_gold_block", "retrotweaks.craft_gold_block", 4, -2, Block.GOLD_BLOCK, start);
-		craftDiamondBlock = ApiBridge.registerAchievement("retrotweaks", "craft_diamond_block", "retrotweaks.craft_diamond_block", 4, -3, Block.DIAMOND_BLOCK, start);
+		craftLapisLazuliBlock = ScoreAchievements.register("craft_lapis_lazuli_block", 4, 0, Block.LAPIS_BLOCK, start);
+		craftIronBlock = ScoreAchievements.register("craft_iron_block", 4, -1, Block.IRON_BLOCK, start);
+		craftGoldBlock = ScoreAchievements.register("craft_gold_block", 4, -2, Block.GOLD_BLOCK, start);
+		craftDiamondBlock = ScoreAchievements.register("craft_diamond_block", 4, -3, Block.DIAMOND_BLOCK, start);
 
-		creeperLapisLazuliBlock = ApiBridge.registerAchievement("retrotweaks", "creeper_lapis_lazuli_block", "retrotweaks.creeper_lapis_lazuli_block", 5, 0, Item.DYE, craftLapisLazuliBlock);
-		creeperIronBlock = ApiBridge.registerAchievement("retrotweaks", "creeper_iron_block", "retrotweaks.creeper_iron_block", 5, -1, Item.IRON_INGOT, craftIronBlock);
-		creeperGoldBlock = ApiBridge.registerAchievement("retrotweaks", "creeper_gold_block", "retrotweaks.creeper_gold_block", 5, -2, Item.GOLD_INGOT, craftGoldBlock);
-		creeperDiamondBlock = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "creeper_diamond_block", "retrotweaks.creeper_diamond_block", 5, -3, Item.DIAMOND, craftDiamondBlock));
+		creeperLapisLazuliBlock = ScoreAchievements.register("creeper_lapis_lazuli_block", 5, 0, Item.DYE, craftLapisLazuliBlock);
+		creeperIronBlock = ScoreAchievements.register("creeper_iron_block", 5, -1, Item.IRON_INGOT, craftIronBlock);
+		creeperGoldBlock = ScoreAchievements.register("creeper_gold_block", 5, -2, Item.GOLD_INGOT, craftGoldBlock);
+		creeperDiamondBlock = ScoreAchievements.register("creeper_diamond_block", 5, -3, Item.DIAMOND, craftDiamondBlock).challenge();
 
-		neverSleep = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "never_sleep", "retrotweaks.never_sleep", 4, 2, Item.BED, start));
-		neverWearArmor = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "never_wear_armor", "retrotweaks.never_wear_armor", 5, 2, Item.CHAIN_CHESTPLATE, start));
+		neverSleep = ScoreAchievements.register("never_sleep", 4, 2, Item.BED, start).challenge();
+		neverWearArmor = ScoreAchievements.register("never_wear_armor", 5, 2, Item.CHAIN_CHESTPLATE, start).challenge();
 
-		zombieKilled = ApiBridge.registerAchievement("retrotweaks", "zombie_killed", "retrotweaks.zombie_killed", 2, 2, Item.FEATHER, start);
-		skeletonKilled = ApiBridge.registerAchievement("retrotweaks", "skeleton_killed", "retrotweaks.skeleton_killed", 1, 2, Item.BONE, start);
-		spiderKilled = ApiBridge.registerAchievement("retrotweaks", "spider_killed", "retrotweaks.spider_killed", 0, 2, Item.STRING, start);
-		creeperKilled = ApiBridge.registerAchievement("retrotweaks", "creeper_killed", "retrotweaks.creeper_killed", -1, 2, Item.GUNPOWDER, start);
-		zombiePigmanKilled = ApiBridge.registerAchievement("retrotweaks", "zombie_pigman_killed", "retrotweaks.zombie_pigman_killed", -2, 2, Item.COOKED_PORKCHOP, start);
-		ghastKilled = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "ghast_killed", "retrotweaks.ghast_killed", -3, 2, Item.SNOWBALL, start));
+		zombieKilled = ScoreAchievements.register("zombie_killed", 2, 2, Item.FEATHER, start);
+		skeletonKilled = ScoreAchievements.register("skeleton_killed", 1, 2, Item.BONE, start);
+		spiderKilled = ScoreAchievements.register("spider_killed", 0, 2, Item.STRING, start);
+		creeperKilled = ScoreAchievements.register("creeper_killed", -1, 2, Item.GUNPOWDER, start);
+		zombiePigmanKilled = ScoreAchievements.register("zombie_pigman_killed", -2, 2, Item.COOKED_PORKCHOP, start);
+		ghastKilled = ScoreAchievements.register("ghast_killed", -3, 2, Item.SNOWBALL, start).challenge();
 
-		place8TypesOfWool = ApiBridge.registerAchievement("retrotweaks", "place_8_types_of_wool", "retrotweaks.place_8_types_of_wool", 0, -2, Block.WOOL, start);
-		placeAllTypesOfWool = ApiBridge.registerAchievement("retrotweaks", "place_all_types_of_wool", "retrotweaks.place_all_types_of_wool", -1, -2, Block.ROSE, start);
-		place32Glass = ApiBridge.registerAchievement("retrotweaks", "place_32_glass", "retrotweaks.place_32_glass", 0, -3, Block.GLASS, start);
-		place20Bricks = ApiBridge.registerAchievement("retrotweaks", "place_20_bricks", "retrotweaks.place_20_bricks", -1, -3, Block.BRICKS, start);
-		placeACrashSlab = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "place_a_crash_slab", "retrotweaks.place_a_crash_slab", -2, -3, Block.SLAB, start));
+		place8TypesOfWool = ScoreAchievements.register("place_8_types_of_wool", 0, -2, Block.WOOL, start);
+		placeAllTypesOfWool = ScoreAchievements.register("place_all_types_of_wool", -1, -2, Block.ROSE, start);
+		place32Glass = ScoreAchievements.register("place_32_glass", 0, -3, Block.GLASS, start);
+		place20Bricks = ScoreAchievements.register("place_20_bricks", -1, -3, Block.BRICKS, start);
+		placeACrashSlab = ScoreAchievements.register("place_a_crash_slab", -2, -3, Block.SLAB, start).challenge();
 
-		break20SugarCanes = ApiBridge.registerAchievement("retrotweaks", "break_20_sugar_canes", "retrotweaks.break_20_sugar_canes", -2, 0, Item.SUGAR_CANE, start);
-		break32Cacti = ApiBridge.registerAchievement("retrotweaks", "break_32_cacti", "retrotweaks.break_32_cacti", -2, -1, Block.CACTUS, start);
-		break15Wheat = ApiBridge.registerAchievement("retrotweaks", "break_15_wheat", "retrotweaks.break_15_wheat", -2, -2, Item.WHEAT, start);
-		break3Pumpkins = ApiBridge.registerAchievement("retrotweaks", "break_3_pumpkins", "retrotweaks.break_3_pumpkins", -3, 0, Block.PUMPKIN, start);
-		breakAnObsidianBlock = ApiBridge.registerAchievement("retrotweaks", "break_an_obsidian_block", "retrotweaks.break_an_obsidian_block", -3, -1, Block.OBSIDIAN, start);
+		break20SugarCanes = ScoreAchievements.register("break_20_sugar_canes", -2, 0, Item.SUGAR_CANE, start);
+		break32Cacti = ScoreAchievements.register("break_32_cacti", -2, -1, Block.CACTUS, start);
+		break15Wheat = ScoreAchievements.register("break_15_wheat", -2, -2, Item.WHEAT, start);
+		break3Pumpkins = ScoreAchievements.register("break_3_pumpkins", -3, 0, Block.PUMPKIN, start);
+		breakAnObsidianBlock = ScoreAchievements.register("break_an_obsidian_block", -3, -1, Block.OBSIDIAN, start);
 
-		exitTheNether = ApiBridge.registerAchievement("retrotweaks", "exit_the_nether", "retrotweaks.exit_the_nether", -3, -2, Block.NETHER_PORTAL, breakAnObsidianBlock);
-		placeGlowstoneInTheOverworld = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "place_glowstone_in_the_overworld", "retrotweaks.place_glowstone_in_the_overworld", -3, -3, Block.GLOWSTONE, exitTheNether));
+		exitTheNether = ScoreAchievements.register("exit_the_nether", -3, -2, Block.NETHER_PORTAL, breakAnObsidianBlock);
+		placeGlowstoneInTheOverworld = ScoreAchievements.register("place_glowstone_in_the_overworld", -3, -3, Block.GLOWSTONE, exitTheNether).challenge();
 
-		java.util.List<Achievement> present = new java.util.ArrayList<>();
-		for (Achievement a : new Achievement[]{
+		page.addAchievements(
 				start, craftBowAndArrows, craftBread, craftJackOLantern,
 				leatherArmor, ironArmor, goldArmor, diamondArmor,
 				craftLapisLazuliBlock, craftIronBlock, craftGoldBlock, craftDiamondBlock,
@@ -102,10 +93,7 @@ final class Ways404Achievements {
 				zombieKilled, skeletonKilled, spiderKilled, creeperKilled, zombiePigmanKilled, ghastKilled,
 				place8TypesOfWool, placeAllTypesOfWool, place32Glass, place20Bricks, placeACrashSlab,
 				break20SugarCanes, break32Cacti, break15Wheat, break3Pumpkins, breakAnObsidianBlock,
-				exitTheNether, placeGlowstoneInTheOverworld }) {
-			if (a != null) present.add(a);
-		}
-		ApiBridge.addAchievementsToPage(page, present.toArray(new Achievement[0]));
+				exitTheNether, placeGlowstoneInTheOverworld);
 	}
 
 	/** Mirrors WhatAreYouScoring's {@code Ways404Achievements.updateAchievementCounts()}. */

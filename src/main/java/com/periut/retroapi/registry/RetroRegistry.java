@@ -15,11 +15,8 @@ public class RetroRegistry {
 	private static final List<EntityRegistration> ENTITIES = new ArrayList<>();
 
 	/**
-	 * Blocks and items together, in the order they were registered.
-	 *
-	 * <p>The two lists above answer "what blocks are there"; this answers "what did this mod add, and
-	 * in what order" - which is what an automatic creative tab lists, and neither list alone can say,
-	 * because a mod that registers a block, an item and another block interleaves them.
+	 * Blocks and items together, interleaved in the order they were registered (what an automatic
+	 * creative tab lists).
 	 */
 	private static final List<Object> REGISTRATION_ORDER = new ArrayList<>();
 

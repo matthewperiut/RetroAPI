@@ -26,11 +26,9 @@ public class AlphaWorldStorageMixin {
 
 		File worldDir = ((WorldStorageAccessor) (Object) this).retroapi$getDir();
 
-		// Both worlds get a sidecar. Under StationAPI it holds no block IDS - those are StationAPI's, in
-		// its own chunk sections - but everything else a position carries still has nowhere else to live:
-		// RetroBlockData, the state bits above the vanilla nibble, cubic biome cells. Leaving the sidecar
-		// unopened there meant all of it was written nowhere and read back as absent, so a clad block came
-		// back from a rejoin wearing nothing.
+		// The sidecar is opened under StationAPI too. It holds no block IDS there (those are in
+		// StationAPI's own chunk sections), but RetroBlockData, the state bits above the vanilla nibble
+		// and cubic biome cells have nowhere else to live.
 		SidecarManager.setWorldDir(worldDir);
 
 		if (FabricLoader.getInstance().isModLoaded("stationapi")) {

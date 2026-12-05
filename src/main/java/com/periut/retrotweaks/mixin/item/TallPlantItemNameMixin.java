@@ -15,20 +15,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Names the three tall-plant variants apart: Dead Shrub, Short Grass and Fern.
  *
- * <p>{@code BlockItem.getTranslationKey(ItemStack)} ignores the stack entirely and answers the block's
- * single name, so all three metas of block 31 share one label. Varying the key by damage is vanilla's
- * own mechanism for exactly this - it is how wool, dye and saplings get a name per colour or species -
- * so no new item, no registry entry and no model is involved. It only became possible once
- * {@code TallPlantBlockMixin.getDroppedItemMeta} stopped flattening every sheared plant to meta 0.
+ * <p>{@code BlockItem.getTranslationKey(ItemStack)} ignores the stack, so all three metas of block 31
+ * share one label; varying the key by damage is how vanilla names wool, dye and saplings.
  *
- * <p>"Dead Shrub" rather than "Dead Bush" for meta 0: block 32 is a separate block that draws with the
- * same sprite and is already called Dead Bush, and two identical labels on two different blocks is a
- * worse answer than the one RetroTweaks' own options already use ("Hide Dead Shrubs").
+ * <p>"Dead Shrub" rather than "Dead Bush" for meta 0: block 32 is a separate block already called
+ * Dead Bush.
  *
- * <p>The key it returns always resolves, on every setup - {@link
- * com.periut.retrotweaks.mixin.client.TallPlantNameShimMixin} answers it when no lang loader
- * has - so unlike an earlier version of this file there is nothing to fall back to and no need to
- * probe the translation table first.
+ * <p>The returned key always resolves: {@link
+ * com.periut.retrotweaks.mixin.client.TallPlantNameShimMixin} answers it when no lang loader has.
  */
 @Mixin(BlockItem.class)
 public class TallPlantItemNameMixin {

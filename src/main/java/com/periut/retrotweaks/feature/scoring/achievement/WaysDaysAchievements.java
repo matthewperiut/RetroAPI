@@ -1,6 +1,6 @@
 package com.periut.retrotweaks.feature.scoring.achievement;
 
-import com.periut.retrotweaks.compat.ApiBridge;
+import com.periut.retroapi.achievement.AchievementPage;
 import com.periut.retrotweaks.feature.scoring.Score;
 import com.periut.retrotweaks.mixin.client.MinecraftAccessor;
 
@@ -33,35 +33,21 @@ final class WaysDaysAchievements {
 	static Achievement real10Days;
 	static Achievement real100Days;
 
-	/** The registered page, kept so {@link ScoreAchievements#applyPageVisibility()} can hide or
-	 *  show it long after registration - the setting is a screen toggle, not a launch flag. */
-	static Object page;
+	/** Kept so {@link ScoreAchievements#applyPageVisibility()} can hide or show it after registration. */
+	static AchievementPage page;
 
 	static void register() {
-		page = ApiBridge.newAchievementPage("retrotweaks", "waysdays");
-		if (page == null) return;
+		page = ScoreAchievements.newPage("waysdays");
 
-		start = ApiBridge.registerAchievement("retrotweaks", "start_days", "retrotweaks.start_days",
-			0, 0, Item.BOOK, null);
-		minecraftDay = ApiBridge.registerAchievement("retrotweaks", "minecraft_day", "retrotweaks.minecraft_day",
-			0, 2, Item.IRON_INGOT, start);
-		minecraft100Days = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "minecraft_100_days", "retrotweaks.minecraft_100_days", -2, 2, Item.GOLD_INGOT, minecraftDay));
-		minecraftYear = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "minecraft_year", "retrotweaks.minecraft_year", -2, 0, Item.DIAMOND, minecraft100Days));
-		realDay = ApiBridge.registerAchievement("retrotweaks", "real_day", "retrotweaks.real_day",
-			0, -2, Block.IRON_BLOCK, start);
-		real10Days = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "real_10_days", "retrotweaks.real_10_days", 2, -2, Block.GOLD_BLOCK, realDay));
-		real100Days = ScoreAchievements.challenge(ApiBridge.registerAchievement(
-			"retrotweaks", "real_100_days", "retrotweaks.real_100_days", 2, 0, Block.DIAMOND_BLOCK, real10Days));
+		start = ScoreAchievements.register("start_days", 0, 0, Item.BOOK, null);
+		minecraftDay = ScoreAchievements.register("minecraft_day", 0, 2, Item.IRON_INGOT, start);
+		minecraft100Days = ScoreAchievements.register("minecraft_100_days", -2, 2, Item.GOLD_INGOT, minecraftDay).challenge();
+		minecraftYear = ScoreAchievements.register("minecraft_year", -2, 0, Item.DIAMOND, minecraft100Days).challenge();
+		realDay = ScoreAchievements.register("real_day", 0, -2, Block.IRON_BLOCK, start);
+		real10Days = ScoreAchievements.register("real_10_days", 2, -2, Block.GOLD_BLOCK, realDay).challenge();
+		real100Days = ScoreAchievements.register("real_100_days", 2, 0, Block.DIAMOND_BLOCK, real10Days).challenge();
 
-		java.util.List<Achievement> present = new java.util.ArrayList<>();
-		for (Achievement a : new Achievement[]{
-				start, minecraftDay, minecraft100Days, minecraftYear, realDay, real10Days, real100Days }) {
-			if (a != null) present.add(a);
-		}
-		ApiBridge.addAchievementsToPage(page, present.toArray(new Achievement[0]));
+		page.addAchievements(start, minecraftDay, minecraft100Days, minecraftYear, realDay, real10Days, real100Days);
 	}
 
 	/** Mirrors WhatAreYouScoring's {@code WaysDaysAchievements.updateAchievementCounts()}. */

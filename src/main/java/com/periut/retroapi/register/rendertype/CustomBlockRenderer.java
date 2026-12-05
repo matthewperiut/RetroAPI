@@ -9,8 +9,8 @@ package com.periut.retroapi.register.rendertype;
  * Example:
  * <pre>
  * RenderType.register(NamespacedIdentifiers.from("mymod", "slab"), ctx -> {
- *     ctx.getBlock().setShape(0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 1.0F);
- *     Tesselator t = ctx.tesselator();
+ *     ctx.getBlock().setBoundingBox(0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 1.0F);
+ *     Tessellator t = ctx.tesselator();
  *     float brightness = ctx.getBrightness();
  *     t.color(brightness, brightness, brightness);
  *

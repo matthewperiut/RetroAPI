@@ -16,14 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Singleplayer half of {@link com.periut.retroapi.register.block.event.BlockUseCallback}.
  *
  * <p>This base class IS the singleplayer path: SingleplayerInteractionManager does not override
- * interactBlock, while MultiplayerInteractionManager does - which is why the hook goes here and not on
- * the subclass. In multiplayer the dedicated server decides and its own copy of this hook fires there, so
- * a listener runs once per click either way.
+ * interactBlock, while MultiplayerInteractionManager does. In multiplayer the server's own copy of
+ * this hook fires instead, so a listener runs once per click either way.
  *
- * <p>Deliberately its own mixin rather than a method on {@code ClientPlayerInteractionManagerMixin},
- * which targets the same class: that one is disabled under StationAPI (its {@code @ModifyConstant} would
- * collide with StationAPI's identical break-packing widening) and this {@code @Inject} composes fine, so
- * sharing a class would have silently killed the event for every StationAPI user.
+ * <p>Deliberately not a method on {@code ClientPlayerInteractionManagerMixin} (same target): that
+ * class is disabled under StationAPI, which would silently kill the event there.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(InteractionManager.class)

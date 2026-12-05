@@ -16,15 +16,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * How fast a disguised block gives way: the worn block's speed, not the frame's. See
  * {@link com.periut.retroapi.register.block.RetroBlockDisguise}.
  *
- * <p>{@code getHardness(PlayerEntity)} returns the fraction of the block broken this tick, and it folds
- * together the block's own hardness and how well the held tool bites it. Asking the worn block instead of
- * the frame gets both at once: a frame clad in stone takes as long as stone and rewards a pickaxe for it,
- * and one clad in wool comes apart as fast as wool.
+ * <p>{@code getHardness(PlayerEntity)} returns the fraction broken this tick, folding together the
+ * block's hardness and how well the held tool bites it, so asking the worn block gets both at once.
  *
- * <p>Its own class, separate from the sound hook in the same method, because StationAPI replaces this call
- * and not that one, so the two have to be switchable independently. It is disabled under StationAPI by
- * {@code RetroAPIMixinPlugin} rather than made optional: an optional injection that silently stops
- * applying is how the break sound went unnoticed for a whole release.
+ * <p>Its own class, separate from the sound hook in the same method, because StationAPI replaces
+ * this call and not that one. It is disabled under StationAPI by {@code RetroAPIMixinPlugin} rather
+ * than made optional, so it can never silently stop applying.
  */
 @Mixin(MultiplayerInteractionManager.class)
 @Environment(EnvType.CLIENT)

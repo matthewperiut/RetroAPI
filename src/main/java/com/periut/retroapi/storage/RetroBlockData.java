@@ -1,6 +1,5 @@
 package com.periut.retroapi.storage;
 
-
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
@@ -15,21 +14,17 @@ import java.util.Map;
  * {@link RetroBlockDataType}, persisted in the region sidecar, carried on the chunk packet, and pushed
  * to clients when it changes.
  *
- * <p>This is the third and last storage tier RetroAPI offers a block, and it exists because the first
- * two run out:
+ * <p>The third storage tier RetroAPI offers a block, for when the first two run out:
  *
  * <ul>
- *   <li><b>State</b> ({@link com.periut.retroapi.state.RetroStates}) is 12 bits, total, for every
- *       property a block has. That is the right home for a stair's facing and half - and it cannot also
- *       hold "which block is this stair pretending to be", because a block reference alone needs 16.</li>
- *   <li><b>A block entity</b> holds anything, but b1.7.3 walks every loaded block entity every tick and
- *       range-checks it against the chunk map before calling {@code tick()}. That is fine for the dozens
- *       of chests a world has and ruinous for the tens of thousands of blocks a decoration mod places:
- *       the cost is paid per block per tick, forever, for data that changes when a player right-clicks.</li>
+ *   <li><b>State</b> ({@link com.periut.retroapi.state.RetroStates}) is 12 bits total - too few to
+ *       also hold e.g. a block reference, which alone needs 16.</li>
+ *   <li><b>A block entity</b> holds anything, but b1.7.3 walks every loaded block entity every tick,
+ *       which is ruinous for the tens of thousands of blocks a decoration mod places.</li>
  * </ul>
  *
- * <p>So: sparse maps on the chunk, one entry per position that actually carries data, no per-tick cost
- * at all, and the same save/sync plumbing the extended block ids already ride.
+ * <p>So: sparse maps on the chunk, one entry per position that actually carries data, no per-tick cost,
+ * and the same save/sync plumbing the extended block ids ride.
  *
  * <pre>{@code
  * // once, at registration time (both sides)
@@ -189,10 +184,9 @@ public final class RetroBlockData {
 	 * <p>Only a change of block <em>id</em> counts. Metadata and state changes (a door opening, a crop
 	 * growing) keep their data.
 	 *
-	 * <p>Beta writes blocks through {@code Chunk.setBlock} and StationAPI through
-	 * {@code FlattenedChunk.setBlockState}, which does not call it. Both routes end up here, because a
-	 * position that keeps its old data is not a cosmetic bug: place a plain block where a clad one was and
-	 * it comes up wearing the dead block's cladding.
+	 * <p>Both write routes must end up here - beta's {@code Chunk.setBlock} and StationAPI's
+	 * {@code FlattenedChunk.setBlockState} (which does not call the former) - or a block placed where a
+	 * clad one was comes up wearing the dead block's cladding.
 	 *
 	 * @param localX chunk-local x (0-15), {@code localZ} likewise
 	 */
@@ -204,9 +198,8 @@ public final class RetroBlockData {
 		if (chunk.getBlockId(localX, y, localZ) == newBlockId) {
 			return;
 		}
-		// The block's break sound and its cloud of debris are produced by a world event that arrives
-		// after this point, when there is nothing left at the position to ask. Write down what it was
-		// wearing while it is still here. See RetroDisguises.
+		// The break sound and particles come from a world event that arrives after the block is gone;
+		// record what it was wearing while it is still here. See RetroDisguises.
 		if (chunk.world != null) {
 			com.periut.retroapi.register.block.RetroDisguises.remember(chunk.world,
 				chunk.x * 16 + localX, y, chunk.z * 16 + localZ);
@@ -215,9 +208,8 @@ public final class RetroBlockData {
 	}
 
 	private static ChunkExtendedBlocks extendedAt(BlockView view, int x, int z) {
-		// Chunk rendering hands the renderer a WorldRegion wrapper rather than the World, and a
-		// block's own renderer is exactly the caller that needs this data - unwrap so reads keep
-		// working there (see RetroStates, which unwraps for the same reason).
+		// Chunk rendering hands the renderer a WorldRegion wrapper rather than the World; unwrap so
+		// reads keep working there (as RetroStates does).
 		World world = com.periut.retroapi.world.RetroWorlds.unwrap(view);
 		if (world == null) {
 			return null;

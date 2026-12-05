@@ -1,6 +1,5 @@
 package com.periut.retroapi.commands.util;
 
-import com.periut.retroapi.commands.RetroCommands;
 import com.periut.retroapi.commands.RetroCommandsNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.player.PlayerEntity;
@@ -46,18 +45,6 @@ public class ServerUtil {
         if (player == null) return;
         ServerPlayNetworking.send(player, RetroCommandsNetworking.OP_CHANNEL, buffer -> {
             buffer.writeBoolean(isOp(playerName));
-        });
-    }
-
-    public static void informPlayerDisabledCommands(String playerName) {
-        ServerPlayerEntity player = getConnectionManager().getPlayer(playerName);
-        if (player == null) return;
-        ServerPlayNetworking.send(player, RetroCommandsNetworking.DISABLED_CHANNEL, buffer -> {
-            if (!RetroCommands.cryConfig) {
-                buffer.writeString("");
-            } else {
-                buffer.writeString(String.join(",", RetroCommands.disabled_commands));
-            }
         });
     }
 }

@@ -32,7 +32,6 @@ public record VoxelBox(double minX, double minY, double minZ, double maxX, doubl
 	}
 
 	public VoxelBox add(VoxelBox other) {
-		return new VoxelBox(this.minX + other.minX, this.minY + other.minY, this.minZ + other.minZ,
-			this.maxX + other.maxX, this.maxY + other.maxY, this.maxZ + other.maxZ);
+		return add(other.minX, other.minY, other.minZ, other.maxX, other.maxY, other.maxZ);
 	}
 }

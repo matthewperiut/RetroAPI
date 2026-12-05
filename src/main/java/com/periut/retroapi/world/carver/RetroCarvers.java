@@ -12,14 +12,8 @@ import java.util.Map;
 /**
  * Terrain carving you can register, and vanilla terrain carving you can turn off.
  *
- * <p>In beta, caves are welded into the chunk generators: each of the three constructs its own
- * {@code CaveCarver} in its constructor and calls it from {@code getChunk}, with no registry, no event
- * and no switch. A mod that wanted different caves had two options, both bad - mixin every generator, or
- * carve afterwards through {@code world.setBlock} and pay lighting and re-render costs for every block
- * of every cave in the world.
- *
- * <p>This hooks {@code Carver.carve}, the one method every generator funnels through, and gives both
- * halves of what a cave mod actually needs:
+ * <p>In beta, caves are welded into the chunk generators, with no registry, event or switch. This hooks
+ * {@code Carver.carve}, the one method every generator funnels through:
  *
  * <pre>{@code
  * // in your `retroapi` entrypoint
@@ -47,15 +41,8 @@ public final class RetroCarvers {
 
 	private RetroCarvers() {}
 
-	private static final class Registered {
-		final RetroCarver carver;
-		final Integer dimensionId;
-
-		Registered(RetroCarver carver, Integer dimensionId) {
-			this.carver = carver;
-			this.dimensionId = dimensionId;
-		}
-
+	/** {@code dimensionId} null means every dimension. */
+	private record Registered(RetroCarver carver, Integer dimensionId) {
 		boolean appliesTo(World world) {
 			return dimensionId == null || world.dimension.id == dimensionId;
 		}

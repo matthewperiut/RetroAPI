@@ -1,21 +1,22 @@
 package com.periut.retroapi.world.feature;
 
 import com.periut.retroapi.RetroAPI;
+import com.periut.retroapi.state.RetroBlockState;
+import com.periut.retroapi.state.RetroStates;
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
 /**
  * World-generation features you can register instead of mixin into a chunk generator.
  *
- * <p>In beta, what generates in a chunk is a hardcoded list inside each generator's {@code decorate},
- * with ore veins created as {@code new OreFeature(id, size)} and their height bands written as literals.
- * Adding anything - even one ore - meant mixin-ing vanilla generation. This registry hooks decoration
- * once, for every dimension and every generator (including custom ones), and runs whatever mods put in
- * it, after vanilla's own decoration for that chunk.
+ * <p>In beta, what generates in a chunk is a hardcoded list inside each generator's {@code decorate}.
+ * This registry hooks decoration once, for every dimension and every generator (including custom
+ * ones), and runs whatever mods put in it, after vanilla's own decoration for that chunk.
  *
  * <pre>
  * // in your `retroapi` entrypoint
@@ -71,7 +72,7 @@ public final class RetroFeatures {
 
 	/** Every registered feature, in registration order. */
 	public static List<RetroPlacedFeature> getAll() {
-		return java.util.Collections.unmodifiableList(FEATURES);
+		return Collections.unmodifiableList(FEATURES);
 	}
 
 	// --- generation -------------------------------------------------------------------------------
@@ -130,8 +131,8 @@ public final class RetroFeatures {
 	 * </pre>
 	 */
 	public static void setBlock(World world, int x, int y, int z,
-			com.periut.retroapi.state.RetroBlockState state) {
-		com.periut.retroapi.state.RetroStates.placeWithoutNotifyingNeighbors(world, x, y, z, state);
+			RetroBlockState state) {
+		RetroStates.placeWithoutNotifyingNeighbors(world, x, y, z, state);
 	}
 
 	/** The topmost solid block Y at a column, for surface-placed features. */

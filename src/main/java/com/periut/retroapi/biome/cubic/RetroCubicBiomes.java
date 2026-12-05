@@ -3,6 +3,8 @@ package com.periut.retroapi.biome.cubic;
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
 import com.periut.retroapi.storage.ExtendedBlocksAccess;
 import com.periut.retroapi.world.RetroWorlds;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
@@ -10,36 +12,28 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * Biomes on a <b>cubic grid</b>, stored with the world rather than derived from the surface.
  *
- * <p>Beta has exactly one notion of "where am I": {@code Biome.getBiome(temperature, rainfall)}, a pure
- * function of two 2D noises. Everything at a given X/Z is in the same biome from bedrock to sky, and the
- * answer is recomputed from the seed every time rather than stored. That is fine for a surface, and it
- * cannot express a cave: a mushroom cavern under a desert is not a property of the desert, two caverns
- * a hundred blocks apart vertically are not the same place, and a cavern a player has walked through has
- * an identity that must survive being unloaded.
+ * <p>Beta's {@code Biome.getBiome(temperature, rainfall)} is a pure function of two 2D noises: one
+ * biome per X/Z column, recomputed from the seed. That cannot express a cave biome, so this is a sparse
+ * grid of 16x16x16 cells, each either <b>unassigned</b> or holding a {@link RetroCubicBiome}, written
+ * into RetroAPI's sidecar and synced to clients.
  *
- * <p>So this is the other thing: a sparse grid of 16x16x16 cells, each either <b>unassigned</b> or
- * holding a {@link RetroCubicBiome}, written into RetroAPI's sidecar and synced to clients.
- *
- * <h2>Unassigned is the default, and it costs nothing</h2>
- * Every cell starts with no value. {@link #get} returns {@code null} there - not a fallback biome, not
- * a "plains" - because "this volume has no cave biome" is the correct answer for the overwhelming
- * majority of the world, and code that has to distinguish "unassigned" from "assigned to the default"
- * cannot if the API lies about it. A chunk whose cells are all unassigned has <b>no cbio section written
- * at all</b>, so its sidecar file is byte-identical to one from a world that never had this API.
+ * <h2>Unassigned is the default</h2>
+ * {@link #get} returns {@code null} for an unassigned cell, never a fallback biome. A chunk whose cells
+ * are all unassigned has <b>no cbio section written at all</b>, so its sidecar file is byte-identical
+ * to one from a world that never had this API.
  *
  * <h2>Cells</h2>
- * A chunk is 16 wide and 16 deep, so a 16-cube cell is addressed by its vertical index alone
+ * A chunk is 16 wide and 16 deep, so a cell is addressed by its vertical index alone
  * ({@code cellY = y >> 4}, negative below y0 when
- * {@link com.periut.retroapi.world.height.RetroWorldHeight} extends the world downward). Cell
- * granularity is coarse on purpose. Blocky boundaries are not solved by smaller cells - they are solved
- * by assigning from noise whose features are hundreds of blocks across, so that neighbouring cells
- * almost always agree and a boundary is rare enough for an irregular cave wall to hide.
+ * {@link com.periut.retroapi.world.height.RetroWorldHeight} extends the world downward). To avoid
+ * blocky boundaries, assign from noise whose features are hundreds of blocks across.
  *
  * <pre>{@code
  * // once, in common init on both sides
@@ -54,10 +48,9 @@ import java.util.Map;
  * }</pre>
  *
  * <h2>Sides</h2>
- * Register on both sides (a static field in common init is enough - registration touches no world
- * state). Writes want a server-side or singleplayer world and are pushed to the clients that can see
- * them; reads work anywhere, including from the chunk-render thread's {@code WorldRegion} view, because
- * fog and ambience are exactly the callers that need this.
+ * Register on both sides (a static field in common init is enough). Writes want a server-side or
+ * singleplayer world and are pushed to the clients that can see them; reads work anywhere, including
+ * from the chunk-render thread's {@code WorldRegion} view.
  */
 public final class RetroCubicBiomes {
 
@@ -103,7 +96,7 @@ public final class RetroCubicBiomes {
 
 	/** Every registered cubic biome, in registration order. */
 	public static Collection<RetroCubicBiome> all() {
-		return java.util.Collections.unmodifiableCollection(BY_ID.values());
+		return Collections.unmodifiableCollection(BY_ID.values());
 	}
 
 	/** Convenience for mods that want their own namespace shorthand. */
@@ -178,7 +171,7 @@ public final class RetroCubicBiomes {
 		chunk.dirty = true;
 
 		if (!world.isRemote
-			&& net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER) {
+			&& FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
 			CubicBiomeSyncServer.sendCell(world, chunkX, cellY, chunkZ, biome);
 		}
 	}
@@ -216,9 +209,7 @@ public final class RetroCubicBiomes {
 	}
 
 	private static ChunkExtendedBlocks extendedAt(BlockView view, int x, int z) {
-		// Chunk rendering hands the renderer a WorldRegion wrapper rather than the World, and ambience
-		// is exactly the caller that reads from there - unwrap so those reads keep working (the same
-		// reason RetroStates and RetroBlockData unwrap).
+		// Chunk rendering reads through a WorldRegion wrapper rather than the World; unwrap it.
 		World world = RetroWorlds.unwrap(view);
 		if (world == null) {
 			return null;

@@ -25,15 +25,10 @@ public final class SoundChannelAccess {
 	}
 
 	public static CustomSoundMap get(RetroSounds.SoundChannel channel) {
-		switch (channel) {
-			case SOUND:
-				return sound;
-			case STREAMING:
-				return streaming;
-			case MUSIC:
-				return music;
-			default:
-				return null;
-		}
+		return switch (channel) {
+			case SOUND -> sound;
+			case STREAMING -> streaming;
+			case MUSIC -> music;
+		};
 	}
 }

@@ -62,20 +62,16 @@ public abstract class MinecraftServerMixin {
 			ServerWorld world = new ReadOnlyServerWorld(self, storage, worldDir, serialId, seed, this.worlds[0]);
 			world.addEventListener(new ServerWorldEventListener(self, world));
 			// Mirror the REST of vanilla's per-world setup too - loadWorld only applies these to
-			// the length-2 array, so without them a modded dimension runs at difficulty 0 forever:
-			// hostile AI gated on difficulty (e.g. ranged attacks checking `difficulty != 0`)
-			// silently never fires, and natural monster spawning stays off.
+			// the length-2 array, so without them a modded dimension runs at difficulty 0 forever
+			// (no difficulty-gated hostile AI, no natural monster spawning).
 			world.difficulty = self.properties.getProperty("spawn-monsters", true) ? 1 : 0;
 			world.allowSpawning(self.properties.getProperty("spawn-monsters", true), self.spawnAnimals);
 			retroapi$moddedWorlds.put(serialId, world);
 			retroapi$moddedTrackers.put(serialId, new EntityTracker(self, serialId));
 
-			// Preload the spawn region EXACTLY like vanilla's loadWorld does for the overworld/nether -
-			// which is precisely what StationAPI inherits for free by resizing the worlds array so the
-			// vanilla spawn-prep loop iterates the modded worlds too. Mirrors that loop byte-for-byte:
+			// Preload the spawn region EXACTLY like vanilla's loadWorld does for the overworld/nether:
 			// getSpawnPos-centered, reach 196 in steps of 16, with the lighting-update drain, abortable
-			// via `running`. So a modded dimension generates + persists its start region at startup,
-			// visible in the log and as DIM<serialId>/region/*.mcr files.
+			// via `running`.
 			RETRO_LOGGER.info("Preparing start region for modded dimension {} (serial id {})", reg.getId(), serialId);
 			Vec3i spawn = world.getSpawnPos();
 			long lastLog = System.currentTimeMillis();
@@ -99,14 +95,9 @@ public abstract class MinecraftServerMixin {
 
 	/**
 	 * Drive the modded worlds + entity trackers every server tick. Vanilla's {@code tick()} only
-	 * iterates the fixed length-2 {@code worlds}/{@code entityTrackers} arrays (overworld + nether),
-	 * so the side-mapped modded dimensions (created above) were never ticked: entities in them - the
-	 * player included - never ran {@code tickEntities()}, so {@code playerTick} never fired (no
-	 * inventory/container resync, frozen item entities, no portal cooldown), and the modded
-	 * {@link EntityTracker} never sent spawn/move/destroy packets (disconnected players left as
-	 * un-despawned clones, dropped items/mobs invisible). Mirror vanilla's per-world tick body
-	 * verbatim for each modded world, then tick the modded trackers - the exact work the vanilla
-	 * loops do for the two hardcoded dimensions. Disabled under StationAPI.
+	 * iterates the fixed length-2 {@code worlds}/{@code entityTrackers} arrays, so side-mapped
+	 * state must be driven by hand: mirror vanilla's per-world tick body for each modded world,
+	 * then tick the modded trackers. Disabled under StationAPI.
 	 */
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void retroapi$tickModdedWorlds(CallbackInfo ci) {
@@ -125,20 +116,15 @@ public abstract class MinecraftServerMixin {
 	}
 
 	/**
-	 * Save the side-mapped modded worlds whenever vanilla saves the overworld/nether. Vanilla's
-	 * {@code saveWorlds()} only iterates the fixed length-2 {@code worlds[]} array, so the modded
-	 * dimensions (created + ticked above) were never persisted: their chunk changes - placed blocks,
-	 * block entities, entities, and the RetroAPI {@code retroapi/DIM<n>/} sidecars they drive - were
-	 * silently dropped on autosave and shutdown. Mirror the tick driver: drive their save manually too.
-	 * (Same lesson as the tick fix: side-mapped state must be driven by hand - vanilla's loops only see
-	 * the arrays.) Disabled under StationAPI.
+	 * Save the side-mapped modded worlds whenever vanilla saves the overworld/nether: vanilla's
+	 * {@code saveWorlds()} only iterates the fixed length-2 {@code worlds[]} array, so without this
+	 * their chunks (and the RetroAPI sidecars) are never persisted. Disabled under StationAPI.
 	 */
 	@Inject(method = "saveWorlds", at = @At("TAIL"))
 	private void retroapi$saveModdedWorlds(CallbackInfo ci) {
 		for (ServerWorld world : retroapi$moddedWorlds.values()) {
-			// Mirror vanilla's per-world save exactly: saveWithLoadingDisplay persists the CHUNKS (and
-			// thus drives the RetroAPI chunk-save sidecar hook), forceSave flushes level/persistent state.
-			// forceSave alone (the obvious-but-wrong call) only flushes storage and never saves chunks.
+			// Mirror vanilla's per-world save: saveWithLoadingDisplay persists the CHUNKS (and drives
+			// the RetroAPI sidecar hook); forceSave alone only flushes level state, never chunks.
 			world.saveWithLoadingDisplay(true, null);
 			world.forceSave();
 		}

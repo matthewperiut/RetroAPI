@@ -28,16 +28,14 @@ public class CloudsMixin {
 
 	@Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
 	private void retrotweaks$cloudsToggle(float tickDelta, CallbackInfo ci) {
-		// If clouds are disabled, cancel their rendering
 		if (ModOptions.enabled(ModOptions.cloudsOption) && !ModOptions.clouds) {
-			// If hotbar rendering fix is enabled, apply the proper blend function
 			if (Config.BUGFIXES.hotbarRenderingFix) {
 				GL11.glBlendFunc(770, 771);
 			}
 			ci.cancel();
 		}
 
-		// Clouds are not disabled, apply hotbar rendering fix if enabled and running on Fast graphics
+		// Hotbar rendering fix: restore the standard blend function (always on Fast graphics)
 		if (Config.BUGFIXES.hotbarRenderingFix && !this.client.options.fancyGraphics) {
 			GL11.glBlendFunc(770, 771);
 		}

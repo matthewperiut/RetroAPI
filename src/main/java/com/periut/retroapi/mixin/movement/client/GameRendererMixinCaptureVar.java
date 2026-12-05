@@ -4,7 +4,6 @@ import com.periut.retroapi.movement.api.EntitySprinting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.entity.player.ClientPlayerEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,26 +17,18 @@ import static com.periut.retroapi.movement.RetroMovement.movementFovMultiplier;
 @Mixin(GameRenderer.class)
 public class GameRendererMixinCaptureVar {
     @Shadow private Minecraft client;
-    private float field_1831; // SOMETHING MOVEMENT IDK
 
     @Inject(method = "updateCamera", at = @At("HEAD"))
     void tick(CallbackInfo ci) {
         updateMovementFovMultiplier();
     }
 
-    @Unique
-    public float method_1305(PlayerEntity p) {
-        if (((EntitySprinting) (Object) p).isSprinting()) {
-            return 1.15f;
-        }
-        return 1.f;
-    }
-
+    /** Eases the FOV multiplier towards 1.15 while sprinting, 1 otherwise. */
     @Unique
     private void updateMovementFovMultiplier() {
-        ClientPlayerEntity class_5182 = (ClientPlayerEntity) client.camera;
-        this.field_1831 = method_1305(class_5182);
+        ClientPlayerEntity player = (ClientPlayerEntity) client.camera;
+        float target = ((EntitySprinting) (Object) player).isSprinting() ? 1.15f : 1.f;
         lastMovementFovMultiplier = movementFovMultiplier;
-        movementFovMultiplier += (field_1831 - movementFovMultiplier) * 0.5f;
+        movementFovMultiplier += (target - movementFovMultiplier) * 0.5f;
     }
 }

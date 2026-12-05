@@ -13,14 +13,11 @@ import net.minecraft.world.World;
 /**
  * A spawn egg, ported from modern's {@code SpawnEggItem}.
  *
- * <p>Modern has one item per mob rather than one item with the entity in its damage value, and this
- * follows that: {@link SpawnEggs} registers thirteen of these, each holding the vanilla
- * {@code EntityRegistry} string of the mob it makes. Nothing about the entity is copied here - the egg
- * asks the registry for one, which is how a mod's own mob gets an egg by doing nothing at all.
+ * <p>One item per mob, as in modern: each holds the vanilla {@code EntityRegistry} string of the mob
+ * it makes and asks the registry for one, so a mod's own mob needs nothing extra.
  *
- * <p>What it does on use is modern's {@code useOn}: place the mob in the block <em>against</em> the
- * face that was clicked, facing a random way, and take one off the stack unless the player is in
- * creative. Everything happens on the server only, as spawning always must.
+ * <p>On use it is modern's {@code useOn}: place the mob in the block <em>against</em> the clicked
+ * face, facing a random way, and take one off the stack unless the player is in creative. Server only.
  */
 public class SpawnEggItem extends Item {
 

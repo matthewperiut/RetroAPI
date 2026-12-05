@@ -25,7 +25,6 @@ public abstract class PlayerManagerMixin {
 
         ServerPlayNetworkHandler serverPlayNetworkHandler = (ServerPlayNetworkHandler) par1.networkHandler;
         ServerUtil.informPlayerOpStatus(serverPlayNetworkHandler.getName());
-        ServerUtil.informPlayerDisabledCommands(serverPlayNetworkHandler.getName());
         // The tree is per-player: it holds only the commands this player's rights allow.
         ServerCommandNetworking.sendTree(par1);
 

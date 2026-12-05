@@ -16,10 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Burning a lava bucket in a furnace leaves the empty bucket behind, as in modern Minecraft.
  *
- * <p>From GameplayEssentials, reworked: the original counted consumed buckets in a static field
- * shared by every furnace in the world, so two furnaces burning lava in the same tick could hand a
- * bucket to the wrong one. This looks at the slot before and after the tick on the furnace itself,
- * which has no such crosstalk.
+ * <p>From GameplayEssentials. Compares the fuel slot before and after the tick on the furnace
+ * itself; state must stay per-instance, or two furnaces burning lava in the same tick could hand
+ * the bucket to the wrong one.
  */
 @Mixin(FurnaceBlockEntity.class)
 public class FurnaceLavaBucketMixin {

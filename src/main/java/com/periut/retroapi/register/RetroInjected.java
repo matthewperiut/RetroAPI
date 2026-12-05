@@ -7,16 +7,12 @@ package com.periut.retroapi.register;
  *
  * <p>Those interfaces are added to {@code Item}/{@code Block} at build time by Loom's
  * {@code loom:injected_interfaces}, while the bodies come from a mixin at runtime. If their methods were
- * declared abstract, every class a mod writes that extends {@code Item} or {@code Block} would inherit
- * 56 unimplemented methods: {@code javac} does not re-check a binary superclass so the build still
- * passes, but an IDE recomputes the hierarchy and demands the mod implement all of them - which is what
- * "it wants me to implement everything" looks like, and it appears the moment the class implements any
- * other interface of its own.
+ * abstract, an IDE would demand that every mod class extending {@code Item} or {@code Block} implement
+ * all of them ({@code javac} does not re-check a binary superclass, so the build would still pass).
  *
- * <p>So each one is a {@code default} that throws this. The mixin's real implementation is a method
- * <em>on the class</em>, and a class method always wins over an interface default, so nothing here ever
- * runs in a working setup. Seeing it means the mixin did not apply. (This is the same shape Fabric API
- * uses for its own injected interfaces.)
+ * <p>So each one is a {@code default} that throws this. The mixin's implementation is a method
+ * <em>on the class</em>, which always wins over an interface default, so seeing this means the mixin
+ * did not apply. (The same shape Fabric API uses for its own injected interfaces.)
  */
 public final class RetroInjected {
 	private RetroInjected() {}

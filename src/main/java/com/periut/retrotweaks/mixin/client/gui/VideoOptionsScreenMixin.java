@@ -23,16 +23,12 @@ import java.util.List;
  * Replaces three of vanilla's own video-options entries with RetroTweaks' finer-grained versions.
  * From UniTweaks.
  *
- * <p>Rebuilt on every {@code init} rather than once in a static block, so switching an option on in
- * the RetroTweaks screen shows it here immediately - which is what "no restart required" means.
+ * <p>Rebuilt on every {@code init}, so toggling an option in the RetroTweaks screen shows here
+ * immediately with no restart.
  *
- * <p>Render distance, FPS limit and GUI scale REPLACE a vanilla entry rather than being appended:
- * each is a finer-grained version of vanilla's own fixed-step control for the same thing, and having
- * both on screen would let the player set two values that disagree. Every other RetroTweaks video
- * setting b1.7.3 never had at all (fog density, clouds, cloud height, brightness, FOV) - previously
- * appended here too - now lives only on the Graphics tab ({@code ConfigScreen}'s "Graphics tab
- * extras" section) as a real slider/toggle, so the vanilla screen shows nothing vanilla itself never
- * offered.
+ * <p>Render distance, FPS limit and GUI scale REPLACE the vanilla entry for the same thing, so the
+ * player cannot set two values that disagree. Settings vanilla never had (fog density, clouds,
+ * cloud height, brightness, FOV) live only on the Graphics tab of {@code ConfigScreen}.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(VideoOptionsScreen.class)

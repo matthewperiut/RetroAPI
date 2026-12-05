@@ -35,27 +35,25 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	@Shadow protected abstract Block setUnbreakable();
 
 	/**
-	 * Resolve the {@link RetroBlockAccess#AUTO_ID} sentinel into a real, reserved placeholder slot
-	 * before the constructor consumes it (the original body runs {@code Block.BLOCKS[id] = this} and
-	 * fills the parallel {@code BLOCKS_*} arrays immediately after this point). Allocating here - rather
-	 * than scanning in advance and passing the result in - makes the scan and the store a single atomic
-	 * step, so no other block can claim the same slot in between. Any real id is left untouched.
+	 * Resolves the {@link RetroBlockAccess#AUTO_ID} sentinel into a reserved placeholder slot before the
+	 * constructor consumes it ({@code Block.BLOCKS[id] = this} runs right after). Allocating here makes
+	 * the scan and the store one atomic step, so no other block can claim the slot in between.
 	 *
-	 * <p>Both constructors are covered; the two-arg form delegates to the three-arg one, and since only
-	 * the sentinel is rewritten the second pass is a no-op, so an id is never allocated twice.
+	 * <p>Both constructors are covered; the two-arg form delegates to the three-arg one, where the
+	 * already-resolved id is no longer the sentinel, so an id is never allocated twice.
 	 */
 	@org.spongepowered.asm.mixin.injection.ModifyVariable(
 		method = "<init>(ILnet/minecraft/block/material/Material;)V",
 		at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static int retroapi$resolveAutoId(int id) {
-		return id == RetroBlockAccess.AUTO_ID ? com.periut.retroapi.register.block.RetroBlockIds.allocate() : id;
+		return id == RetroBlockAccess.AUTO_ID || id == net.ornithemc.osl.blocks.api.block.BlockExtension.AUTO_ASSIGN_ID ? com.periut.retroapi.register.block.RetroBlockIds.allocate() : id;
 	}
 
 	@org.spongepowered.asm.mixin.injection.ModifyVariable(
 		method = "<init>(IILnet/minecraft/block/material/Material;)V",
 		at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static int retroapi$resolveAutoIdTextured(int id) {
-		return id == RetroBlockAccess.AUTO_ID ? com.periut.retroapi.register.block.RetroBlockIds.allocate() : id;
+		return id == RetroBlockAccess.AUTO_ID || id == net.ornithemc.osl.blocks.api.block.BlockExtension.AUTO_ASSIGN_ID ? com.periut.retroapi.register.block.RetroBlockIds.allocate() : id;
 	}
 
 	@Unique private int retroapi$renderType = -1;
@@ -132,9 +130,8 @@ public abstract class BlockMixin implements RetroBlockAccess {
 	@Override
 	public RetroBlockAccess states(com.periut.retroapi.state.RetroProperty<?>... properties) {
 		this.retroapi$pendingStates = new java.util.ArrayList<>(java.util.Arrays.asList(properties));
-		// A facing declared by .facing()/.facingAll() survives a later .states(...) call: the two are
-		// independent declarations, and losing the facing property here (silently, depending on the order
-		// the two were chained) meant the block still oriented itself but had nowhere to store it.
+		// A facing declared by .facing()/.facingAll() must survive a later .states(...) call, whatever
+		// the chaining order.
 		retroapi$addFacingProperty();
 		return this;
 	}
@@ -495,8 +492,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 
 	/**
 	 * Furnace-like facing for {@code .facing()} blocks: write the placer-facing direction into state on
-	 * placement, so the block orients itself with no per-block {@code onPlaced}. Targets the same
-	 * {@code onPlaced(World,x,y,z,LivingEntity)} overload the freezer overrides by hand.
+	 * placement, so the block orients itself with no per-block {@code onPlaced}.
 	 */
 	@Inject(method = "onPlaced(Lnet/minecraft/world/World;IIILnet/minecraft/entity/LivingEntity;)V",
 		at = @At("TAIL"), require = 0)
@@ -506,8 +502,7 @@ public abstract class BlockMixin implements RetroBlockAccess {
 			return;
 		}
 		Block self = (Block) (Object) this;
-		// Preserve whatever else placement already wrote into state (a block entity's own onPlaced, a
-		// subclass): read the current state and change only the facing.
+		// Preserve whatever else placement already wrote into state: change only the facing.
 		com.periut.retroapi.state.RetroBlockState current =
 			com.periut.retroapi.state.RetroStates.get(world, x, y, z);
 		if (current == null || current.getBlock() != self) {
@@ -557,13 +552,11 @@ public abstract class BlockMixin implements RetroBlockAccess {
 
 	/**
 	 * Code-declared tinting for blocks with no model JSON: vanilla multiplies a standard block's vertex
-	 * colors by this, which is exactly the hook {@code .tint(...)} needs. The inventory form goes through
-	 * {@code getColor(meta)} below.
+	 * colors by this. The inventory form goes through {@code getColor(meta)} below.
 	 */
 	@Inject(method = "getColorMultiplier", at = @At("HEAD"), cancellable = true, require = 0)
 	private void retroapi$tintInWorld(BlockView world, int x, int y, int z, CallbackInfoReturnable<Integer> cir) {
-		// An overlay pass paints in ITS color, not the block's (that is what makes a tinted glyph over an
-		// untinted backdrop - or vanilla's green grass edge over plain dirt - a single block).
+		// An overlay pass paints in ITS color, not the block's.
 		if (com.periut.retroapi.register.block.RetroBlockLayerDraw.hasForcedTint()) {
 			cir.setReturnValue(com.periut.retroapi.register.block.RetroBlockLayerDraw.forcedTint);
 			return;

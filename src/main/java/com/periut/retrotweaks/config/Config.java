@@ -9,10 +9,9 @@ import com.periut.retrotweaks.compat.Mods;
 /**
  * Every RetroTweaks setting.
  *
- * <p>The merged mods each shipped their own flat config; keeping fifteen flat configs would have
- * meant fifteen places to look for "the fence option". Options are grouped here by what they affect
- * instead of by which mod they arrived from, and where two mods implemented the same behaviour they
- * collapse into a single option (the source mods are named in a comment so the lineage is not lost).
+ * <p>Options are grouped by what they affect rather than by which merged mod they arrived from;
+ * where two mods implemented the same behaviour they collapse into a single option (the source mods
+ * are named in each class comment).
  *
  * <p>{@link Opt#source()} names a mod that provides the same feature. When that mod is installed the
  * option is forced off and greyed out rather than fighting it - see {@link ConfigTree.Option#push()}.
@@ -56,9 +55,8 @@ public final class Config {
 		@Cat(name = "Bugfixes", desc = "Vanilla bugs, off only if you want them back") public final Bugfixes bugfixes = BUGFIXES;
 		@Cat(name = "Scoring", desc = "Extended score tracking and display", scope = Scope.CLIENT) public final Scoring scoring = SCORING;
 		// FISHINFOODTWEAKS DISABLED - re-enable by uncommenting this line (and the other sites: grep -rn "FISHINFOODTWEAKS DISABLED").
-		// The FishingAndFood class and the Config.FISHING instance stay declared, so every
-		// Config.FISHING.* read elsewhere still compiles and reads its default; only the screen
-		// entry and the JSON section disappear.
+		// Config.FISHING stays declared, so every Config.FISHING.* read still compiles and reads its
+		// default; only the screen entry and the JSON section disappear.
 		// @Cat(name = "Fishing & Food", desc = "Fish sizes, types and food tooltips") public final FishingAndFood fishing = FISHING;
 		@Cat(name = "Sounds", desc = "Extra sound effects", scope = Scope.CLIENT) public final Sounds sounds = SOUNDS;
 		@Cat(name = "Particles", desc = "Turn individual particle types off", scope = Scope.CLIENT) public final Particles particles = PARTICLES;
@@ -70,32 +68,21 @@ public final class Config {
 	// ================================================================ Graphics
 
 	/**
-	 * Render scale, resample filter, RGSS/Mipmaps and the video-settings toggles formerly under
-	 * Interface. First category in the tree, ahead of System, so render tuning is the first thing a
-	 * player finds.
+	 * Render scale, resample filter, RGSS/Mipmaps and the video-settings toggles. First category in
+	 * the tree so render tuning is the first thing a player finds.
 	 *
-	 * <p>Render scale, the filter cycle, RGSS and Mipmaps are deliberately NOT modelled as
-	 * {@code @Opt}/{@code @Cat} fields here: they are RetroDragon 0.1.7+'s own live
-	 * {@code RetroSettings} state (see {@link com.periut.retrotweaks.compat.ApiBridge}), not
-	 * a RetroTweaks-owned value with a JSON-backed default - RetroDragon keeps that state itself and
-	 * resets it to its own launch-time default every run, exactly like RGSS/Mipmaps already do. So
-	 * {@link com.periut.retrotweaks.client.gui.ConfigScreen} special-cases this category the
-	 * same way it already special-cases the HUD-element pages, and builds those rows itself instead
-	 * of reflecting them off a field - see its "Graphics tab extras" section. Absent RetroDragon (or
-	 * older than 0.1.7, which has RGSS/Mipmaps but not render scale), those rows simply do not
-	 * appear, the same as the RGSS/Mipmaps split on the vanilla video screen.
+	 * <p>Render scale, the filter cycle, RGSS and Mipmaps are deliberately NOT {@code @Opt} fields:
+	 * they are RetroDragon's own live {@code RetroSettings} state (see
+	 * {@link com.periut.retrotweaks.compat.ApiBridge}), reset by RetroDragon every run, not a
+	 * JSON-backed RetroTweaks value. {@link com.periut.retrotweaks.client.gui.ConfigScreen} builds
+	 * those rows itself ("Graphics tab extras"), and omits them when RetroDragon is absent or too old.
 	 *
-	 * <p>All seven numeric video settings (fog density, cloud height, brightness, FOV, render
-	 * distance, FPS limit, GUI scale) plus the clouds toggle get a real row here, bound straight
-	 * through {@code Minecraft.options}' own {@code getFloat}/{@code setFloat}/{@code getString} -
-	 * the same methods {@code GameOptionsMixin} is woven into and vanilla's own {@code SliderWidget}
-	 * uses - so a row here and its vanilla-screen counterpart (render distance, FPS limit and GUI
-	 * scale still replace a vanilla entry there too; see {@code VideoOptionsScreenMixin}) always show
-	 * and store the exact same value. Each row greys out in lock-step with its own
-	 * {@link VideoSettings} override flag (i.e. together with the vanilla-screen slider, whenever
-	 * UniTweaks is installed and suppresses it) rather than staying live and quietly writing to a
-	 * value {@code ModOptions.enabled} then ignores. See {@code ConfigScreen}'s "Graphics tab extras"
-	 * section.
+	 * <p>The numeric video settings (fog density, cloud height, brightness, FOV, render distance, FPS
+	 * limit, GUI scale) and the clouds toggle also get a row there, bound through
+	 * {@code Minecraft.options}' own {@code getFloat}/{@code setFloat}/{@code getString} so the row and
+	 * its vanilla-screen counterpart always show and store the same value. Each row greys out with its
+	 * {@link VideoSettings} override flag rather than staying live and writing a value
+	 * {@code ModOptions.enabled} then ignores.
 	 */
 	public static final class Graphics {
 		@Cat(name = "Video Settings", desc = "Extra sliders in the video options screen")
@@ -124,11 +111,7 @@ public final class Config {
 
 	// ================================================================ Interface
 
-	/**
-	 * From UniTweaks (User Interface), MojangFix and BetaTweaks.
-	 *
-	 * <p>Video Settings moved out to {@link Graphics#video} - see that class's doc for why.
-	 */
+	/** From UniTweaks (User Interface), MojangFix and BetaTweaks. Video Settings live in {@link Graphics#video}. */
 	public static final class Interface {
 		@Cat(name = "Version Text", desc = "The version string drawn in the corner")
 		public final VersionText versionText = new VersionText();
@@ -154,22 +137,12 @@ public final class Config {
 	/**
 	 * From UniTweaks (Video Settings).
 	 *
-	 * <p>Each of these gates whether RetroTweaks controls the named value AT ALL - not whether a
-	 * control for it is drawn anywhere in particular. Renamed from "* Slider" (which read as "show a
-	 * slider" when what it actually does is let RetroTweaks override vanilla) once the seven numeric
-	 * settings got a real slider on the Graphics tab instead of just this enable-boolean: see
-	 * {@link com.periut.retrotweaks.client.gui.ConfigScreen}'s "Graphics tab extras" section,
-	 * which greys a tab row out using this same flag rather than leaving it live and silently
-	 * ignored. Turning one of these off still does exactly what it always did - stand the feature
-	 * down everywhere ({@code ModOptions.enabled}'s nine call sites) - only the field name changed.
+	 * <p>Each of these gates whether RetroTweaks controls the named value AT ALL ({@code
+	 * ModOptions.enabled}), not whether a control for it is drawn; the Graphics tab greys its row out
+	 * with the same flag.
 	 *
-	 * <p>Renaming a field changes the JSON key {@link com.periut.retroapi.config.ConfigTree}
-	 * saves it under: an existing {@code retrotweaks.json} has the old key (e.g. {@code "fovSlider"}),
-	 * which this reads as absent and therefore leaves at this field's default - {@code true} for
-	 * every one renamed here, which is also what the old key held for anyone who had not turned it
-	 * off. Anyone who HAD turned one off will find it back on once after upgrading and needs to
-	 * turn it off again; there is no way to migrate a field rename automatically without keeping the
-	 * old key around indefinitely, which was judged not worth it for a one-time, easily-noticed reset.
+	 * <p>Renaming a field changes its JSON key in {@code retrotweaks.json}: the old key is read as
+	 * absent and the option silently resets to its default. There is no automatic migration.
 	 */
 	public static final class VideoSettings {
 		@Opt(name = "Brightness Override", desc = "Lets RetroTweaks control screen brightness beyond vanilla's own toggle", source = Mods.UNITWEAKS)
@@ -190,12 +163,9 @@ public final class Config {
 		@Opt(name = "GUI Scale Override", desc = "Lets RetroTweaks reach a GUI scale vanilla's four fixed steps cannot", source = Mods.UNITWEAKS)
 		public Boolean guiScaleOverride = true;
 
-		// RetroDragon is deliberately not a source here (unlike most other options it patches): it
-		// only owns the numeric fps caps, which ModOptions.fpsLimitActive() stands down for - the
-		// VSync stop keeps working under RetroDragon too (a driver swap interval, not a sleep-based
-		// limiter, so it does not fight RetroDragon's own pacing). Naming it as a source would grey
-		// the whole control out and make VSync unreachable, which would make this row lie about what
-		// still works.
+		// RetroDragon is deliberately not a source here: it only owns the numeric fps caps, while the
+		// VSync stop (a driver swap interval) keeps working under it. Naming it as a source would
+		// grey the whole control out and make VSync unreachable.
 		@Opt(name = "FPS Limit Override", desc = "Caps the frame rate finer than vanilla's three steps, on either backend",
 			source = Mods.UNITWEAKS)
 		public Boolean fpsLimitOverride = true;
@@ -232,8 +202,7 @@ public final class Config {
 		@Cat(name = "Debug Overlay", desc = "Extra lines on the F3 screen")
 		public final DebugOverlay debug = new DebugOverlay();
 
-		// 100 = vanilla, 10 = 1s (the mixin doubles this to ticks and 20 ticks = 1s), so max = 600 is
-		// a full minute of fade - already far past anything a chat message needs. 32000 was ~27 minutes.
+		// 100 = vanilla, 10 = 1s (the mixin doubles this to ticks), so max = 600 is a full minute.
 		@Opt(name = "Chat Message Fade Time", desc = "100 = vanilla, 10 = one second", min = 0, max = 600)
 		public Integer chatFadeTime = 100;
 
@@ -252,18 +221,15 @@ public final class Config {
 		@Opt(name = "Hotbar Item Selection Tooltips", desc = "Names the item as you scroll the hotbar")
 		public Boolean enableHotbarItemSelectionTooltips = false;
 
-		// This field is ticks directly (20/s), no doubling - 40 = default is 2s. max = 200 is 10s,
-		// already generous for a hotbar tooltip; 32000 was almost 27 minutes.
+		// Ticks directly (20/s), no doubling: 40 = 2s, max = 200 is 10s.
 		@Opt(name = "Hotbar Item Selection Fade Time", desc = "40 = default", min = 0, max = 200)
 		public Integer hotbarItemSelectionFadeTime = 40;
 	}
 
 	/** From HudTweaks. */
 	public static final class HudPositions {
-		// Declared first, and the value the six sections below name in their own @Cat(gateOption=...),
-		// so it is the first thing a player sees on this page and the sections it controls sit right
-		// beneath it - not the other way around, which is what originally hid the fact that only one
-		// group of the six below is ever read (see InGameHudMixin.retrotweaks$render).
+		// Declared first so the six sections it gates (@Cat(gateOption=...)) sit right beneath it:
+		// only one group of them is ever read (see InGameHudMixin.retrotweaks$render).
 		@Opt(name = "HUD Positioning System", desc = "Controls which section below is used")
 		public Enums.HudPositioning hudPositioningSystem = Enums.HudPositioning.SIMPLE;
 
@@ -289,10 +255,7 @@ public final class Config {
 		public Boolean putStatusBarIconsBelowHotbar = false;
 	}
 
-	/**
-	 * One positionable HUD element. HudTweaks declared six near-identical copies of this block;
-	 * one shared class means adding a field (or fixing a bug in one) hits all six at once.
-	 */
+	/** One positionable HUD element, shared by all six HUD sections. */
 	public static final class HudElement {
 		@Opt(name = "Visible")
 		public Boolean visible = true;
@@ -300,14 +263,9 @@ public final class Config {
 		@Opt(name = "Horizontal Position")
 		public Enums.HorizontalPosition horizontal = Enums.HorizontalPosition.CENTERED;
 
-		// These offsets land straight on scaledWidth/scaledHeight (HudLayout / InGameHudMixin) - the
-		// same space ScreenScaler produces, which under the normal AUTO gui scale stays in roughly the
-		// 320-850 (width) / 240-480 (height) range for any real display. +-32000 needed a track well
-		// over a hundred thousand pixels wide to resolve to single units; even the documented -32 for
-		// the Xbox layout landed inside one slider pixel's worth of other values and was unreachable.
-		// +-256 keeps every step of the 192px track worth ~2.7 units - enough to place an element
-		// anywhere from dead center to off either edge on any of the sizes above, while -32 itself
-		// falls on an exact slider pixel (224/512 * 192 = 84).
+		// Offsets are in scaled-screen units (roughly 320-850 wide, 240-480 tall under AUTO gui scale).
+		// +-256 keeps each step of the 192px slider track worth ~2.7 units, and the documented -32
+		// for the Xbox layout falls on an exact slider pixel (224/512 * 192 = 84).
 		@Opt(name = "Horizontal Offset", min = -256, max = 256)
 		public Integer horizontalOffset = 0;
 
@@ -508,12 +466,10 @@ public final class Config {
 		public Boolean pickBlockFromInventory = true;
 
 		// source = UNITWEAKS: UniTweaks' pickblockfix rewrites the picked id at the IDENTICAL
-		// injection point (@ModifyVariable at the same field read in handlePickBlock) and recomputes
-		// it from scratch, so the two implementations cannot layer - whichever applied last silently
-		// won. MinecraftPickBlockMixin therefore stands down with this option, and UniTweaksBridge
-		// drives UniTweaks' bugfixes.pickBlockFix from this row instead. What UniTweaks' version does
-		// not cover (boat/minecart/painting picking, the extra block->item table) is lost on such
-		// installs - the price of one owner per injection point.
+		// injection point (@ModifyVariable at the same field read in handlePickBlock), so the two
+		// cannot layer. MinecraftPickBlockMixin stands down with this option and UniTweaksBridge
+		// drives UniTweaks' bugfixes.pickBlockFix from this row instead; what UniTweaks' version does
+		// not cover (boat/minecart/painting picking, the extra block->item table) is lost there.
 		@Opt(name = "Pick Block Fixes", desc = "Makes more blocks pickable", source = Mods.UNITWEAKS)
 		public Boolean pickBlockFixes = true;
 
@@ -565,8 +521,7 @@ public final class Config {
 		@Opt(name = "Pigs Drop Brown Mushrooms")
 		public Boolean pigsDropBrownMushrooms = false;
 
-		// Lives here rather than beside the other movement options: it is not a fix or a tweak, it is
-		// literally "how an older version decided you were in a fluid", which is what this section is.
+		// Here rather than beside the movement options: it is how an older version decided you were in a fluid.
 		@Opt(name = "Enter Fluids By South-East Corner", desc = "Restores the pre-1.8 corner rule")
 		public Boolean allowSouthEastRule = false;
 	}
@@ -697,8 +652,7 @@ public final class Config {
 		@Cat(name = "Farmland Trampling")
 		public final FarmlandTrampling trampling = new FarmlandTrampling();
 
-		// Vanilla by default: an invincible boat is a real quality-of-life change, but it is a change,
-		// and this mod's defaults are meant to leave b1.7.3 behaving like b1.7.3 until asked otherwise.
+		// Vanilla by default: defaults leave b1.7.3 behaving like b1.7.3 until asked otherwise.
 		@Opt(name = "Boat Collision Behavior")
 		public Enums.BoatCollision boatCollisionBehavior = Enums.BoatCollision.VANILLA;
 
@@ -717,9 +671,7 @@ public final class Config {
 		@Opt(name = "Disable Colored Sheep Spawning", desc = "Sheep always spawn white")
 		public Boolean disableColoredSheepSpawning = false;
 
-		// Replaces the feather rather than adding a second drop beside it: a zombie carrying a feather
-		// AND something else was never the point - the point is choosing what a zombie leaves behind.
-		// The count roll is untouched, so this only ever swaps the item vanilla would have dropped.
+		// Replaces the feather rather than adding a second drop; the count roll is untouched.
 		@Opt(name = "Zombies Drop A Different Item", desc = "Replaces the feather rather than adding to it")
 		public Boolean zombieDropItem = false;
 
@@ -739,14 +691,11 @@ public final class Config {
 	/**
 	 * From UniTweaks (Better Burning).
 	 *
-	 * <p>{@link #enabled} governs the four fire-spreading options below it, not the whole section:
-	 * {@link #igniteEntitiesWithFlintAndSteel} moved in here because setting a mob alight is what this
-	 * section is about, but it is a self-contained item behaviour with nothing to spread, and gating it
-	 * behind a switch it does not need would leave it looking on while quietly doing nothing.
+	 * <p>{@link #enabled} governs the fire-spreading options below it, not the whole section:
+	 * {@link #igniteEntitiesWithFlintAndSteel} is a self-contained item behaviour and is not gated by it.
 	 */
 	public static final class BetterBurning {
-		// Lives here, not under Blocks: it is a mob interaction, and Blocks was only ever where it
-		// landed because the rest of the flint and steel handling is block placement.
+		// Here, not under Blocks: it is a mob interaction.
 		@Opt(name = "Ignite Entities With Flint And Steel", desc = "Right-click a mob to set it alight", source = Mods.UNITWEAKS)
 		public Boolean igniteEntitiesWithFlintAndSteel = false;
 
@@ -855,29 +804,21 @@ public final class Config {
 		@Opt(name = "Apple Drop Chance", desc = "0 = off, 0.5 = the modern 0.5% chance", min = 0, max = 1)
 		public Float appleDropChance = 0.0F;
 
-		// The whole tall-plant variant story: the sheared drop keeping its meta, the three metas being
-		// real item subtypes (own sprite, own name, own tint), placing back what you picked up, and the
-		// minecraft:dead_shrub/short_grass/fern identifiers an installed API can resolve.
+		// Covers the whole tall-plant variant feature: the sheared drop keeping its meta, the three
+		// metas being real item subtypes (own sprite, name, tint), and placing back what was picked up.
 		//
 		// WORLD scope, and deliberately not sourced to UniTweaks: this changes what a block drops and
-		// what an item places, so a client running it against a server that is not would place a fern
-		// and watch the server put a dead shrub there instead.
+		// what an item places, so client and server must agree (else a placed fern becomes a dead shrub).
 		@Opt(name = "Tall Grass Items", desc = "Fern, short grass and dead shrub are separate items")
 		public Boolean tallGrassItems = true;
 
-		// On by default, unlike the other three "shears collect" options: with Tall Grass Items above it
-		// is no longer a curiosity that hands you a stack of dead shrubs whatever you sheared, but the
-		// only way to obtain a fern or a short grass at all - and shears are already the tool the modern
-		// game uses for exactly this.
+		// On by default: with Tall Grass Items above it is the only way to obtain short grass at all.
 		@Opt(name = "Shears Collect Tall Grass", desc = "Short grass and dead shrubs; ferns below", source = Mods.UNITWEAKS)
 		public Boolean shearsCollectTallGrass = true;
 
-		// Split out from Shears Collect Tall Grass rather than folded into it: wanting ferns obtainable
-		// is not the same wish as wanting every patch of short grass to become a stack of grass items.
-		// This drops RetroTweaks' own fern (block 31, meta 2) and needs no other mod - it used to hand
-		// the drop to BHCreative's separately registered fern whenever that mod was installed, which
-		// meant the same shears gave you different things depending on your mod list. If BHCreative is
-		// present its fern simply exists alongside this one.
+		// Separate from Shears Collect Tall Grass: wanting ferns is not wanting every grass patch as an
+		// item. Drops RetroTweaks' own fern (block 31, meta 2) regardless of mod list; BHCreative's
+		// separately registered fern, if present, simply exists alongside it.
 		@Opt(name = "Shears Collect Ferns")
 		public Boolean shearsCollectFern = true;
 
@@ -925,10 +866,7 @@ public final class Config {
 		@Opt(name = "More Wooden Items Burn As Fuel")
 		public Boolean furnaceFuels = true;
 
-		// Split in two: these were one switch, which meant anyone who wanted armor repair had to accept
-		// tool repair as well (and vice versa). They are separate crafting behaviours on separate item
-		// classes, so they get separate switches - see CraftingRecipeManagerMixin, which picks the flag
-		// from the class of the pair actually in the grid.
+		// Two switches: CraftingRecipeManagerMixin picks the flag from the class of the pair in the grid.
 		@Opt(name = "Repair Weapons And Tools In The Crafting Grid", desc = "Combine two damaged tools of a kind")
 		public Boolean toolRepair = true;
 
@@ -1034,10 +972,8 @@ public final class Config {
 		@Opt(name = "Furnace Lava Bucket Fix", desc = "The bucket comes back")
 		public Boolean furnaceConsumeBucketFix = true;
 
-		// StationAPI is named here for the same reason UniTweaks is, even though it does not offer this
-		// as a setting: its arsenic renderer replaces the dropped-item renderer wholesale, so RetroTweaks
-		// cannot reach the size constant at all. Better a greyed row that says who owns it than a live
-		// toggle that does nothing.
+		// StationAPI is a source too: its arsenic renderer replaces the dropped-item renderer wholesale,
+		// so RetroTweaks cannot reach the size constant. A greyed row beats a live toggle that does nothing.
 		@Opt(name = "Dropped Item Size Fix", source = {Mods.UNITWEAKS, Mods.STATIONAPI}, scope = Scope.CLIENT)
 		public Boolean droppedItemSizeFix = true;
 
@@ -1053,20 +989,19 @@ public final class Config {
 		@Opt(name = "Hotbar Rendering Fix", desc = "No white flash on Fast graphics", source = Mods.UNITWEAKS, scope = Scope.CLIENT)
 		public Boolean hotbarRenderingFix = true;
 
-		// Covers the texture AND the tint. Vanilla gives grass, ferns and tall grass a biome colour only
-		// when there is a world to read one from, so as items they come out grey; see
+		// Covers the texture AND the tint (vanilla tints grass, ferns and tall grass only when there is
+		// a world to read a biome colour from, so as items they come out grey); see
 		// client.render.TallPlantColorMixin and BlockRenderManagerMixin's grass-top section.
 		//
-		// Under StationAPI neither of those two mixins is reached - its arsenic renderer replaces every
-		// item render path and tints a face only where the MODEL declares a tintindex. That is supplied
-		// instead: assets/minecraft/stationapi/models/item/{grass_block,grass}.json, plus the colour
-		// providers in compat.stationapi.StationApiItemColors. So the fix now lands on all three setups,
-		// by two different routes; see those files for why each is shaped the way it is.
+		// Under StationAPI neither mixin is reached: its arsenic renderer tints a face only where the
+		// MODEL declares a tintindex, so the fix is supplied by
+		// assets/minecraft/stationapi/models/item/{grass_block,grass}.json plus the colour providers in
+		// compat.stationapi.StationApiItemColors.
 		//
 		// The source = UNITWEAKS stand-down only reaches the MIXIN route (where UniTweaks' own fix
-		// really does run). The StationAPI route ignores it and follows the player's chosen value
-		// (ConfigManager.chosenBoolean), because under StationAPI UniTweaks' fix is dead code and a
-		// stood-down provider left the shipped models untinted - a grey grass block item.
+		// runs). The StationAPI route must follow the player's chosen value
+		// (ConfigManager.chosenBoolean): UniTweaks' fix is dead code there, and a stood-down provider
+		// leaves the shipped models untinted - a grey grass block item.
 		@Opt(name = "Grass Item Rendering Fix", desc = "Right texture, plus the green tint vanilla forgets",
 			source = Mods.UNITWEAKS, scope = Scope.CLIENT)
 		public Boolean grassBlockItemFix = true;
@@ -1098,18 +1033,12 @@ public final class Config {
 	/**
 	 * From WhatAreYouScoring.
 	 *
-	 * <p>The two display modes are declared FIRST, and the sections they control sit directly under
-	 * them, because nothing else in here shows up anywhere until one of them is set: the counters below
-	 * tick along either way, but with both modes on Vanilla the game looks exactly like b1.7.3 and a
-	 * page that opened with "Basic Score..." gave no hint of that. Same reasoning as
-	 * {@link HudPositions#hudPositioningSystem}, and the two Custom sections carry a real
-	 * {@link Cat#gateOption()} so they grey out and say so when their mode is not Custom rather than
-	 * sitting editable and ignored.
+	 * <p>The two display modes are declared FIRST, with the sections they gate directly under them:
+	 * the counters tick along either way, but nothing is shown until a mode leaves Vanilla. The two
+	 * Custom sections carry a {@link Cat#gateOption()} so they grey out when their mode is not Custom.
 	 */
 	public static final class Scoring {
-		// Vanilla by default, like the HUD mode beside it: b1.7.3's death screen says "Score: n" and
-		// nothing else, and replacing that with a day count is a visible change to a vanilla screen
-		// that nobody asked for. Pick Listed/Combined/Custom to get the extra scores back.
+		// Vanilla by default, like the HUD mode beside it: the death screen stays "Score: n" until asked.
 		@Opt(name = "Death Screen Display Mode", desc = "Vanilla leaves the death screen untouched")
 		public Enums.ScoreDisplay deathScoreDisplayMode = Enums.ScoreDisplay.VANILLA;
 
@@ -1128,18 +1057,14 @@ public final class Config {
 		@Cat(name = "Days Score") public final DaysScore days = new DaysScore();
 		@Cat(name = "404 Challenge Score") public final Challenge404 challenge404 = new Challenge404();
 
-		// Off by default: three extra pages on the achievements screen is a lot to hand somebody who
-		// never asked for score tracking, and it pushes the vanilla page behind < > navigation that
-		// was not there before. The pages still exist either way - their achievements are registered,
-		// their progress is tracked - they are simply reached through the game menu's own "WAYS
-		// Achievements..." button instead. See AchievementPage.setHidden.
+		// Off by default: three extra pages push the vanilla page behind < > navigation. The pages
+		// exist either way (registered, progress tracked) and are reached through the game menu's
+		// "WAYS Achievements..." button instead. See AchievementPage.setHidden.
 		@Opt(name = "WAYS Pages On Achievements Screen", desc = "Adds the three WAYS pages beside the vanilla one",
 			requires = Mods.RETROAPI)
 		public Boolean waysAchievementPages = false;
 
-		// Needs RetroAPI's achievement registry - see ScoreAchievements. Restored (was deleted as a
-		// dead toggle before that registry was wired up); requires so the screen greys it out and
-		// says why instead of pretending it works on a bare install.
+		// Uses RetroAPI's achievement registry - see ScoreAchievements.
 		@Opt(name = "Show Score On Scoring Achievement", desc = "On the WAYS achievement pages",
 			requires = Mods.RETROAPI)
 		public Boolean showScoreOnAchievement = true;
@@ -1209,9 +1134,7 @@ public final class Config {
 	/**
 	 * From UniTweaks (More Sounds) and MiscTweaks.
 	 *
-	 * <p>Every sound in here is an ADDITION - b1.7.3 plays none of them - so every one of them starts
-	 * off. A player who wants a chest to creak like a door can say so; a player who just wants the mod's
-	 * fixes should not find the game making noises it never made.
+	 * <p>Sounds b1.7.3 never plays are ADDITIONS, so they default to off.
 	 */
 	public static final class Sounds {
 		@Opt(name = "More Sounds", desc = "Tool breaking, shearing, eating and more", source = Mods.UNITWEAKS)
@@ -1220,8 +1143,7 @@ public final class Config {
 		@Opt(name = "Chest Sounds", source = Mods.UNITWEAKS)
 		public Enums.ChestSounds chestSounds = Enums.ChestSounds.NONE;
 
-		// Telvarost's own sounds. Each one used to play unconditionally as part of the feature that
-		// causes it, with no way to silence it on its own - these are those switches.
+		// Telvarost's own sounds, each switchable apart from the feature that causes it.
 		@Opt(name = "Trapdoor Glue Sound", desc = "Slime sound when a slimeball glues one shut")
 		public Boolean trapdoorGlueSound = false;
 

@@ -1,6 +1,5 @@
 /*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
+ * Ported from WhatAreYouScoring by Telvarost, minus the achievement pages it registered.
  */
 package com.periut.retrotweaks.mixin.client.gui;
 
@@ -63,36 +62,20 @@ public class DeathScreenScoreMixin extends Screen {
             }
 
             instance.drawCenteredTextWithShadow(textRenderer, "Total: §7" + totalCombinedScore, centerX, y, color);
-        } else if (Enums.ScoreDisplay.LISTED == Config.SCORING.deathScoreDisplayMode) {
-            if (Config.SCORING.basic.enabled) {
+        } else if (Enums.ScoreDisplay.LISTED == Config.SCORING.deathScoreDisplayMode
+                || Enums.ScoreDisplay.CUSTOM == Config.SCORING.deathScoreDisplayMode) {
+            // CUSTOM additionally filters each score through its own customDeathDisplay toggle.
+            boolean custom = Enums.ScoreDisplay.CUSTOM == Config.SCORING.deathScoreDisplayMode;
+
+            if (Config.SCORING.basic.enabled && (!custom || Config.SCORING.customDeathDisplay.basic)) {
                 scoresToDisplay.add("Score: §e" + totalBasicScore);
             }
 
-            if (Config.SCORING.days.enabled) {
+            if (Config.SCORING.days.enabled && (!custom || Config.SCORING.customDeathDisplay.days)) {
                 scoresToDisplay.add("Days: §b" + totalDaysScore);
             }
 
-            if (Config.SCORING.challenge404.enabled) {
-                scoresToDisplay.add("Challenge: §c" + total404Score);
-            }
-
-            retrotweaks$drawScores(textRenderer, scoresToDisplay, centerX, y, color);
-        } else if (Enums.ScoreDisplay.CUSTOM == Config.SCORING.deathScoreDisplayMode) {
-            if (  Config.SCORING.basic.enabled
-               && Config.SCORING.customDeathDisplay.basic
-            ) {
-                scoresToDisplay.add("Score: §e" + totalBasicScore);
-            }
-
-            if (  Config.SCORING.days.enabled
-               && Config.SCORING.customDeathDisplay.days
-            ) {
-                scoresToDisplay.add("Days: §b" + totalDaysScore);
-            }
-
-            if (  Config.SCORING.challenge404.enabled
-               && Config.SCORING.customDeathDisplay.challenge404
-            ) {
+            if (Config.SCORING.challenge404.enabled && (!custom || Config.SCORING.customDeathDisplay.challenge404)) {
                 scoresToDisplay.add("Challenge: §c" + total404Score);
             }
 
@@ -113,8 +96,6 @@ public class DeathScreenScoreMixin extends Screen {
             this.drawCenteredTextWithShadow(textRenderer, scoresToDisplay.get(1), centerX, y + 5, color);
         } else if (!scoresToDisplay.isEmpty()) {
             this.drawCenteredTextWithShadow(textRenderer, scoresToDisplay.get(0), centerX, y, color);
-        } else {
-            /* Do nothing */
         }
     }
 }

@@ -7,15 +7,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
  * Exposes vanilla {@code Achievement}'s private {@code translationKey} field, which
- * {@code getTranslatedDescription()} returns verbatim whenever no {@code AchievementStatFormatter}
- * is set on the achievement (true of every achievement {@link
- * com.periut.retrotweaks.feature.scoring.achievement.ScoreAchievements} registers). Writing
- * to it live-updates the shown description with no translation file involved - the same trick
- * WhatAreYouScoring's own {@code AchievementAccessor} used against StationAPI's copy of this class.
- *
- * <p>Targets vanilla {@code Achievement} directly, so - unlike the RetroAPI bridge - this mixin
- * applies on every install; it simply has nothing to update when {@code ScoreAchievements} never
- * built any achievements (RetroAPI absent).
+ * {@code getTranslatedDescription()} returns verbatim when no {@code AchievementStatFormatter} is
+ * set (true of every achievement {@link
+ * com.periut.retrotweaks.feature.scoring.achievement.ScoreAchievements} registers), so writing to
+ * it live-updates the shown description with no translation file involved.
  */
 @Mixin(Achievement.class)
 public interface AchievementDescriptionAccessor {

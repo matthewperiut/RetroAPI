@@ -24,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public class DimensionArgumentType implements ArgumentType<String> {
     private static final Collection<String> EXAMPLES = Arrays.asList("minecraft:overworld", "minecraft:the_nether");
+
     private DimensionArgumentType() {
     }
 
@@ -37,11 +38,7 @@ public class DimensionArgumentType implements ArgumentType<String> {
 
     @Override
     public String parse(final StringReader reader) throws CommandSyntaxException {
-        final int start = reader.getCursor();
-        while (reader.canRead() && (StringReader.isAllowedInUnquotedString(reader.peek()) || reader.peek() == ':')) {
-            reader.skip();
-        }
-        return reader.getString().substring(start, reader.getCursor());
+        return ItemArgumentType.readToken(reader);
     }
 
     @Override

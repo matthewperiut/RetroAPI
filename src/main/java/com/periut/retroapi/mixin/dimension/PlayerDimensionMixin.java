@@ -71,9 +71,7 @@ public class PlayerDimensionMixin {
 		}
 	}
 
-	// NOTE: the LOAD-side injection lives in EntityReadDimensionMixin, NOT here. Vanilla's NBT
-	// entry point is Entity.read(NbtCompound): it parses Pos/Rotation FIRST and only then calls
-	// the per-class readNbt(nbt) hook - so an injection at PlayerEntity.readNbt HEAD is early
-	// enough for "Dimension" (read inside readNbt) but TOO LATE for "Pos"/"Rotation" (already
-	// parsed). That asymmetry shipped once: dimension restored, position reset to the clamp.
+	// NOTE: the LOAD-side injection lives in EntityReadDimensionMixin, NOT here. Entity.read(NbtCompound)
+	// parses Pos/Rotation FIRST and only then calls readNbt(nbt), so PlayerEntity.readNbt HEAD is early
+	// enough for "Dimension" but TOO LATE for "Pos"/"Rotation".
 }

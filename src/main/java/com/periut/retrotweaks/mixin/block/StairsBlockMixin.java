@@ -18,10 +18,8 @@ import java.util.Random;
 /**
  * Stairs drop stairs rather than the block they were made from. From AnnoyanceFix and UniTweaks.
  *
- * <p>Vanilla {@code StairsBlock} forwards breaking to its base block, which is why a broken
- * staircase gives back cobblestone or planks. All four of those forwards are stopped together
- * because leaving any one of them would still leak the base block on that particular path
- * (mined, exploded, or dropped with a luck roll).
+ * <p>Vanilla {@code StairsBlock} forwards breaking to its base block. All four forwards must be
+ * stopped together, or the base block still leaks on that path (mined, exploded, luck roll).
  */
 @Mixin(StairsBlock.class)
 public abstract class StairsBlockMixin extends Block {

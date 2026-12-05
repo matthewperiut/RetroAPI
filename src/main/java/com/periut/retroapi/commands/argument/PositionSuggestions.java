@@ -38,7 +38,7 @@ final class PositionSuggestions {
         return context.getSource() instanceof RetroCommandSource source ? source.getLookedAtBlock() : null;
     }
 
-    static CompletableFuture<Suggestions> suggest(final SuggestionsBuilder builder, final boolean blockPos, final Position lookedAtBlock) {
+    static CompletableFuture<Suggestions> suggest(final SuggestionsBuilder builder, final Position lookedAtBlock) {
         final String[] target = coordinates(lookedAtBlock);
         final String remaining = builder.getRemaining();
         final List<String> candidates = new ArrayList<>(3);

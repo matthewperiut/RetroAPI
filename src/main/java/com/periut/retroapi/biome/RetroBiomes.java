@@ -1,5 +1,6 @@
 package com.periut.retroapi.biome;
 
+import com.periut.retroapi.entity.RetroSpawnGroups;
 import com.periut.retroapi.mixin.biome.BiomeSpawnAccessor;
 
 import net.minecraft.entity.LivingEntity;
@@ -13,13 +14,10 @@ import java.util.List;
  * {@link BiomeBuilder} authors a brand-new biome, this reaches into one that already
  * exists and tweaks it.
  *
- * <p>The guiding rule is <b>additive, never destructive</b>. Beta has a single global
- * set of biome objects ({@code Biome.PLAINS}, {@code Biome.FOREST}, ...) shared by every
- * dimension and every mod, so clobbering a spawn list or a color is how mods break each
- * other. Every method here ADDS to a list (and {@link #addSpawn} de-dupes by class first,
- * so registering the same mob twice does not stack), leaving every other mod's entries in
- * place. Reach for {@link #setSpawn}/{@link #clearSpawns} only when you genuinely mean to
- * replace, and know you are taking that biome over.</p>
+ * <p>The guiding rule is <b>additive, never destructive</b>: beta's biome objects are global,
+ * shared by every dimension and every mod. Every method here ADDS to a list (and
+ * {@link #addSpawn} de-dupes by class), leaving other mods' entries in place. Reach for
+ * {@link #setSpawn}/{@link #clearSpawns} only when you mean to take that biome over.</p>
  *
  * <pre>{@code
  * // Make zombies a touch rarer is NOT what this does; it ADDS your mob alongside theirs:
@@ -54,7 +52,7 @@ public final class RetroBiomes {
 	 * rather than duplicated, so calling this twice is safe.
 	 */
 	public static void addSpawn(Biome biome, SpawnGroup group, Class<? extends LivingEntity> entityClass, int weight) {
-		com.periut.retroapi.entity.RetroSpawnGroups.assign(entityClass, vanillaGroup(group));
+		RetroSpawnGroups.assign(entityClass, vanillaGroup(group));
 		List<EntitySpawnGroup> entries = list(biome, group);
 		for (EntitySpawnGroup entry : entries) {
 			if (entry.clazz == entityClass) {

@@ -28,18 +28,9 @@ public class PlayerRendererMixin {
 		at = @At("HEAD")
 	)
 	private void retroapi$captureItemIds(PlayerEntity player, float tickDelta, CallbackInfo ci) {
-		// Capture helmet item id (armor slot 3 = head)
-		if (player.inventory.armor[3] != null) {
-			retroapi$helmetItemId = player.inventory.armor[3].getItem().id;
-		} else {
-			retroapi$helmetItemId = 0;
-		}
-		// Capture held item id
-		if (player.inventory.getSelectedItem() != null) {
-			retroapi$heldItemId = player.inventory.getSelectedItem().itemId;
-		} else {
-			retroapi$heldItemId = 0;
-		}
+		// Armor slot 3 = head.
+		retroapi$helmetItemId = player.inventory.armor[3] != null ? player.inventory.armor[3].getItem().id : 0;
+		retroapi$heldItemId = player.inventory.getSelectedItem() != null ? player.inventory.getSelectedItem().itemId : 0;
 	}
 
 	@ModifyConstant(
@@ -47,10 +38,7 @@ public class PlayerRendererMixin {
 		constant = @Constant(intValue = 256, ordinal = 0)
 	)
 	private int retroapi$fixHelmetBlockCheck(int original) {
-		if (RetroAPI.isBlock(retroapi$helmetItemId)) {
-			return retroapi$helmetItemId + 1;
-		}
-		return original;
+		return RetroAPI.isBlock(retroapi$helmetItemId) ? retroapi$helmetItemId + 1 : original;
 	}
 
 	@ModifyConstant(
@@ -58,9 +46,6 @@ public class PlayerRendererMixin {
 		constant = @Constant(intValue = 256, ordinal = 1)
 	)
 	private int retroapi$fixHeldBlockCheck(int original) {
-		if (RetroAPI.isBlock(retroapi$heldItemId)) {
-			return retroapi$heldItemId + 1;
-		}
-		return original;
+		return RetroAPI.isBlock(retroapi$heldItemId) ? retroapi$heldItemId + 1 : original;
 	}
 }

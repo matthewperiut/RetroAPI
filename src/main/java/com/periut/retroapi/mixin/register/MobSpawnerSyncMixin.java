@@ -14,11 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Makes the vanilla mob spawner say what it spawns - to the client, and to disk without breaking it.
  *
  * <p><b>To the client.</b> b1.7.3 has no packet that carries a spawner's mob, so on a server every
- * spawner in the world renders as the pig the block entity is constructed with, whatever it actually
- * spawns. Implementing {@link RetroSyncedBlockEntity} is the whole fix: RetroAPI's block-entity sync
- * already hooks the two moments that matter - the block entities sent with a chunk, and
- * {@code sendBlockEntityUpdate} when one is marked dirty - and both test for exactly this interface.
- * The wire form is only the name, because the delay and the rotation are the client's own business.
+ * spawner renders as the default pig. Implementing {@link RetroSyncedBlockEntity} is the whole fix
+ * (RetroAPI's block-entity sync tests for this interface). The wire form is only the name; the
+ * delay and the rotation are the client's own business.
  *
  * <p><b>To disk.</b> See {@link Spawners}: a vanilla mob is written where vanilla writes it and nothing
  * else happens; a modded one writes {@code Pig} into the vanilla field so an unmodded game still reads a

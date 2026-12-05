@@ -1,8 +1,8 @@
 package com.periut.retroapi.mixin.dimension;
 
+import com.periut.retroapi.compat.StationBridges;
 import com.periut.retroapi.dimension.HasTeleportationManager;
 import com.periut.retroapi.dimension.TeleportationManager;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -31,11 +31,8 @@ public class PlayerEntityMixin implements HasTeleportationManager {
 	@Override
 	public void setTeleportationManager(TeleportationManager manager) {
 		retroapi$teleportationManager = manager;
-		// Mirror onto StationAPI's teleport slot so a RetroAPI portal works under StationAPI too. Gated +
-		// indirected so the StationAPI reference never loads without StationAPI. Portal-collision only,
-		// not a hot path.
-		if (FabricLoader.getInstance().isModLoaded("stationapi")) {
-			com.periut.retroapi.compat.StationBridges.get().attachPortal((PlayerEntity) (Object) this, manager);
-		}
+		// Mirror onto StationAPI's teleport slot so a RetroAPI portal works under StationAPI too
+		// (a no-op without StationAPI).
+		StationBridges.get().attachPortal((PlayerEntity) (Object) this, manager);
 	}
 }

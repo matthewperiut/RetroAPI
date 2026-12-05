@@ -15,9 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Sugar cane grows on sand as well as dirt and grass. From GameplayEssentials and UniTweaks.
  *
- * <p>Vanilla's check reads the block below and compares it to dirt and grass, so telling it that
- * sand is dirt is enough - no need to duplicate the rest of the placement rules (still needs water
- * beside it) and risk them drifting apart.
+ * <p>Vanilla compares the block below to dirt and grass, so reporting sand as dirt is enough; the
+ * rest of the placement rules (water beside it) stay vanilla's.
  */
 @Mixin(SugarCaneBlock.class)
 public class SugarCaneBlockMixin {

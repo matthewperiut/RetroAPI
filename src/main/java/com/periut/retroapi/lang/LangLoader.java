@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
 public class LangLoader {
@@ -24,12 +26,10 @@ public class LangLoader {
 
 	/**
 	 * Load every mod's lang files into TranslationStorage. Idempotent. Called from {@code RetroAPI.init}
-	 * (common, both sides) BEFORE the registration callbacks fire, and lazily from
-	 * {@link com.periut.retroapi.achievement.RetroAchievements#register} - vanilla {@code Achievement}
-	 * translates eagerly in its constructor, so the lang must already be present when mods
-	 * construct their achievements. The lazy trigger matters because Fabric invokes {@code init}
-	 * entrypoints in mod LOAD order (alphabetical), not dependency order, so a dependent mod
-	 * (e.g. "aether" &lt; "retroapi") can register achievements before RetroAPI's own init runs.
+	 * BEFORE the registration callbacks fire, and lazily from
+	 * {@link com.periut.retroapi.achievement.RetroAchievements#register}: vanilla {@code Achievement}
+	 * translates eagerly in its constructor, and Fabric runs {@code init} entrypoints in mod LOAD order,
+	 * not dependency order, so a dependent mod can register achievements before RetroAPI's own init.
 	 * No-op under StationAPI (it loads lang itself).
 	 */
 	public static void loadModLangFiles() {
@@ -54,9 +54,7 @@ public class LangLoader {
 	 * this part stays here because it needs the registries populated.
 	 */
 	public static void loadTranslations() {
-		TranslationStorage language = TranslationStorage.getInstance();
-		Properties translations = ((LanguageAccessor) language).retroapi$getTranslations();
-		injectDefaults(translations);
+		injectDefaults(((LanguageAccessor) TranslationStorage.getInstance()).retroapi$getTranslations());
 	}
 
 	private static void loadLangPath(Properties translations, String modId, String langPath) {
@@ -74,7 +72,7 @@ public class LangLoader {
 	 * Uses the identifier path formatted as a title (e.g. "test_block" -> "Test Block").
 	 */
 	public static void injectDefaults(Properties translations) {
-		java.util.List<String> autoNamed = new java.util.ArrayList<>();
+		List<String> autoNamed = new ArrayList<>();
 		for (BlockRegistration reg : RetroRegistry.getBlocks()) {
 			String key = reg.getBlock().getTranslationKey() + ".name";
 			if (!translations.containsKey(key)) {
@@ -92,8 +90,6 @@ public class LangLoader {
 			}
 		}
 		if (!autoNamed.isEmpty()) {
-			// Name them, not just count them: a reminder of exactly which content is riding an
-			// AUTO-GENERATED display name (no lang entry). Add a lang line to silence any of these.
 			int shown = Math.min(autoNamed.size(), 20);
 			LOGGER.debug("Using AUTO-GENERATED names for {} unnamed block(s)/item(s) (add a lang entry to override): {}{}",
 				autoNamed.size(), String.join(", ", autoNamed.subList(0, shown)),

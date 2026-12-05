@@ -13,11 +13,9 @@ import net.minecraft.item.ShovelItem;
 /**
  * The blocks vanilla forgot to list as tool-appropriate. From AnnoyanceFix and UniTweaks.
  *
- * <p>Both source mods rewrote {@code AxeItem.axeEffectiveBlocks} and friends from inside the class
- * initialiser, which meant injecting into {@code <clinit>} at a specific field write. That is a
- * fragile place to inject and it fixed the list at startup, so a config change needed a restart.
- * Asking the question at mining time instead is a plain comparison on a hot-but-cheap path, costs
- * nothing measurable, and lets the options take effect immediately.
+ * <p>Both source mods rewrote {@code AxeItem.axeEffectiveBlocks} and friends inside {@code <clinit>},
+ * a fragile injection that also fixed the list at startup. Asking at mining time instead is a cheap
+ * comparison and lets the options take effect immediately.
  *
  * <p>The pressure plate entries are swapped relative to AnnoyanceFix, which had axes listed against
  * the stone plate and pickaxes against the wooden one.

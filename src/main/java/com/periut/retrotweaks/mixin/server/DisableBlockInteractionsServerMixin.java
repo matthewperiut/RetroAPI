@@ -14,10 +14,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * The server-side fallback for "Disable Block Interactions With Keybind": the dedicated client key
- * has no meaning to the server, so on the actual connection used for any real game (multiplayer, and
- * the integrated server singleplayer runs on) sneaking does the same job instead. From
- * GameplayEssentials.
+ * The server-side fallback for "Disable Block Interactions With Keybind": the client key has no
+ * meaning to the server, so there sneaking does the same job. From GameplayEssentials.
  */
 @Mixin(ServerPlayerInteractionManager.class)
 public class DisableBlockInteractionsServerMixin {
@@ -29,7 +27,7 @@ public class DisableBlockInteractionsServerMixin {
 	private int retrotweaks$disableBlockInteractionsKeybind(World world, int x, int y, int z, Operation<Integer> original) {
 		if (Config.GAMEPLAY.disableBlockInteractionsKeybind
 			&& this.player.isSneaking()
-			&& !(this.player.getHand() == null)
+			&& this.player.getHand() != null
 		) {
 			return 0;
 		}

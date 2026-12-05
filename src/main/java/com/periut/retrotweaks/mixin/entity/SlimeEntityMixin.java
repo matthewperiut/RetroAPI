@@ -14,9 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Slimes split even when the killing blow took them below zero health.
  *
- * <p>Vanilla's split code runs {@code while (health > 0)}, so overkill damage silently skips it.
- * Clamping the health back to zero first is the smallest change that makes the existing split code
- * run. From UniTweaks by way of GameplayEssentials.
+ * <p>Vanilla's split code is skipped on overkill damage; clamping the health back to zero first
+ * lets it run. From UniTweaks by way of GameplayEssentials.
  */
 @Mixin(SlimeEntity.class)
 public abstract class SlimeEntityMixin extends LivingEntity {

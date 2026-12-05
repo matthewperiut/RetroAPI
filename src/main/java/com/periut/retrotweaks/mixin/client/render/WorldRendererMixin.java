@@ -22,22 +22,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Sizes the chunk render grid from RetroTweaks' render-distance slider instead of vanilla's four fixed
  * tiers. From UniTweaks' {@code mixin.tweaks.renderdistance.WorldRendererMixin}.
  *
- * <p>{@code WorldRenderer.reload()} is what actually allocates the chunk grid that gets drawn
- * ({@code chunkCountX}/{@code chunkCountZ}, from a {@code j} that vanilla derives from
- * {@code GameOptions.viewDistance} and clamps to 400 blocks), and {@code render()} re-triggers
- * {@code reload()} whenever {@code GameOptions.viewDistance} no longer matches the grid's own
- * {@code lastViewDistance}. Both are patched here, the same way UniTweaks does it:
+ * <p>{@code WorldRenderer.reload()} allocates the chunk grid ({@code chunkCountX}/
+ * {@code chunkCountZ}) from {@code GameOptions.viewDistance}, clamped to 400 blocks, and
+ * {@code render()} re-triggers it whenever {@code viewDistance != lastViewDistance}. Both are
+ * patched, as in UniTweaks:
  *
  * <ul>
- *   <li>{@code reload()}'s three field writes ({@code lastViewDistance}, {@code chunkCountX},
- *   {@code chunkCountZ}) are each overridden right after vanilla makes them - which is what steps
- *   around the 400-block clamp entirely, since that clamp has already run by the time these fire and
- *   nothing here has to touch it. See {@link ModOptions#MAX_RENDER_DISTANCE_CHUNKS} for the bound this
- *   stands in for it.
- *   <li>{@code render()}'s {@code GameOptions.viewDistance != lastViewDistance} check reads RetroTweaks'
- *   own chunk count while the mouse is up, so a reload actually fires once the slider settles on a new
- *   value, but reads back {@code lastViewDistance} itself while a mouse button is down so the check is
- *   never true - and no reload attempted - on every frame mid-drag.
+ *   <li>{@code reload()}'s three field writes are each overridden right after vanilla makes them,
+ *   which sidesteps the 400-block clamp (bounded instead by
+ *   {@link ModOptions#MAX_RENDER_DISTANCE_CHUNKS}).
+ *   <li>{@code render()}'s check reads RetroTweaks' chunk count while the mouse is up, but
+ *   {@code lastViewDistance} itself while a button is down, so no reload fires mid-drag.
  * </ul>
  */
 @Environment(EnvType.CLIENT)

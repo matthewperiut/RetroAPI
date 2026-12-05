@@ -28,10 +28,9 @@ public class MultiplayerMiningDelayFixMixin extends InteractionManager {
 		super(minecraft);
 	}
 
-	@SuppressWarnings("SimplifiableConditionalExpression")
 	@WrapOperation(method = "processBlockBreakingAction",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/MultiplayerInteractionManager;breakingBlock:Z", opcode = Opcodes.GETFIELD, ordinal = 0))
 	private boolean retrotweaks$removeRandomDelay(MultiplayerInteractionManager instance, Operation<Boolean> original) {
-		return Config.BUGFIXES.miningDelayFix ? true : original.call(instance);
+		return Config.BUGFIXES.miningDelayFix || original.call(instance);
 	}
 }

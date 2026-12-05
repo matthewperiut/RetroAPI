@@ -3,7 +3,10 @@ package com.periut.retroapi.storage;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.io.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -46,14 +49,7 @@ public class BackupManager {
 				copyRecursive(child, new File(dest, child.getName()));
 			}
 		} else {
-			try (InputStream in = new FileInputStream(src);
-				 OutputStream out = new FileOutputStream(dest)) {
-				byte[] buf = new byte[8192];
-				int len;
-				while ((len = in.read(buf)) > 0) {
-					out.write(buf, 0, len);
-				}
-			}
+			Files.copy(src.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
 		}
 	}
 }

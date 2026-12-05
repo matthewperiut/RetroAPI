@@ -1,9 +1,11 @@
 package com.periut.retrotweaks.mixin.client.option;
 
+import com.periut.retrotweaks.RetroTweaks;
 import com.periut.retrotweaks.feature.options.ModOptions;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.Option;
@@ -27,9 +29,8 @@ import java.io.PrintWriter;
  * Makes the added video settings behave like vanilla ones: readable, settable, labelled and saved.
  * From UniTweaks.
  *
- * <p>They are stored in a file of their own rather than in options.txt. Vanilla's loader throws on
- * a line it does not recognise and silently drops the rest of the file, so writing our keys there
- * would risk a player's whole options file the moment RetroTweaks was removed.
+ * <p>Stored in their own file, not options.txt: vanilla's loader throws on an unknown line and
+ * drops the rest of the file, which would wreck a player's options once RetroTweaks was removed.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(GameOptions.class)
@@ -50,9 +51,7 @@ public class GameOptionsMixin {
 		else if (option == ModOptions.cloudHeightOption) ModOptions.cloudHeight = value;
 		else if (option == ModOptions.fpsLimitOption) {
 			ModOptions.fpsLimit = value;
-			// Snap to the stop the label has been showing all along, same reasoning and same rounding
-			// as the GUI scale slider below: released mid-drag, the handle should land on the value it
-			// actually selected rather than sit between two stops.
+			// On release, snap the handle to the stop the label shows.
 			if (!Mouse.isButtonDown(0)) {
 				ModOptions.fpsLimit = ModOptions.snapToFpsLimitStep(value);
 			}
@@ -65,10 +64,8 @@ public class GameOptionsMixin {
 			// Applied on release, not while dragging: re-laying out the screen every frame would
 			// move the slider out from under the cursor.
 			if (!Mouse.isButtonDown(0)) {
-				// Snap to the step the label has been showing all along. The handle slides smoothly
-				// under the cursor while dragging, then lands on the value it actually selected
-				// instead of sitting between two steps. refreshScreen rebuilds the widgets, and a
-				// rebuilt SliderWidget reads its position back from getFloat, so it moves with it.
+				// Snap to the step the label shows; refreshScreen rebuilds the slider, which reads
+				// its position back from getFloat.
 				ModOptions.guiScale = ModOptions.snapToGuiScaleStep(value);
 				ModOptions.realGuiScale = ModOptions.guiScale;
 				ModOptions.refreshScreen(this.minecraft);
@@ -107,7 +104,7 @@ public class GameOptionsMixin {
 	@Inject(method = "getString", at = @At("HEAD"), cancellable = true)
 	private void retrotweaks$getString(Option option, CallbackInfoReturnable<String> cir) {
 		if (!ModOptions.isModOption(option)) return;
-		String label = retrotweaks$label(option);
+		String label = ModOptions.optionLabel(option);
 		if (option == ModOptions.cloudsOption) {
 			cir.setReturnValue(label + (ModOptions.clouds ? "ON" : "OFF"));
 		} else if (option == ModOptions.fpsLimitOption) {
@@ -135,11 +132,6 @@ public class GameOptionsMixin {
 		}
 	}
 
-	@Unique
-	private String retrotweaks$label(Option option) {
-		return ModOptions.optionLabel(option);
-	}
-
 	@Inject(method = "load", at = @At("TAIL"))
 	private void retrotweaks$load(CallbackInfo ci) {
 		File file = retrotweaks$file();
@@ -162,7 +154,7 @@ public class GameOptionsMixin {
 				}
 			}
 		} catch (Exception e) {
-			com.periut.retrotweaks.RetroTweaks.LOGGER.warn("Could not read {}", RETROTWEAKS_OPTIONS_FILE, e);
+			RetroTweaks.LOGGER.warn("Could not read {}", RETROTWEAKS_OPTIONS_FILE, e);
 		}
 	}
 
@@ -185,13 +177,13 @@ public class GameOptionsMixin {
 			writer.println("fov:" + ModOptions.fov);
 			writer.println("clouds:" + ModOptions.clouds);
 		} catch (Exception e) {
-			com.periut.retrotweaks.RetroTweaks.LOGGER.warn("Could not write {}", RETROTWEAKS_OPTIONS_FILE, e);
+			RetroTweaks.LOGGER.warn("Could not write {}", RETROTWEAKS_OPTIONS_FILE, e);
 		}
 	}
 
 	@Unique
 	private File retrotweaks$file() {
 		if (this.minecraft == null) return null;
-		return new File(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().toFile(), RETROTWEAKS_OPTIONS_FILE);
+		return new File(FabricLoader.getInstance().getGameDir().toFile(), RETROTWEAKS_OPTIONS_FILE);
 	}
 }

@@ -4,52 +4,37 @@ import com.periut.retrotweaks.RetroTweaks;
 import com.periut.retroapi.config.ConfigTree;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * Drives a co-installed UniTweaks from RetroTweaks' own config.
+ * Drives a co-installed UniTweaks from RetroTweaks' own config: the RetroTweaks option is the control
+ * surface, its value is written straight into UniTweaks' live config object, and UniTweaks' own
+ * implementation - the one actually running - reads it from there.
  *
- * <p>RetroTweaks used to simply stand down: an {@code @Opt(source = Mods.UNITWEAKS)} option was forced
- * off and greyed out, and the player had to go and find the same setting again in UniTweaks' own
- * screen. The two mods then had two settings for one feature, and the one you could reach from the
- * RetroTweaks screen was the one that did nothing. This makes the RetroTweaks option the control
- * surface instead: the value the player picks is written straight into UniTweaks' live config object,
- * and UniTweaks' own implementation - the one actually running - reads it from there.
+ * <p><b>Which options - all that pair up.</b> {@code ConfigTree.Option} keeps the player's choice
+ * separate from the effective value in the backing field, and {@link ConfigTree#isStoodDownFor} still
+ * forces that field off for everything UniTweaks owns, so RetroTweaks' own mixin cannot double-apply.
+ * The player's value is still saved to RetroTweaks' config, so removing UniTweaks later brings it
+ * straight back into force. Each {@link #BINDINGS} entry is verified by name and type against
+ * UniTweaks 0.28.0 and 0.29.0.
  *
- * <p><b>Which options - all of them that pair up.</b> There is no need to restrict this to features
- * whose mixin is skipped. {@code ConfigTree.Option} already keeps the player's choice separate from the
- * effective value written into the backing field, and {@link ConfigTree#isStoodDownFor} still forces
- * that field off for everything UniTweaks owns - so RetroTweaks' own mixin reads false and cannot
- * double-apply a thing, whether or not it was loaded. The player's value goes to UniTweaks instead, and
- * is still saved to RetroTweaks' own config, so removing UniTweaks later brings it straight back into
- * force with nothing to re-enter. {@link #BINDINGS} therefore covers every option with a real
- * counterpart; each entry is verified by name and type against UniTweaks 0.28.0 and 0.29.0.
+ * <p>Left out is only what cannot be expressed: the per-block axe/pickaxe effectivity toggles
+ * (UniTweaks has a single {@code blockEffectivenessFix} for all 27) and the shift-placing blacklist
+ * (ours is block ids, theirs is strings). Those keep the greyed-out row.
  *
- * <p>What is left out is only what cannot be expressed: the per-block axe/pickaxe effectivity toggles
- * (RetroTweaks has one switch per block, UniTweaks a single {@code blockEffectivenessFix} for all of
- * them, and folding 27 into 1 would make each of them lie about what it does) and the shift-placing
- * blacklist (ours is block ids, theirs is strings). Those keep the old greyed-out row, which is the
- * honest answer when a value genuinely has nowhere to go.
+ * <p><b>How it reaches UniTweaks.</b> Entirely by reflection, so nothing here imports a UniTweaks or
+ * GCAPI type. UniTweaks' config roots are {@code public static final} fields on
+ * {@code net.danygames2014.unitweaks.UniTweaks}, holding plain {@code public} fields.
  *
- * <p><b>How it reaches UniTweaks.</b> Entirely by reflection, resolved once and cached; nothing here
- * imports a UniTweaks or GCAPI type, so a bare install with neither mod present loads this class,
- * finds nothing, and does nothing. UniTweaks' config roots are {@code public static final} fields on
- * {@code net.danygames2014.unitweaks.UniTweaks}, and the values inside them are plain {@code public}
- * fields, so no API is needed to write them.
- *
- * <p><b>Persistence.</b> GCAPI3 publishes no save entry point ({@code GCAPI} offers only
- * {@code reloadConfig} and {@code getRootConfigScreen}), so writing UniTweaks' YAML means calling
- * {@code GCCore.saveConfig(ModContainer, ConfigCategoryHandler, 32)} - the exact call GCAPI's own
- * config screen makes when you press Back, found via {@code GCCore.MOD_CONFIGS}, which is keyed by the
- * {@code @ConfigRoot} name ("general", "userinterface", ...). That is an implementation package and
- * could be restructured by a future GCAPI, so every step of it is failure-tolerant: if the handles do
- * not resolve, the values are still pushed into the live objects and simply are not written to disk,
- * which costs the player nothing but a re-push on the next launch.
+ * <p><b>Persistence.</b> GCAPI3 publishes no save entry point, so writing UniTweaks' YAML means
+ * calling {@code GCCore.saveConfig(ModContainer, ConfigCategoryHandler, 32)} - the call GCAPI's own
+ * config screen makes on Back - found via {@code GCCore.MOD_CONFIGS}, keyed by {@code @ConfigRoot}
+ * name. That is an implementation package, so every step is failure-tolerant: if it does not resolve,
+ * the live objects are still updated and the values are simply re-pushed on the next launch.
  */
 public final class UniTweaksBridge {
 
@@ -81,10 +66,9 @@ public final class UniTweaksBridge {
 	 * real field of UniTweaks 0.28.0 with a type this can assign.
 	 *
 	 * <p>Deliberately absent, though the features pair up: "Shift Placing Blacklist" (ours is
-	 * {@code Integer[]}, UniTweaks' is {@code String[]}), "Boat Collision Behavior" (ours is a
-	 * three-way enum, UniTweaks' {@code boatsDontBreak} is a boolean) and "Chest Sounds" (two unrelated
-	 * enum types). Each needs a real converter rather than an assignment, and guessing at the mapping
-	 * would be worse than leaving them where they already work.
+	 * {@code Integer[]}, UniTweaks' is {@code String[]}) and "Boat Collision Behavior" (ours is a
+	 * three-way enum, UniTweaks' {@code boatsDontBreak} is a boolean). Each needs a real converter
+	 * rather than an assignment.
 	 */
 	private static final Binding[] BINDINGS = {
 		// -- System: pause on lost focus, autosave, raw input, controller init, dimensions -----------
@@ -242,18 +226,22 @@ public final class UniTweaksBridge {
 				RetroTweaks.LOGGER.warn("UniTweaks bridge: no such RetroTweaks option '{}'", entry.getKey());
 				continue;
 			}
-			Object value = option.get();
-			if (!write(entry.getValue(), value)) continue;
-			// Only a value that actually MOVED earns a YAML write. This runs on every ConfigManager.save,
-			// which includes simply closing the screen, and rewriting six config files each time a player
-			// looked at the options would be a lot of disk for nothing.
-			if (!java.util.Objects.deepEquals(LAST_PUSHED.put(entry.getKey(), value), value)) {
-				changed.add(entry.getValue().root());
-			}
+			write(entry.getValue(), option.get(), changed);
 		}
 		pushResourceUrl(root, changed);
 		pushSleepSpawning(root, changed);
 		for (String rootName : changed) save(rootName);
+	}
+
+	/**
+	 * Writes one value and, only if it actually MOVED since the last push, marks its root for a YAML
+	 * write - this runs on every ConfigManager.save, which includes simply closing the screen.
+	 */
+	private static void write(Binding binding, Object value, Set<String> changed) {
+		if (!write(binding, value)) return;
+		if (!Objects.deepEquals(LAST_PUSHED.put(binding.optionPath(), value), value)) {
+			changed.add(binding.root());
+		}
 	}
 
 	/** Synthetic {@link #LAST_PUSHED} key for the computed sleep-spawning value below. */
@@ -263,14 +251,12 @@ public final class UniTweaksBridge {
 	 * Folds "Bed Behavior When Used = Disable Nightmares" into UniTweaks' {@code disableSleepSpawning}.
 	 *
 	 * <p>Two RetroTweaks options ask for the same thing: the plain "Disable Sleep Mob Spawning" toggle
-	 * (bound one-for-one above) and the DISABLE_NIGHTMARES mode of the bed-behavior enum. Both were
-	 * implemented by {@code NaturalSpawnerMixin}, which stands down when UniTweaks is installed - the
-	 * toggle's value still arrived through its binding, but the enum's half went nowhere and a player
-	 * who chose Disable Nightmares silently got the ambush back. Running after the plain binding, this
-	 * overwrites UniTweaks' field with the OR of the two, so either way of asking works.
+	 * (bound one-for-one above) and the DISABLE_NIGHTMARES mode of the bed-behavior enum, both
+	 * implemented by {@code NaturalSpawnerMixin}, which stands down under UniTweaks. Running after the
+	 * plain binding, this overwrites UniTweaks' field with the OR of the two, so either way of asking
+	 * works.
 	 */
 	private static void pushSleepSpawning(ConfigTree.Category root, Set<String> changed) {
-		if (BY_PATH.isEmpty() || root == null) return;
 		ConfigTree.Option toggle = findOption(root, "gameplay.disableSleepSpawning");
 		ConfigTree.Option bedBehavior = findOption(root, "gameplay.bedBehavior");
 		if (toggle == null || bedBehavior == null) {
@@ -279,10 +265,7 @@ public final class UniTweaksBridge {
 		}
 		boolean value = Boolean.TRUE.equals(toggle.get())
 			|| bedBehavior.get() == com.periut.retrotweaks.config.Enums.BedBehavior.DISABLE_NIGHTMARES;
-		if (!write(new Binding(SLEEP_SPAWNING_KEY, "tweaks", "disableSleepSpawning"), value)) return;
-		if (!java.util.Objects.deepEquals(LAST_PUSHED.put(SLEEP_SPAWNING_KEY, value), value)) {
-			changed.add("tweaks");
-		}
+		write(new Binding(SLEEP_SPAWNING_KEY, "tweaks", "disableSleepSpawning"), value, changed);
 	}
 
 	/**
@@ -296,23 +279,16 @@ public final class UniTweaksBridge {
 	 * because RetroTweaks' side is FOUR options (enable, primary URL, use-alternate, alternate URL)
 	 * folding into UniTweaks' single {@code general.resourceDownloadUrl} string.
 	 *
-	 * <p>Why it must be pushed at all: both mods {@code @ModifyConstant} the same dead vanilla URL in
-	 * {@code ResourceDownloadThread.run}, and the handlers stack - RetroTweaks' (priority 1500,
-	 * applied later, therefore inserted closer to the constant) runs FIRST, and UniTweaks' runs last
-	 * and ignores its input entirely unless its own config string is empty. So with UniTweaks
-	 * installed, whatever the player set on RetroTweaks' screen silently lost to UniTweaks' YAML -
-	 * which can hold a stale mirror, or the truncated URL UniTweaks 0.17 wrote (its issue #26). A
-	 * player whose sound worked on RetroTweaks alone then adds UniTweaks and loses every sound: the
-	 * download thread aborts before registering even the locally cached files, and b1.7.3 goes fully
-	 * silent. Pushing the effective RetroTweaks URL here makes the RetroTweaks option the control
-	 * surface again, exactly like every other bound option.
+	 * <p>Why it must be pushed: both mods {@code @ModifyConstant} the same dead vanilla URL in
+	 * {@code ResourceDownloadThread.run}, and UniTweaks' handler runs last and ignores its input
+	 * unless its own config string is empty. Unpushed, a stale or truncated URL in UniTweaks' YAML
+	 * (0.17 wrote one, its issue #26) aborts the download thread before even the cached files are
+	 * registered, and the game goes fully silent.
 	 *
 	 * <p>"Download Resources" off pushes the empty string: UniTweaks treats empty as pass-through, and
-	 * what reaches it is RetroTweaks' handler output, which for a disabled option is the vanilla URL -
-	 * so "off" still honestly means vanilla behaviour.
+	 * what reaches it is RetroTweaks' handler output, which for a disabled option is the vanilla URL.
 	 */
 	private static void pushResourceUrl(ConfigTree.Category root, Set<String> changed) {
-		if (BY_PATH.isEmpty() || root == null) return;
 		ConfigTree.Option enabled = findOption(root, "multiplayer.useResourcesDownloadUrl");
 		ConfigTree.Option useAlternate = findOption(root, "multiplayer.useAlternateResourcesUrl");
 		ConfigTree.Option primary = findOption(root, "multiplayer.resourcesDownloadUrl");
@@ -326,10 +302,7 @@ public final class UniTweaksBridge {
 			Object chosen = Boolean.TRUE.equals(useAlternate.get()) ? alternate.get() : primary.get();
 			if (chosen instanceof String s) url = s;
 		}
-		if (!write(new Binding(RESOURCE_URL_KEY, "general", "resourceDownloadUrl"), url)) return;
-		if (!java.util.Objects.deepEquals(LAST_PUSHED.put(RESOURCE_URL_KEY, url), url)) {
-			changed.add("general");
-		}
+		write(new Binding(RESOURCE_URL_KEY, "general", "resourceDownloadUrl"), url, changed);
 	}
 
 	/** What each bound option was last seen holding, so {@link #push} can tell a change from a re-push. */
@@ -380,9 +353,8 @@ public final class UniTweaksBridge {
 	 * exact match) and {@code Enums.ChestSounds} to its {@code ChestSoundsEnum} (ours is NONE/DOOR, a
 	 * subset of its NONE/MODERN/DOOR - RetroTweaks ships no sound files, so it never asks for MODERN).
 	 *
-	 * <p>Matching on the name rather than the ordinal on purpose: an ordinal silently maps to whatever
-	 * happens to sit at that index if either mod ever inserts a constant, whereas a name that stops
-	 * existing returns null here and is reported instead of quietly setting the wrong thing.
+	 * <p>By name rather than ordinal on purpose: a name that stops existing returns null here and is
+	 * reported, instead of quietly setting whatever sits at that index.
 	 *
 	 * @return the converted value, or null when there is no honest conversion
 	 */
@@ -435,10 +407,5 @@ public final class UniTweaksBridge {
 			RetroTweaks.LOGGER.warn("UniTweaks bridge: values applied, but GCAPI would not save '{}'"
 				+ " - they will be re-applied on the next launch", rootName, e);
 		}
-	}
-
-	/** Every option path this bridge owns, for diagnostics. */
-	public static List<String> delegatedPaths() {
-		return new ArrayList<>(BY_PATH.keySet());
 	}
 }

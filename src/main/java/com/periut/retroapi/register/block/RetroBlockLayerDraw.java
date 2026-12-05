@@ -5,12 +5,9 @@ package com.periut.retroapi.register.block;
  *
  * <p>The renderer draws a layered block once per layer. For each extra pass it stashes that layer's tint
  * here and forces the sprite through the block renderer's texture override, so the ordinary block draw
- * path renders the overlay - no custom renderer, no model JSON. The block's color hook reads
- * {@link #forcedTint} back, which is why this lives in a common package: {@code Block.getColorMultiplier}
- * is a common method, and a client-only class referenced from it would be a landmine on a dedicated server.
- *
- * <p>Nothing is cached: layers are asked for and drawn fresh per chunk rebuild, so the cost scales with
- * how many layered blocks are visible, not with how many distinct looks exist.
+ * path renders the overlay. The block's color hook reads {@link #forcedTint} back, which is why this
+ * lives in a common package: {@code Block.getColorMultiplier} is a common method and must not
+ * reference a client-only class.
  */
 public final class RetroBlockLayerDraw {
 

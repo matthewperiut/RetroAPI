@@ -19,16 +19,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Last durability point fix: normally {@code tryBreakBlock} calls {@code ItemStack.onRemoved} (which
- * can destroy the tool) before {@code Block.afterBreak} (which drops the block, and for some blocks
- * checks the tool that is doing the harvesting). If the tool breaks on that exact swing, its item is
- * gone by the time {@code afterBreak} looks for it, and the block fails to drop. The fix runs
- * {@code afterBreak} once, early, right before {@code onRemoved} instead of after, then cancels the
- * later vanilla call to avoid dropping the block twice. From UniTweaks
- * (mixin/bugfixes/lastdurabilityfix/ServerPlayerInteractionManagerMixin).
+ * Last durability point fix: {@code tryBreakBlock} calls {@code ItemStack.onRemoved} (which can
+ * destroy the tool) before {@code Block.afterBreak} (which drops the block, and for some blocks
+ * checks the harvesting tool), so a tool breaking on that swing loses the drop. The fix runs
+ * {@code afterBreak} early, right before {@code onRemoved}, then cancels the later vanilla call so
+ * the block is not dropped twice. From UniTweaks.
  *
- * <p>This is the server half, authoritative for real multiplayer and any hosted/LAN game; see
- * {@code SingleplayerLastDurabilityFixMixin} for the client half offline singleplayer uses instead.
+ * <p>Server half (multiplayer and hosted games); {@code SingleplayerLastDurabilityFixMixin} is the
+ * client half used by offline singleplayer.
  */
 @Mixin(ServerPlayerInteractionManager.class)
 public class LastDurabilityFixMixin {
@@ -62,10 +60,6 @@ public class LastDurabilityFixMixin {
 	@WrapWithCondition(method = "tryBreakBlock",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;afterBreak(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/PlayerEntity;IIII)V"))
 	private boolean retrotweaks$cancelAfterBreak(Block instance, World world, PlayerEntity player, int x, int y, int z, int meta) {
-		if (!Config.BUGFIXES.lastDurabilityFix) {
-			return true;
-		}
-
-		return !retrotweaks$afterBreakHandled;
+		return !Config.BUGFIXES.lastDurabilityFix || !retrotweaks$afterBreakHandled;
 	}
 }

@@ -10,21 +10,11 @@ import org.spongepowered.asm.mixin.Shadow;
 /**
  * Live GUI/sprite texture lookup for extended-range block items.
  * <p>
- * Vanilla {@code BlockItem} snapshots {@code block.getTexture(2)} once in its
- * constructor. RetroAPI mods typically assign block textures AFTER
- * {@code register()} (which constructs the BlockItem), so the snapshot is a
- * stale slot 0 - flat-rendered blocks (torch/cross render types) then draw
- * terrain atlas entry 0 in inventories, in hand, and as dropped items.
- * (3D-rendered blocks are unaffected: BlockRenderer queries the block live.)
- * <p>
- * Querying the block live removes the registration-order dependency entirely,
- * follows StationAPI atlas re-resolution ({@code RetroTextures.resolveStationAPITextures}
- * updates {@code block.textureId}), and follows ID remaps ({@code IdAssigner}
- * updates {@code blockId}). Vanilla blocks (id &lt; 256) keep the snapshot
- * behavior bit-for-bit.
- * <p>
- * A block item that has been given an icon of its own with
- * {@link RetroTextures#setItemSprite} keeps it: see {@code getTextureId} below.
+ * Vanilla {@code BlockItem} snapshots {@code block.getTexture(2)} once in its constructor, but
+ * RetroAPI mods typically assign block textures AFTER {@code register()} constructs the BlockItem,
+ * so flat-rendered blocks (torch/cross render types) would draw terrain atlas entry 0 as items.
+ * Querying the block live also follows StationAPI atlas re-resolution and ID remaps. Vanilla blocks
+ * (id &lt; 256) keep the snapshot behavior.
  */
 @Mixin(BlockItem.class)
 public abstract class BlockItemTextureMixin extends Item {
@@ -37,11 +27,8 @@ public abstract class BlockItemTextureMixin extends Item {
 
 	@Override
 	public int getTextureId(int damage) {
-		// Unless the item was given a sprite of its own. Following the block is a repair for a snapshot
-		// taken too early, not a rule that a block item may not have its own icon, and it has to yield to
-		// someone who has actually said what they want. Without this, setTextureId on a modded block item
-		// is silently ignored: the icon follows the block no matter what anyone sets, which is a hard
-		// thing to see, because the sprite it falls back to is a real one that draws perfectly.
+		// An item given its own sprite (RetroTextures.setItemSprite) keeps it; otherwise setTextureId
+		// on a modded block item would be silently ignored.
 		if (RetroTextures.hasOwnItemSprite(this.id)) {
 			return super.getTextureId(damage);
 		}

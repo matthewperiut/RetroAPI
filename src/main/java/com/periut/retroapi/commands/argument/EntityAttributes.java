@@ -32,10 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * matters: beta's {@code getShort} answers 0 for a key that is not there, so reading a compound
  * holding only {@code Color} would set the sheep's colour and its health to zero in the same call.
  *
- * <p><b>Why mods need no API for this.</b> A modded entity already overrides {@code writeNbt} and
- * {@code readNbt} - it has to, or it would not survive a save - so its attributes are summonable the
- * moment it is registered, under the same names it uses on disk, with suggestions and all. There is
- * nothing to register and nothing to keep in step.
+ * <p>Mods need no API for this: a modded entity already overrides {@code writeNbt}/{@code readNbt}
+ * to survive a save, so its attributes are summonable, with suggestions, under its on-disk names.
  */
 public final class EntityAttributes {
     /** Attribute names per entity id. Built once per type from a throwaway entity. */

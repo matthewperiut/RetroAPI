@@ -9,7 +9,6 @@ import net.minecraft.world.World;
 
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -20,8 +19,6 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(World.class)
 public class WorldAutosaveMixin {
-
-	@Shadow protected int saveInterval;
 
 	@WrapOperation(method = "<init>(Lnet/minecraft/world/storage/WorldStorage;Ljava/lang/String;JLnet/minecraft/world/dimension/Dimension;)V",
 		at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD, target = "Lnet/minecraft/world/World;saveInterval:I"))

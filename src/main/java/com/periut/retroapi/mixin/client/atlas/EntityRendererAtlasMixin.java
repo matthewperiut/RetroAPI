@@ -9,15 +9,11 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
 /**
- * Fix the on-fire overlay for entities on an EXPANDED terrain atlas. Vanilla
- * {@code EntityRenderer.renderOnFire} binds {@code /terrain.png} and normalizes the fire sprite's
- * pixel coordinates by a hardcoded {@code 256.0F} - correct only for the vanilla 256x256 atlas.
- * Once modded block textures grow the atlas (512+), those UVs land in the wrong cell (usually an
- * empty, fully transparent slot), so burning entities show NO flames at all on a RetroAPI client
- * while behaving normally otherwise. Same correction the other atlas mixins apply
- * ({@code ItemInHandRendererMixin} already fixes the first-person {@code renderFireOverlay}).
- * Sprite-local pixel offsets (the {@code 16}/{@code 15.99F} constants) are untouched - cells stay
- * 16px; only the divisor scales with the atlas.
+ * Fixes the on-fire overlay for entities on an EXPANDED terrain atlas: vanilla
+ * {@code EntityRenderer.renderOnFire} normalizes the fire sprite by a hardcoded {@code 256.0F},
+ * so on a grown atlas the UVs land in the wrong (usually transparent) cell and burning entities
+ * show no flames. Sprite-local offsets ({@code 16}/{@code 15.99F}) are untouched: cells stay
+ * 16px, only the divisor scales. ({@code ItemInHandRendererMixin} fixes the first-person overlay.)
  */
 @Mixin(EntityRenderer.class)
 @Environment(EnvType.CLIENT)

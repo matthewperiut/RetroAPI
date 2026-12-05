@@ -14,7 +14,7 @@ import java.util.Map;
  * Usage:
  * <pre>
  * // Use a vanilla render type
- * block.setRenderType(RenderTypes.STAIRS); // resolves to 10
+ * block.renderType(RenderTypes.STAIRS); // resolves to 10
  *
  * // Register and use a custom render type
  * NamespacedIdentifier SLOPE = RenderType.register(
@@ -24,7 +24,7 @@ import java.util.Map;
  *         return true;
  *     }
  * );
- * block.setRenderType(SLOPE);
+ * block.renderType(SLOPE);
  * </pre>
  *
  * @see RenderTypes for vanilla render type constants
@@ -67,7 +67,7 @@ public final class RenderType {
 	 *
 	 * @param id       unique identifier for the render type
 	 * @param renderer the rendering implementation
-	 * @return the identifier (for use with {@link RetroBlockAccess#retroapi$setRenderType})
+	 * @return the identifier (for use with {@code RetroBlockAccess.renderType})
 	 */
 	public static NamespacedIdentifier register(NamespacedIdentifier id, CustomBlockRenderer renderer) {
 		if (idMap.containsKey(id)) {
@@ -107,15 +107,12 @@ public final class RenderType {
 	 * Declares that blocks of this render type are drawn as a FLAT SPRITE when they are an item, rather
 	 * than as a little three-dimensional block.
 	 *
-	 * <p>Beta already makes this choice, in {@code BlockRenderManager.isSideLit}: a cube, a slab and a
-	 * few others are drawn in 3D, and a torch, a door, a ladder or a pane of glass are drawn as the item
-	 * sprite instead, because those shapes are unreadable at inventory size and their real look is not
-	 * something you can build out of six faces of one texture anyway. Custom render types default to the
-	 * 3D form, which is right for most of them and wrong for exactly the shapes vanilla also excludes.
+	 * <p>Beta makes this choice in {@code BlockRenderManager.isSideLit}: cubes, slabs and a few others
+	 * are drawn in 3D; a torch, a door or a ladder as the item sprite. Custom render types default to
+	 * the 3D form.
 	 *
-	 * <p>Applies to all three places an item is drawn - the inventory slot, the player's hand, and a
-	 * dropped stack on the ground - because all three ask the same question. The sprite comes from the
-	 * item, so give the block's item a texture ({@code Item.setTextureId}, or
+	 * <p>Applies to the inventory slot, the player's hand and a dropped stack alike. The sprite comes
+	 * from the item, so give the block's item a texture ({@code Item.setTextureId}, or
 	 * {@code RetroTextures.addItemTexture} and track it); a block id at or above 256 is drawn from
 	 * {@code /gui/items.png}, not the terrain sheet.
 	 */
@@ -147,4 +144,3 @@ public final class RenderType {
 		return numericId >= 18;
 	}
 }
-

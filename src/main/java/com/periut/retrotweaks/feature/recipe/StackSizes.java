@@ -8,9 +8,8 @@ import net.minecraft.item.Item;
 /**
  * Modern stack sizes for doors and signs. From UniTweaksTelsAddons.
  *
- * <p>b1.7.3 stacks all three to 1, which is a real nuisance when building. Applied by writing the
- * item's max count, which can be changed at any time - so unlike the original this needs no restart,
- * and turning it back off restores the vanilla value rather than leaving 64 behind.
+ * <p>b1.7.3 stacks all three to 1. Applied by writing the item's max count, so it needs no restart
+ * and turning it back off restores the vanilla value.
  */
 public final class StackSizes {
 

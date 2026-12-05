@@ -36,11 +36,9 @@ import java.util.Map;
  * block or item to a different number.
  *
  * <p>Every {@link ItemStack} built before that point stores the <em>provisional</em> number in its
- * {@code itemId} field, and an {@code ItemStack} is exactly how recipes, smelting results, fuels and
- * achievement icons are declared. Left alone, they keep pointing at whatever now lives at the old slot -
- * usually nothing - so a recipe silently stops matching even though it is still in the list. That is the
- * "my recipes exist but the game doesn't know them, and relaunching sometimes fixes it" bug: it depends
- * entirely on whether this session's provisional ids happened to match the world's saved ones.
+ * {@code itemId} field, and that is how recipes, smelting results, fuels and achievement icons are
+ * declared. Left alone they point at whatever now lives at the old slot, so a recipe silently stops
+ * matching whenever this session's provisional ids differ from the world's saved ones.
  *
  * <p>So after a remap pass RetroAPI sweeps its own id-keyed tables ({@link #apply}) and fires
  * {@link IdRemapCallback} so mods can fix any {@code ItemStack} they cached themselves:
@@ -133,7 +131,7 @@ public final class IdRemap {
 			return;
 		}
 		int stacks = fixCraftingRecipes() + fixSmelting() + fixAchievements();
-		fixFuels();
+		RetroRecipes.remapFuelIds(this);
 
 		IdRemapCallback.EVENT.invoker().onIdsRemapped(this);
 
@@ -194,9 +192,6 @@ public final class IdRemap {
 		return fixed;
 	}
 
-	private void fixFuels() {
-		RetroRecipes.remapFuelIds(this);
-	}
 
 	private int fixAchievements() {
 		int fixed = 0;

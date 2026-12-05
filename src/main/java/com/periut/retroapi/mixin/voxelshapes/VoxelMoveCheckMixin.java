@@ -27,14 +27,11 @@ public abstract class VoxelMoveCheckMixin {
 
     @Redirect(method = "onPlayerMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayNetworkHandler;teleport(DDDFF)V", ordinal = 0))
     private void retroapi$verifyBlockIntersectionForBlockVoxelShapes(ServerPlayNetworkHandler instance, double e, double f, double g, float h, float v) {
-        // A player who passes through terrain is INSIDE blocks on purpose. The server re-simulates their move and drags
-        // them back out of anything they collide with, and that check is a plain block-box query which
-        // never consults the entity's noClip flag - so the one rubber-band correction that has to be
-        // suppressed is this one, and only while they are actually flying.
+        // A noclip-flying player is INSIDE blocks on purpose; the server's rubber-band check never
+        // consults noClip, so suppress the correction while they are flying.
         //
-        // This gate lives here rather than in the commands mixin because both are @Redirect on the SAME
-        // teleport() call: two redirects on one call site is a hard conflict, and mixin resolves it by
-        // silently dropping one of them (which one is load order). One redirect, both concerns.
+        // This gate lives here rather than in the commands mixin because two @Redirects on the SAME
+        // teleport() call conflict, and mixin silently drops one of them. One redirect, both concerns.
         if (RetroFlight.ignoresBlocks(this.player.name)) {
             return;
         }
@@ -68,9 +65,8 @@ public abstract class VoxelMoveCheckMixin {
                             boxes = voxelShape.getOffsetBoxes();
                         }
                     } else {
-                        // getCollisionShape is null for non-colliding blocks (flowers, the
-                        // pink flower, ...). List.of(null) throws, which kicked the player on
-                        // any move near one, so guard it.
+                        // getCollisionShape is null for non-colliding blocks (flowers, ...), and
+                        // List.of(null) throws, so guard it.
                         Box collisionShape = block.getCollisionShape(world, x, y, z);
                         boxes = collisionShape != null ? List.of(collisionShape) : null;
                     }

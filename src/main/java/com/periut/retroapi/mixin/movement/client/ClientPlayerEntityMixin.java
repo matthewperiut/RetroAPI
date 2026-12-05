@@ -108,14 +108,11 @@ abstract public class ClientPlayerEntityMixin extends PlayerEntity {
      * LocalPlayer.suffocatesAt, which is what pushOutOfBlock's probes should have been. Every probe
      * in that method routes through this one helper, so correcting it here covers all of them.
      *
-     * <p>Beta asks whether the block at the sample point OR THE ONE ABOVE IT suffocates - a player
-     * is two blocks tall, so that is a fair shorthand. It stops being one at 0.6 tall: swim into a
-     * one-block gap and the block above is the ceiling, so every probe reports suffocation and the
-     * method shoves the player back out at 0.1/tick. That is the wall you hit swimming into a 1x1
-     * hole. Modern tests a column bounded by the player's own {@code boundingBox.minY..maxY}
-     * instead, so a ceiling the body does not reach is simply not part of the question; do the
-     * same here. For a 1.8 tall pose both probes still overlap the box, so standing behaviour is
-     * bit-for-bit what it was.
+     * <p>Beta asks whether the block at the sample point OR THE ONE ABOVE IT suffocates, assuming a
+     * two-block-tall player. At 0.6 tall in a one-block gap the block above is the ceiling, so every
+     * probe reports suffocation and the player is shoved back out. Like modern, only test blocks
+     * within the player's own {@code boundingBox.minY..maxY}; for a 1.8 tall pose both probes still
+     * overlap the box, so standing behaviour is unchanged.
      */
     @Redirect(
             method = "shouldSuffocate",
@@ -133,14 +130,14 @@ abstract public class ClientPlayerEntityMixin extends PlayerEntity {
     private boolean retroapi$canStartSprinting(boolean hasForwardImpulse) {
         return !this.retroapi$isSprinting()
                 && hasForwardImpulse
-                && this.retroapi$isSprintingPossible(false)
+                && !this.retroapi$isInShallowWater()
                 && (!this.retroapi$isMovingSlowly() || this.retroapi$isUnderWater());
     }
 
     /** LocalPlayer.shouldStopRunSprinting. Beta has no minor-collision concept, so any wall stops it. */
     @Unique
     private boolean retroapi$shouldStopRunSprinting(boolean hasForwardImpulse) {
-        return !this.retroapi$isSprintingPossible(false) || !hasForwardImpulse || this.horizontalCollision;
+        return this.retroapi$isInShallowWater() || !hasForwardImpulse || this.horizontalCollision;
     }
 
     /**
@@ -153,14 +150,9 @@ abstract public class ClientPlayerEntityMixin extends PlayerEntity {
     }
 
     /**
-     * LocalPlayer.isSprintingPossible. The food and blindness halves have no beta equivalent, so
-     * only the shallow-water rule survives: you cannot break into a sprint while wading.
+     * What survives of LocalPlayer.isSprintingPossible (food and blindness have no beta equivalent):
+     * you cannot sprint while wading.
      */
-    @Unique
-    private boolean retroapi$isSprintingPossible(boolean allowedInShallowWater) {
-        return allowedInShallowWater || !this.retroapi$isInShallowWater();
-    }
-
     @Unique
     private boolean retroapi$isInShallowWater() {
         return this.isSubmergedInWater() && !this.retroapi$isUnderWater();

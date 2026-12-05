@@ -9,12 +9,8 @@ import net.minecraft.client.gui.widget.EntryListWidget;
 import net.minecraft.client.render.Tessellator;
 
 /**
- * The scrolling list of saved servers. From MojangFix.
- *
- * <p>Ported from
- * {@code pl.telvarost.mojangfixstationapi.client.gui.multiplayer.MultiplayerServerListWidget}.
- * {@code Config.config.disableServerListIpAddresses} is RetroTweaks' {@code Config.MULTIPLAYER.hideServerListIps}
- * - the toggle this list is the only reader of.
+ * The scrolling list of saved servers. From MojangFix. The only reader of
+ * {@code Config.MULTIPLAYER.hideServerListIps}.
  */
 @Environment(EnvType.CLIENT)
 public class MultiplayerServerListWidget extends EntryListWidget {
@@ -55,10 +51,7 @@ public class MultiplayerServerListWidget extends EntryListWidget {
 	protected void renderEntry(int index, int x, int y, int l, Tessellator arg) {
 		ServerData server = this.parent.getServersList().get(index);
 		this.parent.drawTextWithShadow(this.parent.getFontRenderer(), server.getName(), x + 2, y + 1, 0xffffff);
-		if (Config.MULTIPLAYER.hideServerListIps) {
-			this.parent.drawTextWithShadow(this.parent.getFontRenderer(), "(Hidden)", x + 2, y + 12, 0x808080);
-		} else {
-			this.parent.drawTextWithShadow(this.parent.getFontRenderer(), server.getIp(), x + 2, y + 12, 0x808080);
-		}
+		this.parent.drawTextWithShadow(this.parent.getFontRenderer(),
+			Config.MULTIPLAYER.hideServerListIps ? "(Hidden)" : server.getIp(), x + 2, y + 12, 0x808080);
 	}
 }

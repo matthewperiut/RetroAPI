@@ -5,27 +5,14 @@ import net.minecraft.block.Block;
 /**
  * Corrects smooth lighting on blocks that are not a full cube.
  *
- * <h2>The bug</h2>
- * Beta computes ambient occlusion once per face, as four brightness values, one for each corner of the
- * <em>whole block face</em>. It then hands those four values to {@code renderBottomFace} and friends,
- * which draw the quad at the block's current bounding box. For a full cube those are the same four
- * corners, so nothing is wrong and nothing here changes. For anything smaller they are not: a stair's
- * upper step spans half the block, but it is drawn with the corner values belonging to the full face, so
- * the whole light gradient is stretched across half the distance.
+ * <p>Beta computes ambient occlusion once per face as four brightness values, one per corner of
+ * the <em>whole block face</em>, then draws the quad at the block's current bounding box. On a
+ * partial box (a stair step, a slab) the full-face gradient is therefore stretched over a smaller
+ * quad, and the boxes of one block disagree along a visible seam.
  *
- * <p>That is why a beta stair has a seam. Its two boxes are two separate {@code renderBlock} passes, each
- * stretching the same gradient over a different sub-rectangle, so where the step meets the slab the two
- * gradients disagree and the discontinuity is visible straight down the block. Every partial block has
- * some version of it; stairs just show it best, because they put two mismatched pieces side by side.
- *
- * <h2>The fix</h2>
- * What the four numbers really describe is a bilinear field over the face: brightness as a function of
- * position. Sampling that field at the corners the quad <em>actually</em> occupies is all that is needed,
- * and it is what modern Minecraft does - its ambient-occlusion pass blends the same four corner values by
- * each vertex's position within the face rather than assuming the vertex sits on a corner.
- *
- * <p>A full-size face samples the field at its own corners and gets its own values back unchanged, so
- * ordinary blocks render exactly as before, bit for bit.
+ * <p>The four values describe a bilinear field over the face; this samples that field at the
+ * corners the quad <em>actually</em> occupies, as modern Minecraft does. A full-size face gets its
+ * own values back unchanged, so ordinary blocks render bit for bit as before.
  */
 public final class RetroSmoothLighting {
 
@@ -46,10 +33,9 @@ public final class RetroSmoothLighting {
 	};
 
 	/**
-	 * Where each of the four vertices sits on a FULL face, in the two axes above, as 0 for the low edge
-	 * and 1 for the high edge. Read straight off the order the vanilla face methods emit vertices in, and
-	 * that order is not the same for any two faces, which is exactly why this table exists rather than a
-	 * clever loop.
+	 * Where each of the four vertices sits on a FULL face, in the two axes above (0 low edge, 1 high
+	 * edge), in the order the vanilla face methods emit vertices. That order differs for every face,
+	 * hence a table rather than a loop.
 	 */
 	private static final int[][][] FACE_CORNERS = {
 		{{0, 1}, {0, 0}, {1, 0}, {1, 1}}, // bottom
@@ -62,11 +48,7 @@ public final class RetroSmoothLighting {
 
 	private RetroSmoothLighting() {}
 
-	/**
-	 * True when a face covers its whole block face, and so needs no correction at all. Checked before
-	 * anything else so that full cubes, which are almost every block drawn in a frame, cost one compare
-	 * per axis and nothing more.
-	 */
+	/** True when a face covers its whole block face and needs no correction: the cheap early out for full cubes. */
 	public static boolean isFullFace(Block block, int face) {
 		int[] axes = FACE_AXES[face];
 		return min(block, axes[0]) <= 0.0 && max(block, axes[0]) >= 1.0

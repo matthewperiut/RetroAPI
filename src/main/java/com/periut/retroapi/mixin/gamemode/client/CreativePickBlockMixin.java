@@ -4,7 +4,6 @@ import com.periut.retroapi.gamemode.GameModeNetworking;
 import com.periut.retroapi.gamemode.RetroGameMode;
 import com.periut.retroapi.gamemode.RetroGameModes;
 import com.periut.retroapi.register.item.ObtainableItems;
-import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
@@ -21,14 +20,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Middle click as a block picker, which is what modern made it.
  *
- * <p>Beta's own {@code handlePickBlock} can only ever SELECT: it looks the block up in the hotbar and
- * moves the highlight if it finds it, so pointing at something you are not already carrying does
- * nothing at all. Modern's {@code Inventory.setPickedItem} is three cases and this is the same three:
- * already in the hotbar, select it; elsewhere in the inventory, swap it into the held slot; nowhere,
- * and the player is creative, so make one - into the first empty hotbar slot, or the held one.
+ * <p>Beta's {@code handlePickBlock} can only SELECT a block already in the hotbar. This is modern's
+ * {@code Inventory.setPickedItem}: in the hotbar, select it; elsewhere in the inventory, swap it into
+ * the held slot; nowhere, make one - into the first empty hotbar slot, or the held one.
  *
- * <p>Survival is left with vanilla's behaviour, as in modern, where picking a block you do not have is
- * a creative-only power.
+ * <p>Survival keeps vanilla's behaviour; picking a block you do not have is creative-only, as in modern.
  */
 @Mixin(Minecraft.class)
 public class CreativePickBlockMixin {
@@ -47,22 +43,17 @@ public class CreativePickBlockMixin {
 		final int targeted = world.getBlockId(crosshairTarget.blockX, crosshairTarget.blockY, crosshairTarget.blockZ);
 
 		// What that block is HELD as, which is not always the block itself: a lit furnace picks as a
-		// furnace, a door block as its door item, redstone wire as redstone dust, a double slab as the
-		// slab it is made of. Same table the give command filters with, so what can be picked and what
-		// can be given are one answer rather than two that drift.
-		//
-		// Grass and bedrock are NOT swapped out - beta only did that because survival could not hold
-		// them, and creative can.
+		// furnace, a door block as its door item, a double slab as its slab. Same table the give command
+		// filters with, so pickable and givable cannot drift apart. Grass and bedrock are NOT swapped
+		// out: creative can hold them.
 		final int id = ObtainableItems.pickedItemId(targeted);
 		if (id <= 0 || id >= Item.ITEMS.length || Item.ITEMS[id] == null) {
 			ci.cancel();
 			return;
 		}
 
-		// Metadata only where the game itself says it means a variant, so wool comes back the right
-		// colour while a leaf block's decay bits do not turn into a damage value nothing can use. A
-		// substituted item keeps the meta too, which is what makes a double slab pick as its own kind
-		// of slab.
+		// Metadata only where the item has subtypes, so wool keeps its colour but a leaf's decay bits do
+		// not become a damage value. A substituted item keeps the meta too (double slab -> its own slab).
 		final int meta = Item.ITEMS[id].hasSubtypes()
 			? world.getBlockMeta(crosshairTarget.blockX, crosshairTarget.blockY, crosshairTarget.blockZ)
 			: 0;
@@ -85,8 +76,8 @@ public class CreativePickBlockMixin {
 			final ItemStack held = inventory.main[inventory.selectedSlot];
 			inventory.main[inventory.selectedSlot] = inventory.main[found];
 			inventory.main[found] = held;
-			retroapi$send(inventory.selectedSlot, inventory.main[inventory.selectedSlot]);
-			retroapi$send(found, inventory.main[found]);
+			GameModeNetworking.setCreativeSlot(inventory.selectedSlot, inventory.main[inventory.selectedSlot]);
+			GameModeNetworking.setCreativeSlot(found, inventory.main[found]);
 			return;
 		}
 
@@ -101,7 +92,7 @@ public class CreativePickBlockMixin {
 
 		inventory.main[slot] = stack;
 		inventory.selectedSlot = slot;
-		retroapi$send(slot, stack);
+		GameModeNetworking.setCreativeSlot(slot, stack);
 	}
 
 	/** The first slot holding this exact item, or -1. */
@@ -114,10 +105,5 @@ public class CreativePickBlockMixin {
 			}
 		}
 		return -1;
-	}
-
-	/** Tells the server, which is the same path the creative screen's own slot edits take. */
-	private static void retroapi$send(int slot, ItemStack stack) {
-		GameModeNetworking.setCreativeSlot(slot, stack);
 	}
 }

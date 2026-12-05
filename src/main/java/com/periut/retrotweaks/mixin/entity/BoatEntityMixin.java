@@ -25,18 +25,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Boat behaviour: what a broken boat drops, what happens when one hits a wall, boat elevators, and
  * the dismount fix. From AnnoyanceFix, BetaTweaks and UniTweaks.
  *
- * <p>Vanilla scatters three planks and two sticks when a boat breaks, which is a loss every time
- * you park badly. "Boats drop themselves" swaps that for the boat item.
- *
- * <p>The collision option has three settings, checked by ordinal so adding a mode later does not
- * mean rewriting the checks: Vanilla (break into planks), Drop Boat (break, but drop the boat) and
+ * <p>"Boats drop themselves" swaps vanilla's three planks and two sticks for the boat item. The
+ * collision option is Vanilla (break into planks), Drop Boat (break, but drop the boat) or
  * Invincible (do not break at all).
  *
- * <p>This whole class is skipped by {@code RetroTweaksMixinPlugin} when UniTweaks is installed - four
- * of its own mixins patch {@code BoatEntity} (elevators, dismount, drops-itself, doesn't-break), and
- * the {@code @ModifyConstant}s below used to carry {@code require = 0} only to survive that overlap
- * silently. Not loading this class at all is what actually fixes it; the {@code require = 0}s were
- * removed once that stand-down made them unnecessary, so a genuine future collision is loud again.
+ * <p>Skipped entirely by {@code RetroTweaksMixinPlugin} when UniTweaks is installed, whose own
+ * mixins patch the same spots; that is why the {@code @ModifyConstant}s need no {@code require = 0}.
  */
 @Mixin(BoatEntity.class)
 public abstract class BoatEntityMixin extends Entity {
@@ -97,8 +91,8 @@ public abstract class BoatEntityMixin extends Entity {
 		target = "Lnet/minecraft/entity/player/PlayerEntity;setVehicle(Lnet/minecraft/entity/Entity;)V", shift = At.Shift.AFTER))
 	private void retrotweaks$dismountFix(PlayerEntity player, CallbackInfoReturnable<Boolean> cir) {
 		if (!Config.BUGFIXES.boatDismountFix) return;
-		// A null vehicle here means the interact was a dismount. Nudging the player up by a
-		// hundredth of a block keeps rounding from dropping them back through the hull.
+		// Null vehicle = the interact was a dismount; the nudge keeps rounding from dropping the
+		// player back through the hull.
 		if (player.vehicle == null) player.setPosition(player.x, player.y + 0.01, player.z);
 	}
 

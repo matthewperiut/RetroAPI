@@ -35,9 +35,8 @@ public abstract class NoclipScrollMixin {
             require = 0
     )
     private void retroapi$scrollSpeed(PlayerInventory inventory, int amount) {
-        // Creative flight deliberately does NOT take the wheel: modern leaves it on the hotbar there and
-        // only spectator (and RetroAPI's own /noclip) uses it as a throttle. Taking it in creative made
-        // the hotbar unusable, which is the opposite of what the mode is for.
+        // Creative flight deliberately does NOT take the wheel (it would make the hotbar unusable);
+        // only spectator and /noclip use it as a throttle, as in modern.
         if (this.player == null || !RetroFlight.ignoresBlocks(this.player.name)) {
             inventory.scrollInHotbar(amount);
             return;

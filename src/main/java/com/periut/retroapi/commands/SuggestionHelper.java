@@ -93,13 +93,10 @@ public final class SuggestionHelper {
      * Whether the command as typed already parses in full, with nothing left over and something to
      * run - in other words, whether pressing Enter now would work.
      *
-     * <p>The completion window arms its highlighted entry, so while it is open Enter completes
-     * instead of sending. Once the command is finished that makes the finished form unreachable, and
-     * Brigadier is what sharpens it into a trap: {@link SuggestionsBuilder#suggest} drops any
-     * candidate equal to what is already typed, so after {@code minecraft:stick} the only entry left
-     * is {@code minecraft:sticky_piston} - Enter would complete to the longer id every time and a
-     * plain stick could never be asked for. So the answer cannot come from the suggestions, which no
-     * longer mention the finished form; it comes from the parse.
+     * <p>The completion window needs this to let Enter send rather than complete. It cannot be read
+     * off the suggestions: {@link SuggestionsBuilder#suggest} drops a candidate equal to what is
+     * typed, so after {@code minecraft:stick} only {@code minecraft:sticky_piston} is left and a
+     * plain stick could never be sent.
      */
     public static boolean isComplete(final ParseResults<?> parse) {
         return parse != null

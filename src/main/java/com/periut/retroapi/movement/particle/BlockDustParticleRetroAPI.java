@@ -39,10 +39,8 @@ public class BlockDustParticleRetroAPI extends BlockDustParticle {
         float f8 = (float) (this.prevY + (this.y - this.prevY) * (double) f - yOffset);
         float f9 = (float) (this.prevZ + (this.z - this.prevZ) * (double) f - zOffset);
 
-        // The world's light where the particle is, which is what vanilla's own BlockParticle.render
-        // multiplies its colour by. Hardcoding 1.0 here is why these lit correctly at noon and stayed
-        // just as bright at sunset and underground, while the breaking particles - still on vanilla's
-        // path - darkened with everything else.
+        // The world's light where the particle is, as vanilla's BlockParticle.render uses; a
+        // hardcoded 1.0 would stay full-bright at night and underground.
         float f10 = this.getBrightnessAtEyes(f);
         arg.color(f10 * this.red, f10 * this.green, f10 * this.blue);
 

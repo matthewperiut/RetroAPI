@@ -23,14 +23,12 @@ import java.util.List;
 /**
  * Appends RetroTweaks' video settings to vanilla's {@code Option} enum. From UniTweaks.
  *
- * <p>An enum cannot be extended, so the constants are built with the enum's own (synthetic)
- * constructor and written into its values array from inside its class initialiser - before anything
- * has had a chance to read it. Everything downstream then treats them as ordinary options.
+ * <p>An enum cannot be extended, so the constants are built with its (synthetic) constructor and
+ * written into its values array from inside its class initialiser, before anything reads it.
  *
- * <p>They are always added, whatever the config says: the enum initialises once per launch, so
- * making membership conditional would put the "restart required" back that this was meant to
- * remove. What the config decides is whether each one is *shown* and *acted on*, which is checked
- * where those things happen.
+ * <p>Always added, whatever the config says: the enum initialises once per launch, so conditional
+ * membership would require a restart. The config only decides whether each one is shown and acted
+ * on, checked where those things happen.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(Option.class)

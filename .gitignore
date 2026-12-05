@@ -35,3 +35,6 @@ workspace/
 
 # macOS
 *.DS_Store
+
+# Game logs
+logs/

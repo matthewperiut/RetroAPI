@@ -1,9 +1,7 @@
-/*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
- */
+/* Ported from WhatAreYouScoring by Telvarost; the scoring rules are unchanged. */
 package com.periut.retrotweaks.mixin.block;
 
+import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.scoring.Score;
 import com.periut.retrotweaks.util.Players;
 
@@ -27,7 +25,7 @@ public abstract class CropsBlockMixin extends PlantBlock {
 
 	@Inject(method = "getDroppedItemId", at = @At("HEAD"))
 	private void retrotweaks$getDroppedItemId(int blockMeta, Random random, CallbackInfoReturnable<Integer> cir) {
-		if (blockMeta == 7) {
+		if (blockMeta == 7 && Config.SCORING.challenge404.enabled) {
 			PlayerEntity player = Players.local();
 			if (null != player) {
 				Score.Fields retrotweaks$s = Score.of(player);

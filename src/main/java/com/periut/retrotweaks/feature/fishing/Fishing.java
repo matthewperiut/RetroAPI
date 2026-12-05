@@ -1,7 +1,9 @@
 package com.periut.retrotweaks.feature.fishing;
 
+import com.periut.retroapi.register.item.RetroFood;
+import com.periut.retroapi.register.item.RetroItemAccess;
+import com.periut.retroapi.register.item.RetroItemIds;
 import com.periut.retrotweaks.RetroTweaks;
-import com.periut.retrotweaks.compat.ApiBridge;
 import com.periut.retrotweaks.config.Config;
 
 import net.minecraft.block.Block;
@@ -9,6 +11,7 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
+import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 
 import java.util.Random;
 
@@ -18,16 +21,12 @@ import java.util.Random;
  * <p>The size is stored in the stack's damage value, so it needs no new item and no registry: a
  * fish caught with RetroTweaks installed is still an ordinary fish to anything else.
  *
- * <p>Sizes come from a gamma distribution, which gives the long right tail a catch record wants -
- * most fish middling, the occasional monster. FishinFoodTweaks used Apache Commons Math for this;
- * the twenty lines of Marsaglia-Tsang below do the same job without the dependency.
+ * <p>Sizes come from a gamma distribution (Marsaglia-Tsang, below), which gives the long right tail
+ * a catch record wants - most fish middling, the occasional monster.
  *
  * <p>FishinFoodTweaks also added four non-vanilla fish item types (common/river/sea/ocean, each raw
- * and cooked). Those need an item registry a vanilla install does not have; when RetroAPI is
- * installed it provides exactly that, so {@link #registerNonVanillaFish()} registers them through
- * {@link ApiBridge#registerRetroFoodItem}, and {@link #RAW}/{@link #COOKED} stay all-null (and
- * {@link Config.FishingAndFood#nonVanillaFish} stays forced off - see {@link
- * com.periut.retroapi.config.Opt#requires()}) when it is not.
+ * and cooked); {@link #registerNonVanillaFish()} registers them through RetroAPI, and
+ * {@link #RAW}/{@link #COOKED} stay all-null until it has run.
  */
 public final class Fishing {
 
@@ -48,8 +47,8 @@ public final class Fishing {
 	 * The four non-vanilla fish types, common/river/sea/ocean, in the order FishinFoodTweaks' own
 	 * {@code Fish} class declared them - the same order {@link #applyNonVanillaType} and
 	 * {@link #applyNonVanillaTypeOnly} roll a {@code fishType} index into. Every slot is {@code null}
-	 * until {@link #registerNonVanillaFish()} has found RetroAPI and succeeded for all eight items;
-	 * {@link #nonVanillaFishAvailable()} is the thing to check before reading these.
+	 * until {@link #registerNonVanillaFish()} has run; check {@link #nonVanillaFishAvailable()}
+	 * before reading these.
 	 */
 	public static final Item[] RAW = new Item[4];
 	public static final Item[] COOKED = new Item[4];
@@ -61,44 +60,38 @@ public final class Fishing {
 	private static boolean nonVanillaFishAvailable;
 
 	/**
-	 * Registers the four non-vanilla fish types (eight items: raw + cooked each) through RetroAPI,
-	 * if it is installed. Called once, unconditionally, from {@link
-	 * com.periut.retrotweaks.compat.retroapi.RetroTweaksRetroInitializer#initRetro()} - RetroAPI's
-	 * own {@code retroapi} entrypoint, not the mod's plain {@code main} entry point, so this always
-	 * runs after RetroAPI's item registry is actually ready. The items have to exist before {@link
-	 * Config.FishingAndFood#nonVanillaFish} can ever do anything, and
-	 * existing is not the same as being used: whether a caught fish actually becomes one of these is
-	 * still decided per catch, by that same option, in {@link #applyNonVanillaType}.
+	 * Registers the four non-vanilla fish types (eight items: raw + cooked each) through RetroAPI.
+	 * To be called once from {@link
+	 * com.periut.retrotweaks.compat.retroapi.RetroTweaksRetroInitializer#initRetro()}, so it runs
+	 * once RetroAPI's item registry is ready. Existing is not the same as being used: whether a
+	 * caught fish becomes one of these is still decided per catch, by {@link
+	 * Config.FishingAndFood#nonVanillaFish}, in {@link #applyNonVanillaType}.
 	 *
 	 * <p>Healing is size-scaled the same way {@code FoodItemMixin} scales the two vanilla fish: each
-	 * item is registered with RetroFood health {@code 0} (a no-op) and does the real heal itself, in
-	 * its {@code onEaten} effect, so the amount can depend on {@link Config.FishingAndFood#randomFishSizes}
-	 * and the size written into the stack's damage value - RetroAPI's own eat hook has no way to
-	 * express that from a fixed number.
+	 * item is registered with RetroFood health {@code 0} and does the real heal in its
+	 * {@code onEaten} effect, so the amount can depend on {@link Config.FishingAndFood#randomFishSizes}
+	 * and the size in the stack's damage value.
 	 */
 	public static void registerNonVanillaFish() {
-		if (!ApiBridge.hasRetroItemRegistry()) return;
-		boolean allRegistered = true;
 		for (int i = 0; i < ITEM_NAMES.length; i++) {
 			String texture = TEXTURE_NAMES[i];
-			Item raw = ApiBridge.registerRetroFoodItem("raw_" + ITEM_NAMES[i], texture + "_raw_fish", 1, 0,
+			RAW[i] = registerFish("raw_" + ITEM_NAMES[i], texture + "_raw_fish",
 				(stack, world, player) -> player.heal(healAmount(stack, 2)));
-			Item cooked = ApiBridge.registerRetroFoodItem("cooked_" + ITEM_NAMES[i], texture + "_cooked_fish", 1, 0,
+			COOKED[i] = registerFish("cooked_" + ITEM_NAMES[i], texture + "_cooked_fish",
 				(stack, world, player) -> player.heal(healAmount(stack, 5)));
-			if (raw == null || cooked == null) {
-				allRegistered = false;
-				continue;
-			}
-			RAW[i] = raw;
-			COOKED[i] = cooked;
 		}
-		nonVanillaFishAvailable = allRegistered;
-		if (allRegistered) {
-			RetroTweaks.LOGGER.info("RetroAPI detected - registered FishinFoodTweaks' four non-vanilla fish types.");
-		} else {
-			RetroTweaks.LOGGER.warn("RetroAPI is installed but registering the non-vanilla fish types did not "
-				+ "fully succeed; they will not appear this session.");
-		}
+		nonVanillaFishAvailable = true;
+		RetroTweaks.LOGGER.info("RetroAPI detected - registered FishinFoodTweaks' four non-vanilla fish types.");
+	}
+
+	/** One unstackable food item, textured from {@code assets/retrotweaks/textures/item/<texturePath>.png}. */
+	private static Item registerFish(String path, String texturePath, RetroFood.OnEaten onEaten) {
+		Item item = new Item(RetroItemIds.allocate());
+		item.setMaxCount(1);
+		return RetroItemAccess.of(item)
+			.texture(NamespacedIdentifiers.from(RetroTweaks.MOD_ID, texturePath))
+			.food(0, false, onEaten)
+			.register(NamespacedIdentifiers.from(RetroTweaks.MOD_ID, path));
 	}
 
 	/** True once all eight non-vanilla fish items exist. See {@link #registerNonVanillaFish()}. */
@@ -111,8 +104,9 @@ public final class Fishing {
 		return Config.FISHING.randomFishSizes ? healingFor(stack) : baseHeal;
 	}
 
-	/** Index into {@link #RAW}/{@link #COOKED} for a non-vanilla raw fish item id, or -1. */
-	private static int nonVanillaRawIndex(int itemId) {
+	/** Which of the four non-vanilla species a raw fish id is, or -1 for vanilla RAW_FISH / anything
+	 * else. Used by {@code FurnaceFishSizeMixin} to cook the right species back out. */
+	public static int rawFishType(int itemId) {
 		for (int i = 0; i < RAW.length; i++) {
 			if (RAW[i] != null && RAW[i].id == itemId) return i;
 		}
@@ -124,12 +118,6 @@ public final class Fishing {
 			if (COOKED[i] != null && COOKED[i].id == itemId) return i;
 		}
 		return -1;
-	}
-
-	/** Which of the four non-vanilla species a raw fish id is, or -1 for vanilla RAW_FISH / anything
-	 * else. Used by {@code FurnaceFishSizeMixin} to cook the right species back out. */
-	public static int rawFishType(int itemId) {
-		return nonVanillaRawIndex(itemId);
 	}
 
 	// ================================================================ catching
@@ -293,7 +281,7 @@ public final class Fishing {
 	}
 
 	public static boolean isRawFish(ItemStack stack) {
-		return stack != null && (stack.itemId == Item.RAW_FISH.id || nonVanillaRawIndex(stack.itemId) >= 0);
+		return stack != null && (stack.itemId == Item.RAW_FISH.id || rawFishType(stack.itemId) >= 0);
 	}
 
 	public static boolean isCookedFish(ItemStack stack) {

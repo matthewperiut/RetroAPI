@@ -15,25 +15,15 @@ import org.lwjgl.input.Keyboard;
 import java.util.List;
 
 /**
- * Every mod that has registered a config, one row each.
- *
- * <p>Reached from the "Mods" button on the top config page. Rows come from
- * {@link RetroConfigs#all()} in registration order, so a mod appears here purely by having called
- * {@code RetroConfigs.register} - there is nothing else to add and nothing to list it in.
- *
- * <p>Each row opens that mod's own {@link ConfigScreen}, which is the same screen this one was opened
- * from: the same widgets, the same descriptions, the same Defaults, and the same red asterisks on
- * anything a server owns. That equality is the point of the API - a mod's settings page is not a
- * lesser version of RetroTweaks', it IS RetroTweaks'.
+ * Every mod that has registered a config, one row each, in {@link RetroConfigs#all()} registration
+ * order. Reached from the "Mods" button on the top config page; each row opens that mod's own
+ * {@link ConfigScreen} - the same screen RetroTweaks' own settings use.
  */
 @Environment(EnvType.CLIENT)
 public class ModsScreen extends ListScreen {
 
-	/**
-	 * The screen outside the config system. This page has nothing above it - it was opened sideways
-	 * from the top config page, not down into - so leaving it leaves entirely rather than putting that
-	 * page back for one more press of Escape.
-	 */
+	/** The screen outside the config system. This page was opened sideways from the top config
+	 *  page, not down into it, so leaving it leaves the config screens entirely. */
 	private final Screen exit;
 
 	public ModsScreen(Screen exit) {
@@ -76,7 +66,7 @@ public class ModsScreen extends ListScreen {
 		this.minecraft.setScreen(exit);
 	}
 
-	/** Escape steps back one level, as it does on every other page here. */
+	/** Escape leaves the same way Done does. */
 	@Override
 	protected void keyPressed(char character, int keyCode) {
 		if (!hasPopup() && keyCode == Keyboard.KEY_ESCAPE) {

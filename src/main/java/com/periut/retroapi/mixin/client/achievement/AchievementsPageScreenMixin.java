@@ -22,27 +22,22 @@ import java.util.List;
  * Adds StationAPI-style multi-page navigation to the vanilla achievements screen, for RetroAPI's own
  * {@link AchievementPage} registry.
  *
- * <p>Applies with or without StationAPI. It used to be disabled when StationAPI was present, on the
- * grounds that StationAPI owns that screen - but StationAPI's navigation only appears once ITS page
- * registry holds more than one page, and a RetroAPI page never enters that registry, so a mod's pages
- * were simply unreachable on any install that had both. The two sit side by side instead: StationAPI's
- * buttons and title stay dormant at its single page while these drive RetroAPI's.
+ * <p>Applies with or without StationAPI: StationAPI's navigation only appears once ITS page registry
+ * holds more than one page, and a RetroAPI page never enters that registry, so disabling this under
+ * StationAPI would make RetroAPI pages unreachable. StationAPI's buttons stay dormant at its single
+ * page while these drive RetroAPI's.
  *
- * <p>This mixin is intentionally SEPARATE from the atlas {@code AchievementsScreenMixin}'s
- * {@code drawTexture @Redirect} and uses only COARSE injection points (method HEAD/TAIL),
- * avoiding the brittle {@code @Local}/{@code @ModifyConstant}/ordinal capture StationAPI relies
- * on - RetroAPI's {@code renderIcons} signature is {@code (IIF)V} (extra float) so those would
- * not transfer. Per-page icon/line filtering is achieved by temporarily swapping
- * {@link Achievements#ACHIEVEMENTS} (which {@code renderIcons} reads directly) to the current
- * page's list for the duration of the method, then restoring it.
+ * <p>Intentionally SEPARATE from the atlas {@code AchievementsScreenMixin}'s {@code drawTexture
+ * @Redirect}, and uses only COARSE injection points (method HEAD/TAIL). Per-page icon/line filtering
+ * temporarily swaps {@link Achievements#ACHIEVEMENTS} (which {@code renderIcons} reads directly) to
+ * the current page's list for the duration of the method.
  */
 @Mixin(AchievementsScreen.class)
 @Environment(EnvType.CLIENT)
 public abstract class AchievementsPageScreenMixin extends Screen {
 
-	// textRenderer (and buttons/width/height) are inherited protected members of Screen, which this
-	// mixin extends - so they are accessed directly, NOT via @Shadow. Shadowing textRenderer fails
-	// because Mixin looks for it on the target AchievementsScreen, where it is not declared.
+	// textRenderer/buttons/width/height are inherited from Screen and accessed directly, NOT via
+	// @Shadow: Mixin would look for them on AchievementsScreen, where they are not declared.
 
 	@Unique
 	private static final int RETROAPI$PREV_BUTTON_ID = "retroapi:achievement_prev".hashCode();
@@ -68,17 +63,9 @@ public abstract class AchievementsPageScreenMixin extends Screen {
 	}
 
 	/**
-	 * The page's own name, under the {@code </>} buttons - on every page, the implicit vanilla one
-	 * included, which reads "Minecraft".
-	 *
-	 * <p>Black, and no exception for the default page: this is exactly what StationAPI's own copy of
-	 * this screen does, and a player who moves between the two installs should not find the label
-	 * appearing, disappearing or changing colour underneath them. It also reads better on the
-	 * parchment background than the white it used to be, which is the reason StationAPI picked black.
-	 *
-	 * <p>An untranslated page falls back to its bare name rather than drawing the raw
-	 * {@code gui.retroapi.achievementPage.*} key at a player - beta's {@code I18n} hands the key back
-	 * when it knows nothing about it.
+	 * The page's own name under the {@code </>} buttons, on every page (the implicit vanilla one reads
+	 * "Minecraft"). Black with no exception for the default page, matching StationAPI's copy of this
+	 * screen. An untranslated page falls back to its bare name: beta's {@code I18n} hands back the key.
 	 */
 	@Inject(method = "setTitle", at = @At("TAIL"))
 	private void retroapi$drawPageTitle(CallbackInfo ci) {

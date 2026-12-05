@@ -30,16 +30,14 @@ public abstract class ItemMixin implements RetroItemAccess {
 	@Shadow public abstract Item setTextureId(int sprite);
 
 	/**
-	 * Resolve the {@link RetroItemAccess#AUTO_ID} sentinel into a real, reserved placeholder slot
-	 * before the constructor consumes it (the original body runs {@code this.id = 256 + id} and
-	 * {@code Item.ITEMS[256 + id] = this} immediately after this point). Allocating here - rather than
-	 * scanning in advance and passing the result in - makes the scan and the store a single atomic
-	 * step, so no other item can ever claim the same slot in between. Any non-sentinel id (including
-	 * the negative ids vanilla {@code BlockItem}s pass) is left untouched.
+	 * Resolves the {@link RetroItemAccess#AUTO_ID} sentinel into a reserved placeholder slot before the
+	 * constructor consumes it ({@code Item.ITEMS[256 + id] = this} runs right after). Allocating here
+	 * makes the scan and the store one atomic step. Any non-sentinel id (including the negative ids
+	 * vanilla {@code BlockItem}s pass) is left untouched.
 	 */
 	@ModifyVariable(method = "<init>(I)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private static int retroapi$resolveAutoId(int id) {
-		return id == RetroItemAccess.AUTO_ID ? RetroItemIds.allocate() : id;
+		return id == RetroItemAccess.AUTO_ID || id == net.ornithemc.osl.items.api.item.ItemExtension.AUTO_ASSIGN_ID ? RetroItemIds.allocate() : id;
 	}
 
 	@org.spongepowered.asm.mixin.Unique
@@ -160,10 +158,8 @@ public abstract class ItemMixin implements RetroItemAccess {
 
 	/**
 	 * Teaches VANILLA that a declared tool is the right tool for a block. Beta answers "is this item
-	 * effective here?" from hardcoded block lists inside each tool item, which no modded item is in and
-	 * no modded block is in either - the reason a custom drill could not harvest a modded (or even a
-	 * vanilla) stone block. Answer it from the {@code mineable/<tool>} tags plus the tool's tier instead,
-	 * so every vanilla path that asks - drops, breaking speed, the "correct tool" check - agrees.
+	 * effective here?" from hardcoded block lists inside each tool item; answer it from the
+	 * {@code mineable/<tool>} tags plus the tool's tier instead, so every vanilla path that asks agrees.
 	 */
 	@Inject(method = "isSuitableFor", at = @At("HEAD"), cancellable = true, require = 0)
 	private void retroapi$isSuitableFor(net.minecraft.block.Block block, CallbackInfoReturnable<Boolean> cir) {
@@ -291,8 +287,7 @@ public abstract class ItemMixin implements RetroItemAccess {
 	public RetroItemAccess overlay(NamespacedIdentifier overlayTextureId, int tint) {
 		retroapi$seedBaseLayer();
 		this.retroapi$declaredLayers.add(com.periut.retroapi.component.RetroTextureLayer.tinted(
-			// get-or-add, not add: the same overlay sprite declared across twenty items is one atlas slot,
-			// and the handle resolves its index at draw time, so this is safe before the atlas is built.
+			// get-or-add, not add: the same overlay sprite across many items is one atlas slot.
 			RetroTextures.getOrAddItemTexture(overlayTextureId), tint));
 		return this;
 	}
@@ -340,10 +335,8 @@ public abstract class ItemMixin implements RetroItemAccess {
 	 * The item's own sprite index, without asking a client-only question on a server.
 	 *
 	 * <p>{@code Item.getTextureId(int)} does not exist in the server jar, and this runs during
-	 * registration on both sides, so calling it there is a {@link NoSuchMethodError} that takes the
-	 * server down. The getter is worth keeping on the client - subclasses override it to vary the sprite
-	 * by metadata - but on a server nothing is ever drawn, and the plain field is what the default
-	 * implementation would have returned anyway.
+	 * registration on both sides, so calling it there is a {@link NoSuchMethodError}. On the client the
+	 * getter is used because subclasses override it.
 	 */
 	@org.spongepowered.asm.mixin.Unique
 	private int retroapi$baseSprite(Item self) {

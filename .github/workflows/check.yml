@@ -26,6 +26,9 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew build -Pstationapi
+      # RetroAPI must keep compiling without RetroTweaks: this fails the moment core references it.
+      - name: Build standalone flavour (no RetroTweaks)
+        run: ./gradlew build -Pstationapi -Pstandalone
       # The smoke tests are NOT run here: they boot a game and regularly stall the runner until the job
       # times out. Run them locally before releasing instead:
       #   ./gradlew serverSmokeTest stapiServerSmokeTest -Pstationapi

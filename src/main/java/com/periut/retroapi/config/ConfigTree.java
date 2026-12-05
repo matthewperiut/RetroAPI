@@ -4,20 +4,23 @@ import com.periut.retroapi.RetroAPI;
 
 import net.fabricmc.loader.api.FabricLoader;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * Reflects over a config object graph once at startup and produces the tree that both the JSON file
  * and the config screen are driven from.
  *
  * <p>Options are declared as plain annotated fields (see {@link Opt}/{@link Cat}) rather than
- * registered by hand: RetroTweaks merges fifteen mods and carries several hundred options, and a
- * registration call per option would be several hundred lines that can silently drift out of sync
- * with the fields they describe.
+ * registered by hand, so declarations cannot drift out of sync with the fields they describe.
  *
  * <p>Each option keeps two values. {@code userValue} is what the user chose and is what gets saved;
  * the field itself holds the <i>effective</i> value, which differs only when another mod already
@@ -30,16 +33,14 @@ public abstract class ConfigTree {
 	public final String name;
 	public final String desc;
 	/**
-	 * Dotted path from the root, e.g. {@code graphics.video.fovOverride}. The one stable name a node
-	 * has that survives being moved between screens, which is what lets something outside this tree -
-	 * {@link com.periut.retrotweaks.compat.UniTweaksBridge} - name an option without holding a
-	 * reference to it. The root itself is "".
+	 * Dotted path from the root, e.g. {@code graphics.video.fovOverride}: a stable name that lets code
+	 * outside the tree (e.g. {@link com.periut.retrotweaks.compat.UniTweaksBridge}) name an option
+	 * without holding a reference to it. The root itself is "".
 	 */
 	public final String path;
 
-	/** {@code parentPath} is null for the root only, whose own path is empty so that its children are
-	 *  named "system", "graphics", ... rather than "retrotweaks.system" - the tree's name for itself is
-	 *  not part of a path THROUGH it. */
+	/** {@code parentPath} is null for the root only; the root's path is empty so its children are
+	 *  named "system", "graphics", ... rather than "retrotweaks.system". */
 	protected ConfigTree(String parentPath, String key, String name, String desc) {
 		this.key = key;
 		this.name = name;
@@ -56,8 +57,7 @@ public abstract class ConfigTree {
 		/**
 		 * Non-null when {@link Cat#gateOption()} named a sibling option: this section only does
 		 * anything while that option holds one of {@link Gate#enabledValues}. Null means always
-		 * available. Set once, during {@link #fill}, and never touches any option's value - only the
-		 * screen reads it, to grey out the group the current choice ignores.
+		 * available. Only the screen reads it, to grey out the group the current choice ignores.
 		 */
 		public Gate gate;
 
@@ -87,8 +87,7 @@ public abstract class ConfigTree {
 
 	/**
 	 * Ties a {@link Category} to a sibling {@link Option} whose current value decides whether that
-	 * section is live. Read fresh on every check - there is nothing to keep in sync, which is also
-	 * why switching the controller back and forth never disturbs the gated section's own values.
+	 * section is live. Read fresh on every check, so there is nothing to keep in sync.
 	 */
 	public static final class Gate {
 		public final Option controller;
@@ -102,7 +101,7 @@ public abstract class ConfigTree {
 		public boolean isOpen() {
 			Object current = controller.get();
 			for (Object value : enabledValues) {
-				if (java.util.Objects.equals(value, current)) return true;
+				if (Objects.equals(value, current)) return true;
 			}
 			return false;
 		}
@@ -249,12 +248,8 @@ public abstract class ConfigTree {
 	/** Reflects over {@code root} and returns the top-level section. */
 	public static Category build(String key, String name, Object root) {
 		Category category = new Category(null, key, name, "");
-		fill(category, root);
+		fill(category, root, Scope.WORLD);
 		return category;
-	}
-
-	private static void fill(Category parent, Object instance) {
-		fill(parent, instance, Scope.WORLD);
 	}
 
 	private static void fill(Category parent, Object instance, Scope scope) {
@@ -282,15 +277,13 @@ public abstract class ConfigTree {
 	}
 
 	/**
-	 * Wires up every gate recorded on a section that was just filled. Deferred to the end of the
-	 * enclosing {@link #fill} call rather than resolved inline because the controlling option is a
-	 * sibling declared anywhere in the same object - including after the gated section in field
-	 * order - so it may not exist yet the moment the section's own node is built.
+	 * Wires up every gate recorded on a section that was just filled. Deferred to the end of
+	 * {@link #fill} because the controlling sibling option may be declared after the gated section.
 	 */
 	private static void resolveGates(Category parent) {
 		for (ConfigTree child : parent.children) {
 			if (!(child instanceof Category node) || node.pendingGateOption.isEmpty()) continue;
-			Option controller = findSibling(parent, node.pendingGateOption);
+			Option controller = findOption(parent, node.pendingGateOption);
 			if (controller == null) {
 				throw new IllegalStateException("Cat.gateOption '" + node.pendingGateOption
 					+ "' on section '" + node.key + "' does not name a sibling @Opt field");
@@ -301,18 +294,15 @@ public abstract class ConfigTree {
 		}
 	}
 
-	private static Option findSibling(Category parent, String fieldName) {
-		for (ConfigTree child : parent.children) {
-			if (child instanceof Option option && option.key.equals(fieldName)) return option;
-		}
-		return null;
-	}
-
 	private static Object[] decodeGateValues(Option controller, String[] names) {
 		Object[] values = new Object[names.length];
 		for (int i = 0; i < names.length; i++) {
 			if (controller.kind == Kind.ENUM) {
-				values[i] = enumConstant(controller, names[i]);
+				try {
+					values[i] = parseEnum(controller, names[i]);
+				} catch (IllegalArgumentException e) {
+					throw new IllegalArgumentException(e.getMessage() + " for gate '" + controller.key + "'");
+				}
 			} else if (controller.kind == Kind.BOOLEAN) {
 				values[i] = Boolean.parseBoolean(names[i]);
 			} else {
@@ -323,12 +313,12 @@ public abstract class ConfigTree {
 		return values;
 	}
 
-	private static Object enumConstant(Option controller, String name) {
-		for (Object constant : controller.enumValues) {
+	/** The enum constant of {@code option} named {@code name}, case-insensitively. */
+	private static Object parseEnum(Option option, String name) {
+		for (Object constant : option.enumValues) {
 			if (((Enum<?>) constant).name().equalsIgnoreCase(name)) return constant;
 		}
-		throw new IllegalArgumentException("'" + name + "' is not one of "
-			+ java.util.Arrays.toString(controller.enumValues) + " for gate '" + controller.key + "'");
+		throw new IllegalArgumentException("'" + name + "' is not one of " + Arrays.toString(option.enumValues));
 	}
 
 	/** Stamps a section's own sources onto every option inside that did not declare its own. */
@@ -354,24 +344,18 @@ public abstract class ConfigTree {
 	private static final String[] EMPTY_SOURCES = new String[0];
 
 	/**
-	 * Asks whether an option's value still reaches the mod that has taken its feature over.
-	 *
-	 * <p>{@link Opt#source()} says "another mod owns this feature", which normally means the row is
-	 * dead. Sometimes it is not: something can hand the player's value ON to that mod, in which case the
-	 * row stays fully editable and only the implementation stands down. Whether such a hand-off exists
-	 * is not something a config tree can know - it belongs to whoever built the bridge - so it is a hook
-	 * rather than a hard-coded call. Answers false until someone installs one, which is the safe way
-	 * round: an option with no bridge greys out and says who owns it.
-	 *
-	 * @see #install(java.util.function.Predicate)
+	 * Whether an option's value (by path) is handed on to the mod that took its feature over
+	 * ({@link Opt#source()}). Such a row stays editable and only our implementation stands down.
+	 * The tree cannot know about bridges, so this is a hook; false until one is installed, which
+	 * greys the row out and names the owner.
 	 */
-	private static java.util.function.Predicate<String> delegation = path -> false;
+	private static Predicate<String> delegation = path -> false;
 
 	/**
 	 * Installs the hand-off check described on {@link #delegation}. Called once, at init, by whoever
 	 * owns the bridge; the tweaks half installs UniTweaks' at startup.
 	 */
-	public static void install(final java.util.function.Predicate<String> check) {
+	public static void install(final Predicate<String> check) {
 		delegation = check == null ? path -> false : check;
 	}
 
@@ -395,8 +379,6 @@ public abstract class ConfigTree {
 	/**
 	 * The mod id an unsatisfied {@link Opt#requires()} would show the player, or an empty string
 	 * when the option declares no requirement or at least one of the mods it names is installed.
-	 * The mirror image of {@link #suppressorOf}: that one greys an option out because a mod IS
-	 * present, this one because none of the required ones is.
 	 */
 	public static String missingRequirementOf(Option option) {
 		if (option.requires.length == 0) return "";
@@ -409,16 +391,10 @@ public abstract class ConfigTree {
 	/**
 	 * Why this option cannot be EDITED right now, or an empty string when it can.
 	 *
-	 * <p>Deliberately not the same question as {@link #isStoodDownFor}. An option whose behaviour
-	 * another mod has taken over is still editable as long as RetroTweaks can pass the value on to that
-	 * mod - which is what {@link com.periut.retrotweaks.compat.UniTweaksBridge} does. The value
-	 * is kept in {@link Option#get()} either way, saved to RetroTweaks' own config either way, and
-	 * becomes live again by itself the day the other mod is uninstalled; greying the row out only ever
-	 * hid a setting the player could perfectly well have changed.
-	 *
-	 * <p>So only two things actually block editing: an optional API the option needs is not installed
-	 * (nothing anywhere can act on the value), or another mod owns it and there is no bridge for it
-	 * (the value would go nowhere).
+	 * <p>Not the same question as {@link #isStoodDownFor}: an option another mod has taken over is
+	 * still editable while its value is passed on to that mod ({@link #isDelegated}). Only two things
+	 * block editing: a required mod is not installed, or another mod owns the option and there is no
+	 * bridge for it.
 	 */
 	public static String unavailableReasonOf(Option option) {
 		String missing = missingRequirementOf(option);
@@ -434,11 +410,9 @@ public abstract class ConfigTree {
 	 * Whether RetroTweaks' own implementation of this option must stand down - i.e. whether the
 	 * effective value written into the backing field is forced off, regardless of what the player chose.
 	 *
-	 * <p>This is the runtime half of what {@link #unavailableReasonOf} used to decide on its own, split
-	 * out because the two answers genuinely differ: a bridged option stands down here (RetroTweaks' own
-	 * mixin must not act while another mod is doing the job) while remaining fully editable there.
-	 * Keeping the stand-down is what makes bridging safe for options whose mixin still loads - the
-	 * player's value reaches the other mod, and ours reads false, so the feature is never applied twice.
+	 * <p>Differs from {@link #unavailableReasonOf}: a bridged option stands down here (our own mixin
+	 * must not act while another mod does the job, or the feature would be applied twice) while
+	 * remaining fully editable there.
 	 */
 	public static boolean isStoodDownFor(Option option) {
 		return !suppressorOf(option).isEmpty() || !missingRequirementOf(option).isEmpty();
@@ -451,9 +425,7 @@ public abstract class ConfigTree {
 	public static String sharedNoteOf(Option option) {
 		String suppressor = suppressorOf(option);
 		if (suppressor.isEmpty()) return "";
-		return isDelegated(option.path)
-			? "shared with " + suppressor
-			: "";
+		return isDelegated(option.path) ? "shared with " + suppressor : "";
 	}
 
 	private static Object read(Field field, Object instance) {
@@ -467,7 +439,7 @@ public abstract class ConfigTree {
 	// ---------------------------------------------------------------- traversal
 
 	/** Visits every option in this subtree, depth first, in declaration order. */
-	public static void forEachOption(ConfigTree node, java.util.function.Consumer<Option> action) {
+	public static void forEachOption(ConfigTree node, Consumer<Option> action) {
 		if (node instanceof Option option) {
 			action.accept(option);
 			return;
@@ -477,9 +449,7 @@ public abstract class ConfigTree {
 
 	/**
 	 * Walks a path of {@link Cat} field names from {@code root} and returns the section at the end, or
-	 * null if any segment is missing or is not itself a section. Lets a caller (e.g. the config screen
-	 * recognising the HUD Positions page for the live preview) name a node by its stable position in
-	 * the tree instead of keeping a reference from when the tree was built.
+	 * null if any segment is missing or is not itself a section.
 	 */
 	public static Category find(Category root, String... keyPath) {
 		Category current = root;
@@ -526,8 +496,8 @@ public abstract class ConfigTree {
 		if (option.kind == Kind.ENUM) return ((Enum<?>) value).name();
 		if (option.kind == Kind.LIST) {
 			List<Object> list = new ArrayList<>();
-			int length = java.lang.reflect.Array.getLength(value);
-			for (int i = 0; i < length; i++) list.add(java.lang.reflect.Array.get(value, i));
+			int length = Array.getLength(value);
+			for (int i = 0; i < length; i++) list.add(Array.get(value, i));
 			return list;
 		}
 		return value;
@@ -549,7 +519,7 @@ public abstract class ConfigTree {
 				}
 				continue;
 			}
-			if (raw == null || !json.containsKey(child.key)) continue;
+			if (raw == null) continue;
 			Option option = (Option) child;
 			try {
 				option.set(decode(option, raw));
@@ -571,20 +541,17 @@ public abstract class ConfigTree {
 			case STRING:
 				return String.valueOf(raw);
 			case ENUM:
-				for (Object constant : option.enumValues) {
-					if (((Enum<?>) constant).name().equalsIgnoreCase(String.valueOf(raw))) return constant;
-				}
-				throw new IllegalArgumentException("'" + raw + "' is not one of " + java.util.Arrays.toString(option.enumValues));
+				return parseEnum(option, String.valueOf(raw));
 			case LIST:
 			default:
 				List<?> list = (List<?>) raw;
 				Class<?> component = option.field.getType().getComponentType();
-				Object array = java.lang.reflect.Array.newInstance(component, list.size());
+				Object array = Array.newInstance(component, list.size());
 				for (int i = 0; i < list.size(); i++) {
 					Object element = list.get(i);
 					if (component == Integer.class && element instanceof Number n) element = n.intValue();
 					else if (component == String.class) element = String.valueOf(element);
-					java.lang.reflect.Array.set(array, i, element);
+					Array.set(array, i, element);
 				}
 				return array;
 		}
@@ -593,13 +560,8 @@ public abstract class ConfigTree {
 	// ---------------------------------------------------------------- the wire
 
 	/**
-	 * One value as a single string, for {@link ConfigSync}'s packets. Deliberately not JSON: a config
-	 * payload is a flat list of one value per key, and a string per value keeps the packet readable and
-	 * the same shape whether it carries the whole set at join or one option an operator just changed.
-	 *
-	 * <p>Lists have no string form here and are excluded from the wire by
-	 * {@link #isSyncable(Option)}; they are edited in the file, which is what a list-shaped option is
-	 * for.
+	 * One value as a single string, for {@link ConfigSync}'s packets (a flat list of one value per
+	 * key). Lists have no string form and are excluded from the wire by {@link #isSyncable(Option)}.
 	 */
 	public static String encodeString(Option option, Object value) {
 		if (value == null) return "";
@@ -613,13 +575,7 @@ public abstract class ConfigTree {
 			case INT -> (int) clamp(Double.parseDouble(text), option);
 			case FLOAT -> (float) clamp(Double.parseDouble(text), option);
 			case STRING -> text;
-			case ENUM -> {
-				for (Object constant : option.enumValues) {
-					if (((Enum<?>) constant).name().equalsIgnoreCase(text)) yield constant;
-				}
-				throw new IllegalArgumentException("'" + text + "' is not one of "
-					+ java.util.Arrays.toString(option.enumValues));
-			}
+			case ENUM -> parseEnum(option, text);
 			case LIST -> throw new IllegalArgumentException("a list option has no single-value form");
 		};
 	}

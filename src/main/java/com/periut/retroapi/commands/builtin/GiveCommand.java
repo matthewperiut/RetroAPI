@@ -29,9 +29,9 @@ import static com.periut.retroapi.commands.argument.ItemArgumentType.item;
 /**
  * {@code /give <targets> <item> [count]}, in modern Minecraft's shape.
  *
- * <p>The targets argument is required, as it is in modern - the old {@code /give <item>} form is
- * gone. Items are named ({@code minecraft:stone}, or {@code minecraft:wool:14} for a subtype), and a
- * count larger than a stack is split across as many slots as it takes, again as modern does.
+ * <p>The targets argument is required, as it is in modern. Items are named ({@code minecraft:stone},
+ * or {@code minecraft:wool:14} for a subtype), and a count larger than a stack is split across as
+ * many slots as it takes, again as modern does.
  */
 public final class GiveCommand {
     /** Beta's monster spawner, the one item that takes an entity argument. */

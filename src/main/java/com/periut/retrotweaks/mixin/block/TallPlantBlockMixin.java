@@ -24,8 +24,7 @@ import net.fabricmc.api.Environment;
  * Tall grass and ferns: shears collect the plant itself, and the whole thing can be hidden.
  * From MiscTweaks and BetaTweaks.
  *
- * <p>"Hide long grass" is a visibility option for players who find the clutter distracting; it
- * removes the render and the hitbox but leaves the block in the world, so nothing is destroyed and
+ * <p>"Hide long grass" removes the render and the hitbox but leaves the block in the world, so
  * turning it back on restores everything.
  */
 @Mixin(TallPlantBlock.class)
@@ -43,9 +42,8 @@ public abstract class TallPlantBlockMixin extends PlantBlock {
 		retrotweaks$brokenByShears = retrotweaks$shearsCollect(meta) && retrotweaks$usedShears(player);
 		if (retrotweaks$brokenByShears) player.inventory.getSelectedItem().damage(1, player);
 		super.afterBreak(world, player, x, y, z, meta);
-		// Cleared here rather than inside getDroppedItemId, because dropStacks calls that AND
-		// getDroppedItemMeta once per dropped item; clearing on the first would leave every drop after
-		// it looking like a normal break.
+		// Cleared here, not in getDroppedItemId: dropStacks calls that and getDroppedItemMeta once per
+		// dropped item, so clearing on the first would make the rest look like a normal break.
 		retrotweaks$brokenByShears = false;
 	}
 
@@ -59,17 +57,10 @@ public abstract class TallPlantBlockMixin extends PlantBlock {
 	}
 
 	/**
-	 * Keeps the variant on the item when the plant is sheared into itself.
+	 * Keeps the variant on the item when the plant is sheared into itself; vanilla's 0 would turn
+	 * every sheared plant into meta 0, the dead shrub.
 	 *
-	 * <p>{@code Block.getDroppedItemMeta} returns 0 for everything and this block never overrode it, so
-	 * a sheared plant became {@code id 31, meta 0} whatever it had been - and meta 0 of this block is
-	 * the dead shrub. That flattening caused two visible bugs at once: the item drew with the shrub
-	 * sprite instead of grass or fern, and placing it back turned tall grass into a shrub. It also made
-	 * the three variants a single indistinguishable stack, so nothing downstream could tint grass and
-	 * fern while leaving the shrub brown.
-	 *
-	 * <p>Only for the shears drop. A normal break yields seeds, and those must keep a damage of 0 - the
-	 * block's meta would be a nonsense damage value on a seed.
+	 * <p>Only for the shears drop: a normal break yields seeds, which must keep a damage of 0.
 	 */
 	@Override
 	protected int getDroppedItemMeta(int meta) {
@@ -94,15 +85,8 @@ public abstract class TallPlantBlockMixin extends PlantBlock {
 	}
 
 	/**
-	 * Whether shears should collect this particular variant, which is two options rather than one:
-	 * the fern has its own switch, because a player who wants ferns obtainable does not necessarily
-	 * want every patch of short grass to become a stack of grass items.
-	 *
-	 * <p>Both drop RetroTweaks' own plant - {@code id 31} at the meta it was - and neither needs any
-	 * other mod installed. An earlier version handed meta 2 over to BHCreative's separately registered
-	 * fern item whenever that mod was present; it no longer does, because block 31's own metas are
-	 * proper items in their own right now (see {@link TallPlantVariants}) and making the drop depend on
-	 * which other mods are installed only made the same shears give you different things.
+	 * Whether shears collect this variant; the fern has its own switch. Both drop block 31 at its own
+	 * meta (see {@link TallPlantVariants}) whatever other mods are installed.
 	 */
 	@Unique
 	private static boolean retrotweaks$shearsCollect(int meta) {

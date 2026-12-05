@@ -1,7 +1,4 @@
-/*
- * Ported from WhatAreYouScoring by Telvarost. The scoring rules are unchanged; the achievement
- * pages it registered are not carried over, as they need an item/achievement registry API.
- */
+/* Ported from WhatAreYouScoring by Telvarost; the scoring rules are unchanged. */
 package com.periut.retrotweaks.mixin.entity;
 
 import com.periut.retrotweaks.config.Config;

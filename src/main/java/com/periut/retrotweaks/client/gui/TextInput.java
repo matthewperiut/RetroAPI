@@ -14,25 +14,17 @@ import java.awt.datatransfer.StringSelection;
 /**
  * A single-line text field with a real caret and a real selection.
  *
- * <p>b1.7.3's own {@code TextFieldWidget} has neither: the insertion point is always the end of the
- * string, drawn as a blinking underscore appended to it, and the only edit is backspace. Fixing a typo
- * near the front of a resource URL therefore means deleting everything after it. This keeps an index
- * into the string instead, draws it as a one-pixel vertical bar between the two characters it sits
- * between, and moves it with the arrow keys (Home/End, and Ctrl for whole words).
+ * <p>b1.7.3's own {@code TextFieldWidget} has neither: its insertion point is always the end of the
+ * string and its only edit is backspace. This keeps a caret index (drawn as a one-pixel bar between
+ * characters, moved with arrows, Home/End, and Ctrl for whole words) and an {@link #anchor} index for
+ * the selection; the two are equal when nothing is selected. Shift extends, click-and-drag sweeps,
+ * Ctrl/Cmd+A/C/X/V all work on either chord - see {@link #isCommandDown()}.
  *
- * <p>Selection is an {@link #anchor} index alongside the caret; the two are equal when nothing is
- * selected. Shift with any movement key extends it, click-and-drag sweeps it, and Ctrl/Cmd+A takes
- * everything. Copy, cut and paste all work, on both the Ctrl and the Cmd chord - see
- * {@link #isCommandDown()}, which is why a Mac's Cmd+V does not have to be retrained as Ctrl+V.
+ * <p>It scrolls horizontally by CARET: {@link #scrollIndex} is the first visible character and only
+ * moves when the caret would otherwise fall off an edge, so typing mid-string leaves the text put.
  *
- * <p>It also scrolls horizontally by CARET rather than by end-of-string: {@link #scrollIndex} is the
- * first visible character and only moves when the caret would otherwise fall off an edge, so typing in
- * the middle of a long value leaves the text where it is instead of yanking the whole line about on
- * every keystroke.
- *
- * <p>Drawing goes through {@link ListScreen}'s handed-out primitives (i.e. {@code Tessellator.INSTANCE})
- * like everything else in this package; the font is asked for measurements only at draw time, which is
- * also the only moment it is available.
+ * <p>Drawing goes through {@link ListScreen}'s handed-out primitives; the font is asked for
+ * measurements only at draw time, which is also the only moment it is available.
  */
 @Environment(EnvType.CLIENT)
 public final class TextInput {
@@ -117,8 +109,7 @@ public final class TextInput {
 
 		if ((blink / BLINK_PERIOD) % 2 == 0) {
 			int caretX = x + TEXT_INSET + screen.gWidth(text.substring(scrollIndex, caret));
-			// A bar BETWEEN characters, one pixel wide and a little taller than the glyphs, rather than
-			// vanilla's underscore appended after them - the whole point is that it can sit mid-string.
+			// A bar BETWEEN characters, one pixel wide and a little taller than the glyphs.
 			screen.gFill(caretX, textY - 1, caretX + 1, textY + 9, ListScreen.TEXT);
 		}
 	}

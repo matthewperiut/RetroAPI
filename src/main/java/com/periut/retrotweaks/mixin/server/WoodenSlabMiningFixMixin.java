@@ -27,16 +27,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * inherits from sharing a block id with the stone/sandstone/cobble slabs. From AnnoyanceFix and
  * UniTweaks (bugfixes/slabminingfix/MiningListener).
  *
- * <p>Both source mods fired this from StationAPI events ({@code IsPlayerUsingEffectiveToolEvent},
- * {@code PlayerStrengthOnBlockEvent}) that carry the mining position with them - StationAPI patches
- * the vanilla harvest/speed calls to attach it. RetroTweaks has no such event, so the position is
- * captured here instead: right before a block is turned to air in {@code tryBreakBlock} (for the
- * harvest check), and via a tiny {@code @Inject}-at-HEAD in each of the methods that score mining
- * progress (for the speed check), since those methods get x/y/z either as parameters or as this
- * class's own {@code miningX/Y/Z} fields depending on which one is running.
+ * <p>The vanilla harvest/speed calls carry no position, so it is captured here: the meta at the head
+ * of {@code tryBreakBlock} (harvest check), and x/y/z at the head of each method that scores mining
+ * progress (speed check), which get them as parameters or as {@code miningX/Y/Z}.
  *
- * <p>This is the server half, authoritative for real multiplayer and any hosted/LAN game; see
- * {@code SingleplayerWoodenSlabMiningFixMixin} for the client half offline singleplayer uses instead.
+ * <p>Server half (multiplayer and hosted games); {@code SingleplayerWoodenSlabMiningFixMixin} is
+ * the client half used by offline singleplayer.
  */
 @Mixin(ServerPlayerInteractionManager.class)
 public abstract class WoodenSlabMiningFixMixin {

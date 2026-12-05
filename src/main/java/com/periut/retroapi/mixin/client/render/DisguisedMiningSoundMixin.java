@@ -12,16 +12,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * The tapping sound while a block is being mined, taken from the disguise. See
+ * The tapping sound while a block is being mined (played every four ticks, separately from the
+ * final break sound, and the one heard most), taken from the disguise. See
  * {@link com.periut.retroapi.register.block.RetroBlockDisguise}.
  *
- * <p>This is a separate sound from the one when the block finally gives way, played from a separate place
- * every four ticks of mining, and it is the one you hear most of: breaking a block by hand is a second of
- * tapping and a single crunch at the end. Fixing only the crunch leaves a stone-clad frame sounding like
- * wood for the entire time you are actually hitting it.
- *
- * <p>Unlike the break sound this needs no snapshot. The block is still standing while it is being mined,
- * so the disguise is simply read from the world.
+ * <p>The block is still standing while it is mined, so the disguise is read straight from the world.
  */
 @Mixin(SingleplayerInteractionManager.class)
 @Environment(EnvType.CLIENT)
@@ -33,9 +28,8 @@ public class DisguisedMiningSoundMixin {
 		require = 1)
 	private void retroapi$disguisedMiningSound(SoundManager sounds, String sound, float sx, float sy, float sz,
 			float volume, float pitch, Operation<Void> original, int x, int y, int z, int side) {
-		// The world comes through the accessor, not from a break record: the record is written by a
-		// different mixin on a different class, and depending on one hook to have run before another is
-		// how this ended up playing wooden sounds for a stone-clad block in the first place.
+		// The world comes through the accessor, not from a break record: that record is written by
+		// a different mixin on a different class and must not be relied on to have run first.
 		net.minecraft.client.Minecraft minecraft =
 			((com.periut.retroapi.mixin.client.InteractionManagerAccessor) this).retroapi$minecraft();
 		Block worn = minecraft == null || minecraft.world == null

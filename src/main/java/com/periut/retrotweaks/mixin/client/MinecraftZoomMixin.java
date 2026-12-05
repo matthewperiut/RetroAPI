@@ -18,9 +18,8 @@ import org.spongepowered.asm.mixin.injection.At;
  * While the Zoom key is held, hotbar scroll adjusts the zoom level instead of the selected slot.
  * From UniTweaks (mixin.tweaks.fov.MinecraftMixin).
  *
- * <p>Not gated on {@code Config.GRAPHICS.video.fovOverride} - UniTweaks does not gate this one
- * either, so holding the key still swallows hotbar scroll even with the FOV override turned off.
- * Ships exactly that clumsy.
+ * <p>Not gated on {@code Config.GRAPHICS.video.fovOverride} (matching UniTweaks), so holding the
+ * key swallows hotbar scroll even with the FOV override off.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(Minecraft.class)

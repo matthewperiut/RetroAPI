@@ -6,15 +6,11 @@ import net.fabricmc.api.Environment;
 import java.util.function.IntConsumer;
 
 /**
- * The dropdown behind every multiple-choice option: every value at once, with the current one ticked.
- *
- * <p>These used to be cycle buttons - click to advance, Shift-click to go back - which is fine for two
- * values and awful for eight, because the only way to find out what a setting can be is to click it
- * until it comes back round. Showing the whole list costs one extra click and answers that question
- * immediately.
+ * The dropdown behind every multiple-choice option: every value at once, with the current one ticked,
+ * so what a setting can be is visible without cycling through it.
  *
  * <p>Scrolls by whole rows rather than by pixels, so no row is ever drawn half-height and nothing has
- * to be clipped; the lists are short enough that smooth scrolling would buy nothing.
+ * to be clipped.
  */
 @Environment(EnvType.CLIENT)
 public final class ChoicePopup extends Popup {

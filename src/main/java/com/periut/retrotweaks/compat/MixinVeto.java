@@ -18,21 +18,18 @@ import org.objectweb.asm.tree.ClassNode;
  * Says NO to specific mixins from OTHER mods - the one thing {@code shouldApplyMixin} can never do,
  * because a mixin plugin is only ever asked about its own config's mixins.
  *
- * <p>How: an {@link IExtension} registered into Mixin's active transformer. Extensions see every
- * target class just before its mixins apply, and the {@code TargetClassContext} they are handed
- * carries the {@code SortedSet<IMixinInfo>} about to be applied; removing an entry there is a clean
- * cancellation - the mixin simply never applies to that class, with no error, exactly as if its own
- * plugin had said no. This is the same mechanism the MixinSquared library uses for its
- * {@code MixinCanceller} API, inlined here (one reflected field) rather than taken as a dependency.
+ * <p>How: an {@link IExtension} registered into Mixin's active transformer sees every target class
+ * just before its mixins apply; removing an entry from the {@code TargetClassContext}'s
+ * {@code SortedSet<IMixinInfo>} cancels it cleanly, as if its own plugin had said no (the mechanism
+ * behind MixinSquared's {@code MixinCanceller}, inlined here as one reflected field).
  *
  * <p>Every veto MUST be a last resort and MUST document why standing down our own side (the usual
  * answer, see {@code RetroTweaksMixinPlugin}) cannot work. Vetoing rewrites another mod's behaviour
  * without its knowledge; the bar is "their mixin breaks the game and only one side can win".
  *
  * <p>Registration is attempted from {@code RetroTweaksMixinPlugin.onLoad} (earliest) and again from
- * {@code RetroTweaks.onInitialize} (belt and braces, in case the transformer was not live yet at
- * plugin load); both funnel through {@link #register()}, which is idempotent. Failure is logged and
- * otherwise harmless - the vetoed mixins then simply apply, which is the status quo ante.
+ * {@code RetroTweaks.onInitialize} (in case the transformer was not live yet); {@link #register()}
+ * is idempotent. Failure is logged and harmless - the vetoed mixins then simply apply.
  */
 public final class MixinVeto implements IExtension {
 
@@ -42,14 +39,11 @@ public final class MixinVeto implements IExtension {
 	 * Fully-qualified mixin class names to cancel, and why.
 	 *
 	 * <p>UniTweaks {@code tweaks.resourceurl.ResourceDownloadThreadMixin}: both mods redirect the dead
-	 * vanilla sound-resource URL in {@code ResourceDownloadThread.run}, and the two handlers stack so
-	 * that UniTweaks' runs LAST and overrides RetroTweaks' with its own config value unless that value
-	 * is empty. RetroTweaks' "Resource URL" options therefore silently did nothing with UniTweaks
-	 * installed, and a stale or truncated URL in UniTweaks' YAML (its 0.17 releases wrote one - see
-	 * DanyGames2014/UniTweaks#26) silences every sound in the game even though the same install works
-	 * with RetroTweaks alone. Cancelling it makes the combo's download path byte-identical to
-	 * RetroTweaks alone; UniTweaks' own screen still shows the value RetroTweaks drives, because
-	 * {@code UniTweaksBridge.pushResourceUrl} keeps its config mirrored.
+	 * vanilla sound-resource URL in {@code ResourceDownloadThread.run}, and UniTweaks' handler runs
+	 * LAST, overriding RetroTweaks' with its own config value unless that is empty. A stale or
+	 * truncated URL in UniTweaks' YAML (its 0.17 releases wrote one - DanyGames2014/UniTweaks#26) then
+	 * silences every sound in the game. Cancelling it makes the download path identical to RetroTweaks
+	 * alone; {@code UniTweaksBridge.pushResourceUrl} keeps UniTweaks' config mirrored for its screen.
 	 */
 	private static final Set<String> VETOED = Set.of(
 		"net.danygames2014.unitweaks.mixin.tweaks.resourceurl.ResourceDownloadThreadMixin"

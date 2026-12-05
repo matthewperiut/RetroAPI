@@ -8,7 +8,6 @@ import com.periut.retroapi.commands.CommandUtil;
 import com.periut.retroapi.commands.Position;
 import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
-import com.periut.retroapi.text.ClickEvent;
 import com.periut.retroapi.text.Formatting;
 import com.periut.retroapi.text.Text;
 import net.minecraft.entity.player.PlayerEntity;
@@ -24,8 +23,7 @@ import static com.periut.retroapi.commands.argument.EntityArgumentType.player;
 /**
  * {@code /tpa <player>} and {@code /tpa accept} - a teleport a player can ask for rather than take.
  *
- * <p>Not a vanilla command in any version, so there is no modern shape to follow; the request
- * message is now clickable, which is the one thing modern chat would have done differently.
+ * <p>Not a vanilla command in any version, so there is no modern shape to follow.
  */
 public final class TpaCommand {
     private static final long EXPIRY_TICKS = 2400;

@@ -30,13 +30,10 @@ public @interface Cat {
 	 * Default scope for every option in this section that does not state its own, and for every
 	 * subsection that does not state its own either. See {@link Scope}.
 	 *
-	 * <p>{@link Scope#INHERIT} - the default - means "whatever the enclosing section is". It has to be
-	 * the default rather than {@code WORLD}: a subsection is written as part of its parent, and a
-	 * plain {@code @Cat(name = "Video")} inside a {@code CLIENT} section obviously means client video
-	 * settings. When this defaulted to {@code WORLD} instead, those subsections silently became
-	 * world options - so a player joining a vanilla server had their FOV, brightness, clouds and
-	 * render distance forced back to vanilla for the session, and joining a RetroTweaks server
-	 * replaced them with the server admin's.
+	 * <p>{@link Scope#INHERIT} - the default - means "whatever the enclosing section is". It must stay
+	 * the default rather than {@code WORLD}: otherwise a plain {@code @Cat(name = "Video")} inside a
+	 * {@code CLIENT} section silently becomes world options, and joining a server overrides the
+	 * player's own FOV, brightness and render distance.
 	 */
 	Scope scope() default Scope.INHERIT;
 

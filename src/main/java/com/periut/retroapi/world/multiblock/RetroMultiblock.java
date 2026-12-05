@@ -2,12 +2,14 @@ package com.periut.retroapi.world.multiblock;
 
 import com.periut.retroapi.state.RetroBlockState;
 import com.periut.retroapi.state.RetroFacing;
+import com.periut.retroapi.state.RetroStates;
 import com.periut.retroapi.util.RetroVec3i;
 import net.minecraft.block.Block;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,8 +18,7 @@ import java.util.Map;
  * A multiblock pattern: what shape a structure has, drawn as ASCII layers, and how to test whether it is
  * standing in the world.
  *
- * <p>Beta gives you nothing here, so multiblocks end up as pages of hand-written neighbor checks that
- * are wrong in at least one rotation. Declare the shape once instead:
+ * <p>Declare the shape once instead of hand-writing neighbor checks per rotation:
  *
  * <pre>
  * static final RetroMultiblock FURNACE_TOWER = RetroMultiblock.builder()
@@ -97,7 +98,7 @@ public final class RetroMultiblock {
 		/** The world positions of one pattern character, e.g. every {@code 'F'} of the frame. */
 		public List<RetroVec3i> positions(char key) {
 			List<RetroVec3i> list = byKey.get(key);
-			return list != null ? list : java.util.Collections.emptyList();
+			return list != null ? list : Collections.emptyList();
 		}
 
 		/** Replaces every matched position with one block - the "form the structure" step. */
@@ -112,10 +113,10 @@ public final class RetroMultiblock {
 		 * the vanilla nibble, so a block with more than 16 states would be filled in truncated - this
 		 * writes the sidecar bits too.
 		 */
-		public void fill(World world, com.periut.retroapi.state.RetroBlockState state) {
+		public void fill(World world, RetroBlockState state) {
 			for (RetroVec3i pos : positions) {
 				world.setBlock(pos.x, pos.y, pos.z, state.getBlock().id, state.getIndex() & 15);
-				com.periut.retroapi.state.RetroStates.set(world, pos.x, pos.y, pos.z, state);
+				RetroStates.set(world, pos.x, pos.y, pos.z, state);
 			}
 		}
 	}
@@ -284,8 +285,8 @@ public final class RetroMultiblock {
 			int id = state.getBlock().id;
 			int index = state.getIndex();
 			return where(key, (world, x, y, z) -> world.getBlockId(x, y, z) == id
-				&& com.periut.retroapi.state.RetroStates.get(world, x, y, z) != null
-				&& com.periut.retroapi.state.RetroStates.get(world, x, y, z).getIndex() == index);
+				&& RetroStates.get(world, x, y, z) != null
+				&& RetroStates.get(world, x, y, z).getIndex() == index);
 		}
 
 		/** Maps a pattern character to any of several blocks (an "or"). */

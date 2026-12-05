@@ -1,8 +1,6 @@
 package com.periut.retrotweaks.feature.scoring;
 
 import com.periut.retrotweaks.config.Config;
-import com.periut.retrotweaks.config.Enums;
-
 
 import net.minecraft.world.World;
 
@@ -33,16 +31,6 @@ public final class Score {
 
 	/** Stand-in so client-side display code never has to null-check. */
 	private static final Fields EMPTY = new Fields();
-
-    public static int calculateCombinedScore(Fields f, World world) {
-        int combinedScore = 0;
-
-        combinedScore += calculateBasicScore(f);
-        combinedScore += calculateDaysScore(f);
-        combinedScore += calculate404ChallengeScore(f, world);
-
-        return combinedScore;
-    }
 
     public static int calculateBasicScore(Fields f) {
         int basicScore = 0;
@@ -335,6 +323,5 @@ public final class Score {
         public static final Integer HAS_PLAYER_EXITED_THE_NETHER = 0x0008;
         public static final Integer HAS_OVERWORLD_GLOWSTONE_BEEN_PLACED = 0x0010;
         public static final Integer HAS_CRASH_SLAB_BEEN_PLACED = 0x0020;
-        public Boolean IS_PLAYER_IN_NETHER = false;
     }
 }

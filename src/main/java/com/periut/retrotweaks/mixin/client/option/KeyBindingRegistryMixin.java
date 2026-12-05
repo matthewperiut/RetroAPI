@@ -20,9 +20,8 @@ import java.util.Arrays;
  * Registers RetroTweaks' dedicated keybindings into vanilla's list, so they show up in the controls
  * screen and can be rebound like any other key. From GameplayEssentials.
  *
- * <p>Which keys those are is {@link ModKeyBindings#registered()}'s call, not this mixin's: a key whose
- * feature has stood down for another mod would otherwise sit in the controls list doing nothing, next
- * to that mod's working version of it.
+ * <p>{@link ModKeyBindings#registered()} decides which keys: one whose feature has stood down for
+ * another mod must not sit in the controls list doing nothing.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(GameOptions.class)

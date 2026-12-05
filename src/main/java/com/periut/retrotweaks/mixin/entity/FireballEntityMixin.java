@@ -17,10 +17,9 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * Stops ghast fireballs starting fires, without stopping the explosion. From MiscTweaks.
  *
- * <p>Whether the explosion also breaks blocks is decided in {@code ExplosionMixin}. {@code
- * createExplosion} is called with {@code source = null} here (vanilla), so this method also hands
- * the fireball itself to {@code ExplosionMixin} via {@link PendingExplosionSource} - see there for
- * why that is not the shared counter this mod deliberately moved away from.
+ * <p>Whether the explosion also breaks blocks is decided in {@code ExplosionMixin}. Vanilla calls
+ * {@code createExplosion} with {@code source = null} here, so the fireball is handed over via
+ * {@link PendingExplosionSource}.
  */
 @Mixin(FireballEntity.class)
 public class FireballEntityMixin {

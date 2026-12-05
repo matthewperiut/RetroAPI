@@ -11,17 +11,14 @@ import java.util.TreeSet;
 /**
  * Turns what a player typed into a beta {@code EntityRegistry} id.
  *
- * <p>The counterpart of {@link ItemIds}, and the same division of labour: {@link VanillaEntityIds} is
- * RetroAPI's own table and always answers for the {@code minecraft} namespace, so identifiers work on
- * a plain b1.7.3 install; every other namespace is looked up in the vanilla registry, which is where
- * both RetroAPI and StationAPI put their entities ({@code RetroEntities.register} and StationAPI's
- * {@code EntityRegisterEvent} both write {@code idToClass} keyed by {@code identifier.toString()}).
- * One lookup therefore covers modded entities under either loader with no bridge in between.
+ * <p>The counterpart of {@link ItemIds}: {@link VanillaEntityIds} always answers for the
+ * {@code minecraft} namespace; every other namespace is looked up in the vanilla registry, which is
+ * where both RetroAPI and StationAPI put their entities (keyed by {@code identifier.toString()}), so
+ * one lookup covers modded entities under either loader.
  *
  * <p><b>What comes back is beta's own word</b> - {@code Creeper}, {@code PrimedTnt} - because that is
- * what {@code EntityRegistry.create} takes and what every save file already contains. The identifier
- * form is the input and the display, never the storage: a modded entity's id happens to be identical
- * in both because a mod's identifier <em>is</em> its registry key.
+ * what {@code EntityRegistry.create} takes and what every save file contains. The identifier form is
+ * the input and the display, never the storage.
  */
 public final class EntityIds {
     private EntityIds() {

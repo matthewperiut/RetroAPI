@@ -199,10 +199,8 @@ public class RetroCommandSource {
             names.add(player.name);
         }
 
-        // A client's world holds only the players near enough to be loaded, so completing a name from it
-        // alone misses most of a busy server - and missing them is what used to make asking the server
-        // worth the wait. The roster it already sends fills the rest in locally. Empty on a server,
-        // where the world IS everybody.
+        // A client's world holds only the players loaded nearby; the roster the server sends fills in
+        // the rest. Null on a server, where the list above is already everybody.
         final String[] roster = RetroCommands.player_names;
         if (roster != null) {
             for (final String name : roster) {

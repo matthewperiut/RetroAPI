@@ -8,14 +8,10 @@ import net.minecraft.world.BlockView;
  * Resolves {@link RetroBlockDisguise} for the hooks that need it, and remembers the last few disguises to
  * leave the world.
  *
- * <p>That second job is not an optimisation, it is the only way two of these can work at all. A block's
- * break sound and its cloud of debris are not produced while the block is being broken; they are produced
- * by a world event that arrives after it is already gone, carrying a block id and a metadata value and no
- * way to ask the world anything. By then the disguise has been cleared along with the block. So the
- * disguise is written down on the way out and read back by those two hooks.
- *
- * <p>A tiny ring is enough. The event follows the removal within the same tick, and nothing here needs to
- * be right about a position that was broken a thousand blocks ago.
+ * <p>The second job is required, not an optimisation: a block's break sound and debris come from a world
+ * event that arrives after the block (and its disguise) is already gone, so the disguise is written down
+ * on the way out and read back by those two hooks. A tiny ring is enough: the event follows the removal
+ * within the same tick.
  */
 public final class RetroDisguises {
 
@@ -56,13 +52,10 @@ public final class RetroDisguises {
 	/**
 	 * How fast a disguised block gives way: the frame's own mining answer, over the worn block's hardness.
 	 *
-	 * <p>Beta's formula is {@code speed / hardness / (canHarvest ? 30 : 100)}, and a disguise wants a
-	 * different term from each of the two blocks. The hardness is the worn block's, because that is what
-	 * "takes as long as stone" means. Everything else is asked of the FRAME, because that is the block
-	 * whose tags {@link com.periut.retroapi.tag.RetroTags#mineableTools} merges the worn block's into: ask
-	 * the worn block instead and the frame's own tool is thrown away, so cladding a wooden frame in stone
-	 * stops an axe working on it. Additive is the rule everywhere else in the disguise system, and this is
-	 * the one place it was not.
+	 * <p>Beta's formula is {@code speed / hardness / (canHarvest ? 30 : 100)}. The hardness is the worn
+	 * block's; speed and harvestability are asked of the FRAME, because that is the block whose tags
+	 * {@link com.periut.retroapi.tag.RetroTags#mineableTools} merges the worn block's into (asking the
+	 * worn block would throw the frame's own tool away).
 	 */
 	public static float breakingDelta(net.minecraft.entity.player.PlayerEntity player, Block frame, Block worn) {
 		float hardness = worn.getHardness();

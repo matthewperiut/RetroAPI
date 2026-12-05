@@ -14,16 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Resamples ambient occlusion to the box actually being drawn, so partial blocks stop wearing a full
- * cube's light gradient. See {@link RetroSmoothLighting} for what goes wrong without it.
+ * cube's light gradient. See {@link RetroSmoothLighting}.
  *
- * <p>Hooked on the six face methods rather than on the renderer above them, which is what makes it
- * general: everything that draws a lit face goes through these, so vanilla stairs, vanilla slabs, beta's
- * pressure plates and cake, RetroAPI's own {@code BlockRenderContext.renderLitFace} and any mod's custom
- * renderer are all corrected by the same code, and none of them had to ask.
+ * <p>Hooked on the six face methods, which everything drawing a lit face goes through (vanilla
+ * stairs and slabs, {@code BlockRenderContext.renderLitFace}, any mod's custom renderer).
  *
- * <p>The values are put back on the way out. Beta recomputes them before each face it draws, so leaving
- * the resampled ones in place would be harmless today and a trap for the first caller that draws one face
- * twice.
+ * <p>The values are restored on the way out, so a caller that draws one face twice is not
+ * resampled twice.
  */
 @Mixin(BlockRenderManager.class)
 @Environment(EnvType.CLIENT)

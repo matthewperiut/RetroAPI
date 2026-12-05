@@ -15,26 +15,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Makes an extended dimension's extra Y range visible to <em>the game</em> rather than only to
  * {@link RetroWorldHeight}'s own accessors.
  *
- * <h2>Why this is the piece everything else waits on</h2>
- * {@link RetroWorldHeight} has always been able to store, save and reload a block below y0 - but nothing else
- * in beta could see one. {@code World.getBlockId} answers {@code 0} for any {@code y < 0} before it ever
- * reaches a chunk, and every consumer in the game funnels through it: the renderer, the light engine,
- * collision, block updates, mob spawning, {@code isAir}, {@code getMaterial}. So a mod could put a block at
- * y-1 and then find that no part of the game agreed it was there. Routing these five methods is what turns
- * the extension from a private data layer into world space; the renderer and the light engine are the next
- * two steps, and neither is useful before this one.
+ * <p>{@code World.getBlockId} answers {@code 0} for any {@code y < 0} before it ever reaches a chunk, and
+ * every consumer in the game funnels through it (renderer, light engine, collision, block updates, mob
+ * spawning, {@code isAir}, {@code getMaterial}). Routing these methods turns the extension from a private
+ * data layer into world space.
  *
  * <h2>Cost</h2>
- * {@code getBlockId} is one of the hottest methods in the game, so the guard is ordered to leave as early as
- * possible: a Y inside vanilla's 0-127 returns after one range test, and a Y outside it returns after one
- * more static boolean read unless a dimension has actually been extended. Only then does anything look at a
- * map. A game with no extended dimension pays two comparisons per block read and nothing else.
+ * {@code getBlockId} is one of the hottest methods in the game, so the guard leaves as early as possible:
+ * a Y inside vanilla's 0-127 returns after one range test, and a Y outside it after one more static boolean
+ * read unless a dimension has actually been extended. Keep that order.
  *
  * <h2>What is deliberately not here</h2>
- * Lighting. An extension block is currently unlit as far as beta's light arrays are concerned, because those
- * are sized {@code 16*128*16} and have nowhere to put it - see the class doc on {@link RetroWorldHeight}.
- * Making blocks <em>visible</em> and making them <em>lit</em> are separate pieces of work and this is the
- * first one.
+ * Lighting: beta's light arrays are sized {@code 16*128*16} and have nowhere to put an extension block -
+ * see the class doc on {@link RetroWorldHeight}.
  */
 @Mixin(World.class)
 public abstract class WorldHeightMixin {
@@ -49,9 +42,8 @@ public abstract class WorldHeightMixin {
 
 	/**
 	 * True when this Y belongs to this world's extension - the one branch that sends a read or a write to
-	 * {@link RetroExtendedSections} instead of to the chunk's byte array.
-	 *
-	 * <p>The order of the three tests is the whole performance story; see the class doc.
+	 * {@link RetroExtendedSections} instead of to the chunk's byte array. Test order matters; see the
+	 * class doc.
 	 */
 	@Unique
 	private boolean retroapi$isExtension(int y) {

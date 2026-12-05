@@ -1,7 +1,7 @@
 package com.periut.retroapi.achievement;
 
+import com.periut.retroapi.compat.StationBridges;
 import com.periut.retroapi.lang.LangLoader;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.achievement.Achievement;
 import net.minecraft.achievement.Achievements;
 import net.minecraft.block.Block;
@@ -50,16 +50,7 @@ public final class RetroAchievements {
 	/** string id -> allocated numeric id, for stable lookups / debugging. */
 	private static final Map<String, Integer> ID_BY_NAME = new HashMap<>();
 
-	private static Boolean hasStationAPI;
-
 	private RetroAchievements() {}
-
-	private static boolean stationAPI() {
-		if (hasStationAPI == null) {
-			hasStationAPI = FabricLoader.getInstance().isModLoaded("stationapi");
-		}
-		return hasStationAPI;
-	}
 
 	// ---------------------------------------------------------------------------------------------
 	// Registration - auto-allocated id
@@ -81,8 +72,7 @@ public final class RetroAchievements {
 	}
 
 	// ---------------------------------------------------------------------------------------------
-	// Registration - explicit fixed id (Phase-1 path; mirrors Aether's acOff=800 scheme).
-	// The vanilla ctor adds ACHIEVEMENT_ID_SHIFT (0x500000) to fixedId internally.
+	// Registration - explicit fixed id. The vanilla ctor adds ACHIEVEMENT_ID_SHIFT to fixedId.
 	// ---------------------------------------------------------------------------------------------
 
 	public static Achievement register(int fixedId, NamespacedIdentifier id, String name,
@@ -124,10 +114,8 @@ public final class RetroAchievements {
 		Achievements.ACHIEVEMENTS.add(a);
 		ID_BY_NAME.put(id.toString(), a.id);
 
-		// Under StationAPI, also bind into its StatRegistry or it won't freeze.
-		if (stationAPI()) {
-			com.periut.retroapi.compat.StationBridges.get().bindAchievement(a, id.namespace(), id.identifier());
-		}
+		// Under StationAPI, also bind into its StatRegistry or it won't freeze (no-op otherwise).
+		StationBridges.get().bindAchievement(a, id.namespace(), id.identifier());
 		LOGGER.debug("Registered achievement {} -> id {}", id, a.id);
 		return a;
 	}
@@ -139,7 +127,7 @@ public final class RetroAchievements {
 	}
 
 	// ---------------------------------------------------------------------------------------------
-	// Grant - pure vanilla; mirrors Aether's giveAchievement
+	// Grant - pure vanilla
 	// ---------------------------------------------------------------------------------------------
 
 	/** Grants (or counts) an achievement/stat for a player. Vanilla handles SP immediately and MP

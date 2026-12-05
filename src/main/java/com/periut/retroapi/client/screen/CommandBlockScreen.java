@@ -14,22 +14,15 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 
 /**
  * The command block editor, ported from modern's {@code CommandBlockEditScreen} and its abstract
- * parent.
+ * parent, with modern's layout: title at {@code y=20}, "Command" label at {@code y=40}, the command
+ * field 300 wide at {@code y=50}, three 100-wide setting buttons at {@code y=165}, the
+ * previous-output field at {@code y=135} with a 20-wide track-output toggle, and Done / Cancel at
+ * {@code height/4 + 132}.
  *
- * <p>Modern's layout to the pixel: the title at {@code y=20}, the "Command" label at {@code y=40},
- * the command field 300 wide at {@code y=50}, the three setting buttons 100 wide at {@code y=165}
- * (mode, conditional, always-active, laid out left to right about the centre), the previous-output
- * field at {@code y=135} with its 20-wide track-output toggle at the right end, and Done / Cancel
- * 150 wide at {@code height/4 + 132}.
- *
- * <p>The command field is RetroAPI's own {@code RetroTextField} under the chat bar's own
- * {@code CommandSuggestor}, so this box is the chat box in every way that matters: click to place the
- * cursor, drag or shift-click to select, clipboard and word jumps, arguments coloured as they parse,
- * errors underlined, and Brigadier's completions in a window under the box - arrows to pick, Tab to
- * take, Escape to dismiss without leaving the screen.
- *
- * <p>The suggestor runs in modern's {@code commandsOnly} mode here: the whole line is the command, so
- * no leading slash is needed. One typed anyway is stripped before the command runs, as modern does.
+ * <p>The command field is the chat bar's {@code RetroTextField} under the chat bar's
+ * {@code CommandSuggestor}, so it edits, highlights and completes exactly as chat does. The suggestor
+ * runs in modern's {@code commandsOnly} mode: the whole line is the command, so no leading slash is
+ * needed (one typed anyway is stripped before the command runs).
  */
 public class CommandBlockScreen extends Screen {
 
@@ -76,17 +69,12 @@ public class CommandBlockScreen extends Screen {
 
         readFromBlock();
 
-        // The chat bar's own field, so the block editor edits text exactly the way chat does -
-        // same cursor, selection, clipboard and word jumps - and the chat bar's own suggestor over
-        // it, in modern's commandsOnly mode: the whole line is the command, no leading slash needed
-        // (the executor takes one if it is there). The window hangs under the box rather than off
-        // the bottom of the screen, as modern's does here.
+        // The suggestion window hangs under the box rather than off the bottom of the screen.
         commandField = new RetroTextField(textRenderer, FIELD_WIDTH - 8);
         commandField.setMaxLength(32500);
         suggestor = new CommandSuggestor(this, commandField, textRenderer, true);
         suggestor.setAnchor(fieldTextX(), SUGGESTION_Y);
-        // Seven rows, which is modern's own limit for this screen and here is also exactly what fits:
-        // the list starts under the command box and has to stop before the settings buttons.
+        // Seven rows, modern's limit here and also what fits above the settings buttons.
         suggestor.setMaxVisible((BUTTON_ROW_Y - SUGGESTION_Y) / 12);
         commandField.setRenderTextProvider(suggestor::highlight);
         commandField.setChangedListener(text -> suggestor.refresh());
@@ -128,9 +116,8 @@ public class CommandBlockScreen extends Screen {
     /**
      * Sends the edit, or applies it here when this game owns the world.
      *
-     * <p>Lives on the screen rather than beside {@code CommandBlockNetworking.apply}: that class is
-     * common code the dedicated server loads to handle the packet, and a {@code Minecraft} reference in
-     * it made the server try to load {@code ClientPlayerEntity} and refuse - taking the save with it.
+     * <p>Must stay on the screen, not beside {@code CommandBlockNetworking.apply}: that class is
+     * common code, and a {@code Minecraft} reference in it stops a dedicated server loading.
      */
     private void save() {
         if (ClientPlayNetworking.isPlayReady(RetroAPINetworking.COMMAND_BLOCK_CHANNEL)) {
@@ -201,9 +188,8 @@ public class CommandBlockScreen extends Screen {
                 button.text = autoLabel();
             }
             case TRACK_OUTPUT_ID -> {
-                // Modern only changes what the box SHOWS - "-" while output is off - and reads the
-                // block's own last output back when it goes on again. Clearing the field here is
-                // what made the output vanish for good.
+                // Only changes what the box shows: the output is read back from the block when
+                // tracking goes on again, never cleared.
                 trackOutput = !trackOutput;
                 button.text = trackOutput ? "O" : "X";
                 previousOutput = lastOutputOfBlock();
@@ -215,8 +201,8 @@ public class CommandBlockScreen extends Screen {
 
     @Override
     protected void keyPressed(final char typed, final int keyCode) {
-        // The suggestor first, exactly as modern asks it first: it owns the arrows and Tab while the
-        // window is open, and Escape closes the window rather than the screen.
+        // The suggestor first: it owns the arrows and Tab while its window is open, and Escape
+        // closes the window rather than the screen.
         if (suggestor.keyPressed(typed, keyCode)) {
             return;
         }
@@ -252,8 +238,7 @@ public class CommandBlockScreen extends Screen {
             return;
         }
         if (button == 0 && mouseY >= FIELD_Y && mouseY < FIELD_Y + 20) {
-            // Shift extends the selection, and holding the button drags it out - the same two things
-            // the chat bar does, which is what "highlightable" means for this field.
+            // Shift extends the selection; holding the button drags it out (see render).
             commandField.click(mouseX - fieldTextX(), RetroKeys.isShiftDown());
             selecting = true;
             return;
@@ -299,8 +284,6 @@ public class CommandBlockScreen extends Screen {
         fill(width / 2 - 150, FIELD_Y, width / 2 + 150, FIELD_Y + 20, 0xFF000000);
         commandField.render(fieldTextX(), FIELD_Y + 6);
 
-        // O shows the output row, X takes it away - and toggling back to O brings it, and whatever the
-        // block last printed, straight back: the text is read from the block rather than thrown away.
         if (trackOutput) {
             drawTextWithShadow(textRenderer, "Previous Output", width / 2 - 150 + 1, OUTPUT_Y - 16, 0x9D9D9D);
             fill(width / 2 - 150, OUTPUT_Y, width / 2 + 150 - 24, OUTPUT_Y + 20, 0xFF000000);
@@ -309,8 +292,7 @@ public class CommandBlockScreen extends Screen {
 
         super.render(mouseX, mouseY, delta);
 
-        // Over the buttons: the window drops below the command box and would otherwise be drawn under
-        // them the moment it is more than a few entries tall.
+        // After the buttons, so the suggestion window is drawn over them.
         suggestor.render(mouseX, mouseY);
     }
 

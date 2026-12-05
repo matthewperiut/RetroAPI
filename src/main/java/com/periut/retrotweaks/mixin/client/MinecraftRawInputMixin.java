@@ -25,8 +25,7 @@ public abstract class MinecraftRawInputMixin {
 	@Inject(method = "init", at = @At(value = "FIELD", opcode = Opcodes.PUTFIELD,
 		target = "Lnet/minecraft/client/Minecraft;mouse:Lnet/minecraft/client/Mouse;", ordinal = 0, shift = At.Shift.AFTER), require = 0)
 	private void retrotweaks$useRawMouse(CallbackInfo ci) {
-		// Only replaced when a device was actually found, so a machine without JInput natives
-		// keeps the cursor-based handler and behaves exactly as it did before.
+		// Only replaced when a device was found; without JInput natives the vanilla handler stays.
 		if (RawInput.start()) this.mouse = new RawMouse(this.canvas);
 	}
 }

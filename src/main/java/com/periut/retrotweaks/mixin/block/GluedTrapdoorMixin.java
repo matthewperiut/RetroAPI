@@ -22,14 +22,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * or by redstone. From MiscTweaks. The glue-APPLYING half - consuming the slimeball and setting the
  * bit - is in {@code ItemUseMixin}.
  *
- * <p>Separate from {@link TrapdoorBlockMixin} for the same reason {@code RotatedLogRenderMixin} is
- * separate from {@code BlockRenderManagerMixin}: that class carries the UniTweaks-paired
- * placement-without-support feature and is skipped wholesale when UniTweaks is installed - and the
- * enforcement used to be skipped with it while {@code ItemUseMixin} kept applying, so the player
- * paid the slimeball, heard the confirmation, and the trapdoor opened freely anyway. These two
- * plain {@code @Inject}s consume nothing, and UniTweaks 0.29.0's
- * {@code trapdoorplacement.TrapdoorBlockMixin} touches only the placement methods, so this class is
- * safe to keep applying and is deliberately NOT in {@code UNITWEAKS_SUPERSEDED_MIXINS}.
+ * <p>Must stay separate from {@link TrapdoorBlockMixin}, which is skipped wholesale when UniTweaks
+ * is installed: {@code ItemUseMixin} keeps glueing then, so the enforcement has to keep applying
+ * too. These plain {@code @Inject}s do not collide with UniTweaks' trapdoor mixin (placement
+ * methods only), so this class is deliberately NOT in {@code UNITWEAKS_SUPERSEDED_MIXINS}.
  */
 @Mixin(TrapdoorBlock.class)
 public abstract class GluedTrapdoorMixin extends Block {
@@ -46,8 +42,7 @@ public abstract class GluedTrapdoorMixin extends Block {
 	private void retrotweaks$glueOrRefuse(World world, int x, int y, int z, PlayerEntity player, CallbackInfoReturnable<Boolean> cir) {
 		if (!Config.BLOCKS.glueTrapdoorsWithSlimeballs) return;
 
-		// Holding a slimeball means the player is glueing it, not toggling it. The slimeball is
-		// consumed by ItemUseMixin, which is what actually sets the bit.
+		// Holding a slimeball means glueing, not toggling; ItemUseMixin consumes it and sets the bit.
 		ItemStack held = player == null || player.inventory == null ? null : player.inventory.getSelectedItem();
 		if (held != null && held.itemId == Item.SLIMEBALL.id) {
 			cir.setReturnValue(false);

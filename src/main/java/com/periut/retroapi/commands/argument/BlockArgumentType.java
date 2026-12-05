@@ -54,11 +54,7 @@ public class BlockArgumentType implements ArgumentType<BlockArgumentType.BlockIn
     @Override
     public BlockInput parse(final StringReader reader) throws CommandSyntaxException {
         final int start = reader.getCursor();
-        final StringBuilder token = new StringBuilder();
-        while (reader.canRead() && (StringReader.isAllowedInUnquotedString(reader.peek()) || reader.peek() == ':')) {
-            token.append(reader.read());
-        }
-        final String text = token.toString();
+        final String text = ItemArgumentType.readToken(reader);
 
         VanillaIds.VanillaItem resolved = ItemIds.resolve(text);
         if (resolved == null) {

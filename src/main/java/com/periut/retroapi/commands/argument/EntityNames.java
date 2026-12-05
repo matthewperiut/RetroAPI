@@ -8,23 +8,19 @@ import net.minecraft.entity.player.PlayerEntity;
 /**
  * Human-readable entity names, of the sort modern Minecraft shows in {@code Summoned new Creeper}.
  *
- * <p>The item counterpart is {@link ItemNames}, and this is the shorter version of the same chain
- * because beta has nothing to fall back on: its lang file contains no {@code entity.} keys at all, so
- * there is no vanilla translation to prefer. Two steps:
+ * <p>The item counterpart is {@link ItemNames}. Beta's lang file has no {@code entity.} keys, so:
  *
  * <ol>
- *   <li>{@link #translationKey a translation}, which is what a player or mod author writes to name an
- *       entity themselves - see below;</li>
- *   <li>the identifier, spelled out: {@code zombie_pigman} becomes "Zombie Pigman", and a modded
- *       {@code mymod:big_dog} becomes "Big Dog". This step needs no lang file, so a dedicated server
- *       never comes up empty and no mod has to ship one to get a readable name.</li>
+ *   <li>{@link #translationKey a translation}, if a player or mod author supplied one;</li>
+ *   <li>the identifier, spelled out: {@code zombie_pigman} becomes "Zombie Pigman", a modded
+ *       {@code mymod:big_dog} becomes "Big Dog". This needs no lang file, so a dedicated server
+ *       never comes up empty.</li>
  * </ol>
  *
- * <p><b>Writing your own.</b> The key is modern Minecraft's, {@code entity.<namespace>.<path>}, built
- * from the identifier rather than from beta's CamelCase word - so a lang file line of
- * {@code entity.minecraft.zombie_pigman=Zombie Pigman} renames the vanilla mob and
- * {@code entity.mymod.big_dog=Rex} renames a modded one, with nothing to register either way. Mod lang
- * files are loaded by {@code LangLoader} from {@code assets/<modid>/lang/en_US.lang}.
+ * <p><b>Writing your own.</b> The key is modern's {@code entity.<namespace>.<path>}, built from the
+ * identifier rather than beta's CamelCase word: {@code entity.minecraft.zombie_pigman=Zombie Pigman}
+ * renames the vanilla mob, {@code entity.mymod.big_dog=Rex} a modded one. Mod lang files are loaded
+ * by {@code LangLoader} from {@code assets/<modid>/lang/en_US.lang}.
  */
 public final class EntityNames {
     private EntityNames() {

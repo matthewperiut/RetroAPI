@@ -2,8 +2,6 @@ package com.periut.retroapi.commandblock;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.material.Material;
@@ -42,15 +40,9 @@ public class CommandBlock extends BlockWithEntity {
                 != com.periut.retroapi.gamemode.RetroGameMode.CREATIVE) {
             return false;
         }
-        // Two separate reasons for this shape.
-        //
-        // NOT gated on world.isRemote: in beta singleplayer the client's own world is not remote, so
-        // that check opened the editor on a server and nowhere else.
-        //
-        // Gated on the ENVIRONMENT, and reaching the screen through a class this one never names:
-        // CommandBlockScreens touches Minecraft, whose fields name ClientPlayerEntity, and a dedicated
-        // server refuses to load that class at all. A static call here would resolve it while verifying
-        // onUse and take the server down with "Cannot load class ... in environment type SERVER".
+        // Not gated on world.isRemote: a beta singleplayer world is not remote. Gated on the
+        // environment and reached reflectively instead, because CommandBlockScreens touches Minecraft
+        // and a dedicated server refuses to load client classes even while verifying onUse.
         if (FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
             openEditor(player, x, y, z);
         }

@@ -13,12 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Tools do not wear out in creative, which is modern's rule and beta has no notion of.
  *
- * <p>At {@code ItemStack.damage} rather than at the places that call it: mining, attacking, shearing,
- * flint and steel, a bow drawn, a mod's own tool - all of them arrive here, so stating it once covers
- * every one of them and anything added later.
+ * <p>At {@code ItemStack.damage} rather than at its callers, so mining, attacking, shearing, flint
+ * and steel, bows and modded tools are all covered at once.
  *
- * <p>The whole call is skipped, not just the breaking: a creative pickaxe that quietly accumulated
- * damage would be handed back to a player who left creative already half worn out.
+ * <p>The whole call is skipped, not just the breaking, so a tool does not quietly accumulate damage
+ * to be handed back half worn out when the player leaves creative.
  */
 @Mixin(ItemStack.class)
 public class CreativeNoDurabilityMixin {

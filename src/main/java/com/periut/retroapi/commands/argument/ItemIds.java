@@ -46,10 +46,8 @@ public final class ItemIds {
             if (vanilla != null) {
                 return vanilla;
             }
-            // NOT the end of the search. RetroAPI registers content under `minecraft:` too - the
-            // command blocks are minecraft:command_block, because that is what they are - and
-            // returning here made every one of them unreachable from /give. Fall through to the
-            // registries, which is where anything the table does not know has to be looked up.
+            // NOT the end of the search: RetroAPI registers content under `minecraft:` too (the
+            // command blocks), so fall through to the registries for anything the table lacks.
         }
 
         if (stationRegistryPresent()) {
@@ -107,9 +105,8 @@ public final class ItemIds {
             return registration.getId().toString();
         }
 
-        // A BLOCK's item is not in the item registry - the block is what was registered, and its item
-        // came along with it - so an id in block range asks the block registry instead. Without this a
-        // command block named itself "Item 573", identifier and all, because nothing claimed the id.
+        // A block's item is not in the item registry - the block is what was registered - so an id in
+        // block range asks the block registry instead.
         if (id >= 0 && id < net.minecraft.block.Block.BLOCKS.length) {
             final net.minecraft.block.Block block = net.minecraft.block.Block.BLOCKS[id];
             if (block != null) {
@@ -140,15 +137,10 @@ public final class ItemIds {
         }
     }
 
-
-    /** Every identifier worth suggesting, namespaced as modern Minecraft writes them. */
     /**
-     * The identifiers worth offering where an ITEM is wanted - {@code /give} and the like.
-     *
-     * <p>{@link #allIdentifiers()} lists every id there is, technical block states included, because a
-     * BLOCK argument legitimately wants them: {@code /setblock minecraft:fire} is a reasonable thing to
-     * type. Handing the same list to {@code /give} offered the lit copy of a furnace, the powered copy
-     * of a repeater, the unlit redstone torch and farmland - none of which anyone can hold.
+     * The identifiers worth offering where an ITEM is wanted - {@code /give} and the like:
+     * {@link #allIdentifiers()} minus the technical block states (lit furnace, unlit redstone torch,
+     * farmland...) that only a BLOCK argument such as {@code /setblock} wants.
      */
     public static List<String> obtainableIdentifiers() {
         final List<String> obtainable = new ArrayList<>();
@@ -162,6 +154,7 @@ public final class ItemIds {
         return obtainable;
     }
 
+    /** Every identifier worth suggesting, namespaced as modern Minecraft writes them. */
     public static List<String> allIdentifiers() {
         final TreeSet<String> identifiers = new TreeSet<>();
 

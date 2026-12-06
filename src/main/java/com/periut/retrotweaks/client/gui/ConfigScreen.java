@@ -756,6 +756,10 @@ public class ConfigScreen extends ListScreen {
 			out.add(new ToggleRow("Mipmaps", "Smooths distant textures, from RetroDragon",
 				ApiBridge::isMipmap, () -> ApiBridge.setMipmap(!ApiBridge.isMipmap()), ""));
 		}
+		if (ApiBridge.hasFxaa()) {
+			out.add(new ToggleRow("FXAA", "Smooths jagged edges in the world, from RetroDragon",
+				ApiBridge::isFxaa, () -> ApiBridge.setFxaa(!ApiBridge.isFxaa()), ""));
+		}
 
 		// UniTweaks supersedes the entire video-settings stack, OptionMixin included, so under it these
 		// eight Option constants do not exist. The "Video Settings" subsection still lists the override

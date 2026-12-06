@@ -96,6 +96,8 @@ public final class ApiBridge {
 	private static final MethodHandle RETRODRAGON_SET_RGSS = retroDragon("setRgss", void.class, boolean.class);
 	private static final MethodHandle RETRODRAGON_IS_MIPMAP = retroDragon("isMipmap", boolean.class);
 	private static final MethodHandle RETRODRAGON_SET_MIPMAP = retroDragon("setMipmap", void.class, boolean.class);
+	private static final MethodHandle RETRODRAGON_IS_FXAA = retroDragon("isFxaa", boolean.class);
+	private static final MethodHandle RETRODRAGON_SET_FXAA = retroDragon("setFxaa", void.class, boolean.class);
 	private static final MethodHandle RETRODRAGON_GET_FRAME_LIMIT = retroDragon("getFrameLimit", int.class);
 	private static final MethodHandle RETRODRAGON_SET_FRAME_LIMIT = retroDragon("setFrameLimit", void.class, int.class);
 	private static final MethodHandle RETRODRAGON_GET_RENDER_SCALE = retroDragon("getRenderScale", float.class);
@@ -125,6 +127,21 @@ public final class ApiBridge {
 	public static boolean hasRetroDragonSettings() {
 		return RETRODRAGON_IS_RGSS != null && RETRODRAGON_SET_RGSS != null
 			&& RETRODRAGON_IS_MIPMAP != null && RETRODRAGON_SET_MIPMAP != null;
+	}
+
+	/** True when RetroDragon's FXAA toggle (0.2.5+) is installed and resolved. */
+	public static boolean hasFxaa() {
+		return RETRODRAGON_IS_FXAA != null && RETRODRAGON_SET_FXAA != null;
+	}
+
+	/** Whether RetroDragon applies FXAA to the world. False when absent. */
+	public static boolean isFxaa() {
+		return call(RETRODRAGON_IS_FXAA, false, null);
+	}
+
+	/** Sets RetroDragon's FXAA toggle; takes effect on the next frame. A no-op when absent. */
+	public static void setFxaa(boolean enabled) {
+		call(RETRODRAGON_SET_FXAA, null, "setFxaa", enabled);
 	}
 
 	/** Whether RetroDragon's terrain shader currently applies RGSS. False when absent. */

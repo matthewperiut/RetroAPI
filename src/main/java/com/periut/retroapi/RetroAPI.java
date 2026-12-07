@@ -45,6 +45,14 @@ public class RetroAPI implements ModInitializer {
 		// <clinit> at the wrong time and reintroduces the crash from the other direction.
 		LOGGER.debug("RetroAPI initializing ({} block slots)", Block.BLOCKS.length);
 
+		// Register the item-energy component before any save loads, or a stack's stored energy is dropped
+		// as an unknown component when it is read back.
+		com.periut.retroapi.energy.EnergyItem.bootstrap();
+
+		// Fluids: the retroapi:fluid item component must exist before any save is read, and the vanilla
+		// buckets get their FluidItem handlers. Both worlds (StationAPI or not).
+		com.periut.retroapi.fluid.FluidItems.bootstrap();
+
 		if (!hasStationAPI) {
 			// NOTE: the beta-accurate default vanilla mineable/needs_<tier>_tool membership is registered
 			// LAZILY on first tag query (RetroTags.ensureVanillaDefaults), not here, so it can't lose a
@@ -83,7 +91,7 @@ public class RetroAPI implements ModInitializer {
 			// Register our lang path so StationAPI scans lang/ directories.
 			StationBridges.get().registerLangPath();
 			VanillaItemGroups.ensureRegistered();
-			LOGGER.info("RetroAPI: StationAPI detected, delegating registration, ID management and textures to it");
+			LOGGER.debug("RetroAPI: StationAPI detected, delegating registration, ID management and textures to it");
 
 			// The `retroapi` entrypoint fires in BOTH worlds; RetroAPI's own block/item/achievement
 			// registration events deliberately do not fire under StationAPI (it owns registration there).
@@ -104,6 +112,11 @@ public class RetroAPI implements ModInitializer {
 		}
 
 		EntityRegistrationCallback.EVENT.invoker().run();
+		// osl-entities' world/server remap clears vanilla's entity maps and refills them from OSL's registry
+		// only, which would drop every entity registered above on loading an existing world.
+		if (FabricLoader.getInstance().isModLoaded("osl-entities")) {
+			com.periut.retroapi.entity.OslEntityMappingGuard.init();
+		}
 
 		// Dimensions and biomes likewise. Firing dimensions unconditionally keeps the identifier->serial-id
 		// map populated even under StationAPI, so the id_map.dat "dimensions" section is written and a
@@ -113,6 +126,8 @@ public class RetroAPI implements ModInitializer {
 		// Command blocks are RetroAPI's own vanilla content: registered before commands so the tree can
 		// name them, and under minecraft: because that is what they are.
 		CommandBlocks.register();
+		// The shared multi-part host block, only if some mod registered a part type in its initRetro().
+		com.periut.retroapi.parts.RetroParts.registerHostBlock();
 		// Spawn eggs are the same kind of content, and register after the entity events above so an
 		// egg can be given to a mob that was only registered a moment ago.
 		SpawnEggs.register();

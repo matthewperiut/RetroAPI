@@ -97,4 +97,22 @@ public interface StationBridge {
 	 * binding rather than RetroAPI's fixed default.
 	 */
 	int sprintKeyCode();
+
+	/**
+	 * What creative pick-block gives for the block at a position, as StationAPI sees it: a BHCreative
+	 * {@code BlockSelectAPI} converter, else a StationAPI mod block's own item ({@code asItem}). Null when
+	 * RetroAPI's own pick table ({@code ObtainableItems.pickedItemId}) should answer, as it does for vanilla
+	 * and RetroAPI blocks. A default method, so a bridge built before it still links.
+	 */
+	default ItemStack pickBlockStack(net.minecraft.world.World world, int x, int y, int z) {
+		return null;
+	}
+
+	/**
+	 * What creative pick-block gives for the multipart part under the crosshair (NyaLib multipart: a
+	 * microblock's cover/panel/slab item), or null when the crosshair is on no such part.
+	 */
+	default ItemStack pickMultipartStack() {
+		return null;
+	}
 }

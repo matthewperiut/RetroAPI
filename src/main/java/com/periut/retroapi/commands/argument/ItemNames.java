@@ -2,6 +2,7 @@ package com.periut.retroapi.commands.argument;
 
 import com.periut.retroapi.text.Translations;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 import java.util.Locale;
 
@@ -28,6 +29,13 @@ public final class ItemNames {
         final String subtype = meta == 0 ? null : VanillaIds.aliasFor(itemId, meta);
         if (subtype != null) {
             return spellOut(subtype);
+        }
+
+        // The stack's own key first: a meta block item (RetroMetaBlockItem, IC2 machines, RedPower
+        // stone...) names each damage value separately, while the item's key is the shared one.
+        final String perStack = Translations.find(stackTranslationKey(itemId, meta));
+        if (perStack != null) {
+            return perStack;
         }
 
         final String translated = Translations.find(translationKey(itemId));
@@ -58,6 +66,22 @@ public final class ItemNames {
                 return null;
             }
             return Item.ITEMS[itemId].getTranslationKey() + ".name";
+        } catch (final RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * The key of one stack ({@code Item.getTranslationKey(ItemStack)}, what the vanilla slot tooltip
+     * shows). That method is client-only in beta: on a server, or for an item that throws, it is null.
+     */
+    private static String stackTranslationKey(final int itemId, final int meta) {
+        try {
+            if (itemId < 0 || itemId >= Item.ITEMS.length || Item.ITEMS[itemId] == null) {
+                return null;
+            }
+            final String key = Item.ITEMS[itemId].getTranslationKey(new ItemStack(itemId, 1, meta));
+            return key == null ? null : key + ".name";
         } catch (final RuntimeException | LinkageError ignored) {
             return null;
         }

@@ -443,7 +443,9 @@ public final class RetroTags {
 		if ("minecraft".equals(ns)) {
 			return VanillaBlockNames.resolve(id);
 		}
-		BlockRegistration reg = RetroRegistry.getBlockById(NamespacedIdentifiers.from(ns, id));
+		// isValidRetroId: StationAPI tag files name other mods' blocks with ids OSL rejects (e.g. "blockGrinder");
+		// those can only be StationAPI's, so skip RetroAPI's registry instead of throwing out of canHarvest.
+		BlockRegistration reg = isValidRetroId(ns, id) ? RetroRegistry.getBlockById(NamespacedIdentifiers.from(ns, id)) : null;
 		if (reg != null) {
 			return reg.getBlock();
 		}
@@ -473,12 +475,22 @@ public final class RetroTags {
 			Block block = VanillaBlockNames.resolve(id);
 			return block != null && block.id < Item.ITEMS.length ? Item.ITEMS[block.id] : null;
 		}
-		ItemRegistration reg = RetroRegistry.getItemById(NamespacedIdentifiers.from(ns, id));
+		ItemRegistration reg = isValidRetroId(ns, id) ? RetroRegistry.getItemById(NamespacedIdentifiers.from(ns, id)) : null;
 		if (reg != null) {
 			return reg.getItem();
 		}
 		// StationAPI's registry, for the same reason resolveBlock asks it.
 		return stationItem(ns + ":" + id);
+	}
+
+	/** Whether OSL accepts {@code ns:id} (lower-case [a-z0-9-._/]); see resolveBlock. */
+	private static boolean isValidRetroId(String ns, String id) {
+		try {
+			NamespacedIdentifiers.from(ns, id);
+			return true;
+		} catch (RuntimeException e) {
+			return false;
+		}
 	}
 
 	/** An item from StationAPI's registry, or null when it is absent or does not know the name. */

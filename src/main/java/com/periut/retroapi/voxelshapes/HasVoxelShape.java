@@ -10,4 +10,14 @@ import net.minecraft.world.World;
  */
 public interface HasVoxelShape {
     VoxelShape getVoxelShape(World world, int x, int y, int z);
+
+    /**
+     * Client only: the shape drawn as the mouse-over OUTLINE this frame. {@code tickDelta} is the
+     * render partial tick (0..1 between the previous and current tick), so a block whose shape moves
+     * over time (a piston plate, say) can draw its outline at the same interpolated position as its
+     * model. Ray hits and collision still use {@link #getVoxelShape}. Defaults to {@link #getVoxelShape}.
+     */
+    default VoxelShape getOutlineVoxelShape(World world, int x, int y, int z, float tickDelta) {
+        return getVoxelShape(world, x, y, z);
+    }
 }

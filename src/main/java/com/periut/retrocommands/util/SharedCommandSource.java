@@ -13,6 +13,11 @@ public class SharedCommandSource {
         this.actualSource = source;
     }
 
+    /** What this wraps: usually a {@link RetroCommandSource}. Lets the old-package shim re-wrap it. */
+    public Object getSource() {
+        return actualSource;
+    }
+
     public void sendFeedback(String feedback) {
         if (actualSource instanceof RetroCommandSource source) source.sendFeedback(feedback);
     }

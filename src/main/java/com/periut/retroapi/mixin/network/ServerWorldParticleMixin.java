@@ -1,6 +1,8 @@
 package com.periut.retroapi.mixin.network;
 
 import com.periut.retroapi.network.RetroAPINetworking;
+import com.periut.retroapi.particle.RetroParticleContext;
+import com.periut.retroapi.particle.RetroParticleOptions;
 import com.periut.retroapi.particle.RetroParticles;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -34,6 +36,8 @@ public class ServerWorldParticleMixin {
 			double velocityX, double velocityY, double velocityZ, CallbackInfo ci) {
 		if (name == null || name.isEmpty()) return;
 		double rangeSq = RetroParticles.BRIDGE_RANGE * RetroParticles.BRIDGE_RANGE;
+		// Options from an open RetroParticleContext scope ride along as an optional trailer.
+		RetroParticleOptions options = RetroParticleContext.current();
 
 		List<PlayerEntity> players = this.world.players;
 		for (int i = 0; i < players.size(); i++) {
@@ -49,6 +53,12 @@ public class ServerWorldParticleMixin {
 				buf.writeDouble(velocityX);
 				buf.writeDouble(velocityY);
 				buf.writeDouble(velocityZ);
+				if (options.hasTint()) {
+					buf.writeByte(1);
+					buf.writeFloat(options.red());
+					buf.writeFloat(options.green());
+					buf.writeFloat(options.blue());
+				}
 			});
 		}
 	}

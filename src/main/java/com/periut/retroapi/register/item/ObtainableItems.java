@@ -2,6 +2,10 @@ package com.periut.retroapi.register.item;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Which ids name something a player can actually hold.
@@ -19,6 +23,87 @@ import net.minecraft.item.Item;
  */
 public final class ObtainableItems {
     private ObtainableItems() {
+    }
+
+    /** Ids a mod declared technical: every damage value is hidden. */
+    private static final Set<Integer> HIDDEN_IDS = ConcurrentHashMap.newKeySet();
+    /** Single (id, damage) pairs a mod declared technical, e.g. the "active" meta of a machine block. */
+    private static final Set<Long> HIDDEN_STACKS = ConcurrentHashMap.newKeySet();
+
+    static {
+        // Hidden ids are plain numbers; follow the blocks and items when a world or server moves them.
+        com.periut.retroapi.registry.event.IdRemapCallback.EVENT.register(ObtainableItems::remapHidden);
+    }
+
+    private static void remapHidden(final com.periut.retroapi.registry.IdRemap remap) {
+        final Set<Integer> ids = new java.util.HashSet<>();
+        for (final int id : HIDDEN_IDS) {
+            ids.add(remap.map(id));
+        }
+        HIDDEN_IDS.clear();
+        HIDDEN_IDS.addAll(ids);
+        final Set<Long> stacks = new java.util.HashSet<>();
+        for (final long key : HIDDEN_STACKS) {
+            stacks.add(((long) remap.map((int) (key >> 32)) << 32) | (key & 0xFFFFFFFFL));
+        }
+        HIDDEN_STACKS.clear();
+        HIDDEN_STACKS.addAll(stacks);
+    }
+
+    /**
+     * Declares a mod block or item technical: a world-only state (a lit/active copy, a crop, a door
+     * half, a multiblock part, a liquid, a pipe or cable block placed by a separate item). It is then
+     * left out of every creative tab, the search tab, item lists such as NEI, {@code /give} and
+     * pick-block - the same treatment vanilla's own technical blocks get from {@link #isTechnicalBlock}.
+     *
+     * <p>Call from {@code initRetro} (both sides), so the server refuses to hand it out too.
+     */
+    public static void hide(final int id) {
+        if (id > 0) {
+            HIDDEN_IDS.add(id);
+        }
+    }
+
+    public static void hide(final Block block) {
+        if (block != null) {
+            hide(block.id);
+        }
+    }
+
+    public static void hide(final Item item) {
+        if (item != null) {
+            hide(item.id);
+        }
+    }
+
+    /**
+     * Hides one damage value of an id from tabs and item lists (the id itself stays obtainable, so
+     * {@code /give} with another damage still works). For a block whose metadata mixes items and states.
+     */
+    public static void hide(final int id, final int damage) {
+        if (id > 0) {
+            HIDDEN_STACKS.add(((long) id << 32) | (damage & 0xFFFFFFFFL));
+        }
+    }
+
+    /**
+     * Every single (id, damage) pair hidden with {@link #hide(int, int)}, packed as
+     * {@code (long) id << 32 | damage}, for an item list that keeps its own blacklist (AMI) and
+     * has to be told about each hidden stack rather than asked per stack. Read-only view.
+     */
+    public static Set<Long> hiddenStacks() {
+        return java.util.Collections.unmodifiableSet(HIDDEN_STACKS);
+    }
+
+    /** Whether a mod declared this id technical with {@link #hide(int)}. */
+    public static boolean isHidden(final int id) {
+        return HIDDEN_IDS.contains(id);
+    }
+
+    /** Whether this stack must not be listed: its id is hidden, or that exact damage value is. */
+    public static boolean isHidden(final ItemStack stack) {
+        return stack == null || HIDDEN_IDS.contains(stack.itemId)
+            || HIDDEN_STACKS.contains(((long) stack.itemId << 32) | (stack.getDamage() & 0xFFFFFFFFL));
     }
 
     /**
@@ -113,7 +198,7 @@ public final class ObtainableItems {
 
     /** Whether this id can be given to a player: an item, or a block that has one. */
     public static boolean isObtainable(final int id) {
-        if (id <= 0 || id >= Item.ITEMS.length || Item.ITEMS[id] == null) {
+        if (id <= 0 || id >= Item.ITEMS.length || Item.ITEMS[id] == null || HIDDEN_IDS.contains(id)) {
             return false;
         }
         if (id < Block.BLOCKS.length && Block.BLOCKS[id] != null) {

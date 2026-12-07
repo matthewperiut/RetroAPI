@@ -42,7 +42,7 @@ public final class ScoreAchievements {
 				WaysBasicAchievements.register();
 				WaysDaysAchievements.register();
 				Ways404Achievements.register();
-				RetroTweaks.LOGGER.info("RetroAPI detected - registered WhatAreYouScoring's three WAYS achievement pages.");
+				RetroTweaks.LOGGER.debug("RetroAPI detected - registered WhatAreYouScoring's three WAYS achievement pages.");
 			} catch (Throwable t) {
 				RetroTweaks.LOGGER.warn("Could not register the WAYS achievement pages with RetroAPI", t);
 			}

@@ -60,6 +60,9 @@ public class AtlasExpander {
 		List<RetroAnimatedTexture> animators = isTerrain ? terrainAnimators : itemAnimators;
 		animators.clear();
 		missingTextures.removeIf(name -> name.startsWith(folder + "/"));
+		// From here on a newly registered sprite of this atlas is "late": RetroTextures flags it so the
+		// client composites again instead of leaving its slot blank.
+		RetroTextures.markStitched(isTerrain);
 		if (textures.isEmpty()) {
 			return original;
 		}
@@ -67,7 +70,10 @@ public class AtlasExpander {
 		int spriteSize = original.getWidth() / ATLAS_COLUMNS;
 		int originalRows = original.getHeight() / spriteSize;
 
-		int maxSlot = textures.stream().mapToInt(t -> t.id).max().orElse(0);
+		// A flowing-liquid sprite also owns the three slots right of and below it (2x2 block).
+		int maxSlot = textures.stream()
+			.mapToInt(t -> RetroTextures.isFlowingLiquidTexture(t) ? t.id + ATLAS_COLUMNS + 1 : t.id)
+			.max().orElse(0);
 		int neededRows = Math.max(originalRows, (maxSlot / ATLAS_COLUMNS) + 1);
 
 		int neededWidth = ATLAS_COLUMNS * spriteSize;
@@ -113,6 +119,11 @@ public class AtlasExpander {
 			}
 
 			AnimationMetadata animation = resolveAnimation(tex, texturePath, texture);
+			// Flowing liquids are sampled across a 2x2 block (see RetroTextures.addFlowingLiquidTexture):
+			// the same image goes into all four slots, like vanilla's replicate = 2.
+			int[] slots = isTerrain && RetroTextures.isFlowingLiquidTexture(tex)
+				? new int[]{tex.id, tex.id + 1, tex.id + ATLAS_COLUMNS, tex.id + ATLAS_COLUMNS + 1}
+				: new int[]{tex.id};
 
 			if (animation != null && texture.getHeight() >= texture.getWidth() * 2) {
 				// Vertical strip of square frames: composite frame 0, queue the animator.
@@ -123,9 +134,11 @@ public class AtlasExpander {
 						texture.getWidth(), texture.getWidth());
 					frames[f] = toRgba(scale(frame, spriteSize));
 				}
-				atlas.getGraphics().drawImage(scale(texture.getSubimage(0, 0, texture.getWidth(), texture.getWidth()), spriteSize),
-					col * spriteSize, row * spriteSize, null);
-				animators.add(new RetroAnimatedTexture(tex.id, spriteSize, frames, animation));
+				for (int slot : slots) {
+					atlas.getGraphics().drawImage(scale(texture.getSubimage(0, 0, texture.getWidth(), texture.getWidth()), spriteSize),
+						(slot % ATLAS_COLUMNS) * spriteSize, (slot / ATLAS_COLUMNS) * spriteSize, null);
+					animators.add(new RetroAnimatedTexture(slot, spriteSize, frames, animation));
+				}
 				LOGGER.debug("Animated {} texture {} at slot {} ({} frames)",
 					folder, tex.getIdentifier(), tex.id, frameCount);
 			} else {
@@ -133,7 +146,10 @@ public class AtlasExpander {
 					LOGGER.warn("Texture {} has animation metadata but is not a vertical frame strip; rendering statically",
 						tex.getIdentifier());
 				}
-				atlas.getGraphics().drawImage(texture, col * spriteSize, row * spriteSize, spriteSize, spriteSize, null);
+				for (int slot : slots) {
+					atlas.getGraphics().drawImage(texture, (slot % ATLAS_COLUMNS) * spriteSize,
+						(slot / ATLAS_COLUMNS) * spriteSize, spriteSize, spriteSize, null);
+				}
 				LOGGER.debug("Composited {} texture {} at slot {}", folder, tex.getIdentifier(), tex.id);
 			}
 

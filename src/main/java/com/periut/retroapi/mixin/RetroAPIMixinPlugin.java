@@ -66,6 +66,10 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 		// stationapi:id). The data-component half lives in component.ItemStackComponentMixin, which is
 		// deliberately NOT disabled here so components keep working at runtime under StationAPI.
 		"com.periut.retroapi.mixin.register.ItemStackMixin",
+		// Id-width fixes for vanilla code StationAPI's flattening owns under StationAPI (map colour counts,
+		// falling-block NBT); off there so the two never patch the same constant or tag.
+		"com.periut.retroapi.mixin.item.MapItemExpandMixin",
+		"com.periut.retroapi.mixin.entity.FallingBlockIdMixin",
 		"com.periut.retroapi.mixin.register.PlayerInventorySidecarMixin",
 		"com.periut.retroapi.mixin.network.BlockUpdatePacketMixin",
 		"com.periut.retroapi.mixin.network.BlocksUpdatePacketMixin",
@@ -92,7 +96,6 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 		// PlayerEntityRendererMixin already does this (it @Redirects the same id reads to 255); with both
 		// live EVERY held block (vanilla included) wrongly takes the flat-item branch.
 		"com.periut.retroapi.mixin.client.PlayerRendererMixin",
-		"com.periut.retroapi.mixin.recipe.FurnaceBlockEntityMixin",
 		"com.periut.retroapi.mixin.client.sound.SoundEngineMixin",
 		"com.periut.retroapi.mixin.client.sound.SoundsMixin",
 		// Renderer mixin is a @Redirect; to avoid two configs rewriting EntityRenderDispatcher.<init>,

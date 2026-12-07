@@ -134,7 +134,7 @@ public final class RetroSpawnEggs {
         message.append("    RetroSpawnEggs.excludeMod(\"").append(namespace)
             .append("\");   // or all of them at once");
 
-        RetroAPI.LOGGER.warn(message.toString());
+        RetroAPI.LOGGER.debug(message.toString());
     }
 
     /** Whether the mod ships the texture RetroAPI would use, so the plain egg is only a fallback. */

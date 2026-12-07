@@ -41,10 +41,61 @@ public class RetroTextures {
 	 * The returned RetroTexture's .id is updated when the atlas resolves.
 	 */
 	public static RetroTexture addBlockTexture(NamespacedIdentifier id) {
+		while (reservedTerrainSlots.contains(nextTerrainSlot)) {
+			nextTerrainSlot++;
+		}
 		int slot = nextTerrainSlot++;
 		RetroTexture tex = new RetroTexture(id, slot);
 		terrainTextures.add(tex);
+		if (terrainStitched) {
+			onLateRegistration("terrain", tex);
+		}
 		return tex;
+	}
+
+	// --- flowing liquid sprites (2x2 atlas blocks) -------------------------------------------------
+
+	/** Terrain slots held by a flowing-liquid sprite's lower row; plain sprites skip them. */
+	private static final Set<Integer> reservedTerrainSlots = new HashSet<>();
+	private static final Set<RetroTexture> flowingLiquidTextures = new HashSet<>();
+
+	/**
+	 * Registers the FLOWING texture of a liquid: the sprite a {@code LiquidBlock} returns for its sides
+	 * (vanilla: still sprite + 1), at {@code assets/{namespace}/textures/block/{path}.png}.
+	 *
+	 * <p>Vanilla's liquid renderer does not stay inside one sprite for a flowing surface: it rotates a
+	 * 16px window centred on the bottom-right corner of the returned sprite, so it samples the 2x2 block
+	 * {@code N, N+1, N+16, N+17} (water and lava animate all four with {@code DynamicTexture.replicate = 2}).
+	 * A sprite from {@link #addBlockTexture} has unrelated sprites in those neighbouring slots, so a modded
+	 * liquid shows other blocks' textures on its slopes. This allocates a 2x2-aligned block instead (never
+	 * in the last atlas column), and the atlas compositor copies the image (or each frame of an animated
+	 * strip / {@code .png.mcmeta}) into all four slots. A code animation should use
+	 * {@code DynamicTexture.sprite = tex.id} with {@code replicate = 2}, exactly like vanilla's
+	 * {@code FlowingWaterSprite}. The still sprite needs nothing special ({@link #addBlockTexture}).
+	 *
+	 * <p>Not honoured under StationAPI, whose atlas places sprites itself.
+	 */
+	public static RetroTexture addFlowingLiquidTexture(NamespacedIdentifier id) {
+		while (nextTerrainSlot % 16 == 15 || reservedTerrainSlots.contains(nextTerrainSlot)
+			|| reservedTerrainSlots.contains(nextTerrainSlot + 1)) {
+			nextTerrainSlot++;
+		}
+		int slot = nextTerrainSlot;
+		nextTerrainSlot += 2;
+		reservedTerrainSlots.add(slot + 16);
+		reservedTerrainSlots.add(slot + 17);
+		RetroTexture tex = new RetroTexture(id, slot);
+		terrainTextures.add(tex);
+		flowingLiquidTextures.add(tex);
+		if (terrainStitched) {
+			onLateRegistration("terrain", tex);
+		}
+		return tex;
+	}
+
+	/** Whether a terrain texture is a 2x2 flowing-liquid sprite ({@link #addFlowingLiquidTexture}). Read by the atlas compositor. */
+	public static boolean isFlowingLiquidTexture(RetroTexture tex) {
+		return flowingLiquidTextures.contains(tex);
 	}
 
 	/**
@@ -55,7 +106,63 @@ public class RetroTextures {
 		int slot = nextItemSlot++;
 		RetroTexture tex = new RetroTexture(id, slot);
 		itemTextures.add(tex);
+		if (itemStitched) {
+			onLateRegistration("item", tex);
+		}
 		return tex;
+	}
+
+	// --- textures registered after the atlas was built -------------------------------------------
+
+	private static volatile boolean terrainStitched;
+	private static volatile boolean itemStitched;
+	private static volatile boolean lateRegistrationPending;
+	private static final Set<String> lateWarned = java.util.Collections.synchronizedSet(new HashSet<>());
+
+	/**
+	 * Internal, called by the atlas compositor: the terrain or item atlas has been built, so from now on a
+	 * new sprite has a slot but no pixels until the atlas is composited again.
+	 */
+	public static void markStitched(boolean terrain) {
+		if (terrain) {
+			terrainStitched = true;
+		} else {
+			itemStitched = true;
+		}
+	}
+
+	/**
+	 * Internal: whether a sprite was registered after its atlas was built since the last call. The client
+	 * re-composites the atlases when this returns true, so a late sprite shows up instead of an empty slot.
+	 */
+	public static boolean consumeLateRegistration() {
+		if (!lateRegistrationPending) {
+			return false;
+		}
+		lateRegistrationPending = false;
+		return true;
+	}
+
+	private static void onLateRegistration(String atlas, RetroTexture tex) {
+		lateRegistrationPending = true;
+		String key = atlas + ":" + tex.getIdentifier();
+		if (lateWarned.add(key)) {
+			RetroAPI.LOGGER.warn("{} texture {} (slot {}) was registered after the {} atlas was built, from {}. "
+				+ "RetroAPI will rebuild the atlas so it is not blank, but register textures in initRetro() "
+				+ "(or a block/item constructor) to avoid the rebuild.",
+				atlas, tex.getIdentifier(), tex.id, atlas, callerOutsideRetroApi());
+		}
+	}
+
+	/** The first stack frame outside RetroAPI: the mod code that asked for the sprite. */
+	private static String callerOutsideRetroApi() {
+		for (StackTraceElement frame : new Throwable().getStackTrace()) {
+			String cls = frame.getClassName();
+			if (!cls.startsWith("com.periut.retroapi.") && !cls.startsWith("java.")) {
+				return cls + "." + frame.getMethodName() + ":" + frame.getLineNumber();
+			}
+		}
+		return "unknown";
 	}
 
 	/**

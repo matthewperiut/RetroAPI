@@ -84,7 +84,7 @@ public final class ConfigSync {
 				applied++;
 			}
 		}
-		RetroAPI.LOGGER.info("Server sent {} world config option(s){}", applied,
+		RetroAPI.LOGGER.debug("Server sent {} world config option(s){}", applied,
 			editable ? "; this player may edit them" : "");
 	}
 
@@ -95,7 +95,7 @@ public final class ConfigSync {
 		for (final ConfigTree.Option option : worldOptions().values()) {
 			option.takeOverByServer(vanillaValue(option));
 		}
-		RetroAPI.LOGGER.info("Server is not running RetroAPI configs; world options are off for this session. "
+		RetroAPI.LOGGER.debug("Server is not running RetroAPI configs; world options are off for this session. "
 			+ "Interface, HUD, inventory and sound options are unaffected.");
 	}
 
@@ -109,7 +109,7 @@ public final class ConfigSync {
 		for (final RetroConfig config : RetroConfigs.all()) {
 			ConfigTree.forEachOption(config.tree(), ConfigTree.Option::releaseToLocal);
 		}
-		RetroAPI.LOGGER.info("Left the server; local settings restored.");
+		RetroAPI.LOGGER.debug("Left the server; local settings restored.");
 	}
 
 	/** Every world option in every registered config, keyed as {@code <modId>:<dotted.path>}. */

@@ -7,7 +7,9 @@ import com.periut.retroapi.gamerule.RetroGameRules;
 import com.periut.retroapi.itemgroup.RetroItemGroup;
 import com.periut.retroapi.itemgroup.RetroItemGroups;
 import com.periut.retroapi.itemgroup.VanillaItemGroups;
+import com.periut.retroapi.client.model.RetroAtlas;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.render.platform.Lighting;
@@ -104,6 +106,12 @@ public class RetroCreativeScreen extends HandledScreen {
     private List<RetroItemGroup> groups = List.of();
     private List<ItemStack> visible = new ArrayList<>();
     private RetroTextField searchField;
+    /**
+     * Whether the search box has the keyboard. Modern keeps it focused for as long as the search tab
+     * is open; here an overlay's text box (NEI's search) can take the keyboard, and then this one
+     * lets go until it is clicked or the search tab is picked again. See {@link RetroScreenOverlays}.
+     */
+    private boolean searchFocused = true;
     private boolean selecting;
     /** Ticked so a key that arrives twice in one tick swaps once. See {@link #keyPressed}. */
     private int ticks;
@@ -132,6 +140,28 @@ public class RetroCreativeScreen extends HandledScreen {
         }
         currentPage = pageOf(selectedGroup);
         refresh();
+        if (isSearchTab()) {
+            focusSearch();
+        }
+    }
+
+    /** The search box takes the keyboard from any overlay, so only one box ever has it. */
+    private void focusSearch() {
+        searchFocused = true;
+        RetroScreenOverlays.releaseTextFocus(this);
+    }
+
+    /**
+     * Height of everything this screen draws, the tab rows above and below the panel included, for
+     * overlays that lay themselves out around it: each row reaches 28 pixels past the panel's edge.
+     */
+    public int getOccupiedHeight() {
+        return backgroundHeight + 2 * 28;
+    }
+
+    /** The point is an overlay's: its clicks, wheel and tooltips are not this screen's. */
+    private boolean overlayOwns(final int mouseX, final int mouseY) {
+        return RetroScreenOverlays.ownsPoint(this, mouseX, mouseY);
     }
 
     /**
@@ -432,7 +462,92 @@ public class RetroCreativeScreen extends HandledScreen {
             drawPageButtons(lastMouseX, lastMouseY);
         }
         if (isInventoryTab()) {
+            drawArmorSilhouettes(left, top);
             drawPlayer();
+        }
+    }
+
+    /**
+     * Modern's empty armour slot sprites, creative only: beta's survival {@code inventory.png} has
+     * plain armour slots, but beta's {@code items.png} still carries the helmet/chestplate/leggings/
+     * boots outlines in its last column (sprites 15, 31, 47, 63), so an empty armour slot here draws
+     * that outline, as modern's creative inventory does. Drawn here rather than through
+     * {@code Slot.getBackgroundTextureId}, whose vanilla draw assumes a 256-pixel items.png and so
+     * lands on the wrong sprite once RetroAPI has grown the item atlas.
+     */
+    private static final boolean STATIONAPI =
+        net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi");
+    private static Object armorOutlinePack;
+    private static int armorOutlineTexture = -1;
+
+    /**
+     * Under StationAPI {@code /gui/items.png} binds StationAPI's stitched atlas, which only holds the sprites
+     * items use - the four armour outlines are not in it (they draw as the missing texture). So cut that
+     * column out of the selected texture pack's own items.png into a small texture of its own, once per pack.
+     *
+     * @return its GL id, or -1 when the sheet cannot be read (then the atlas path is used)
+     */
+    private int armorOutlineColumn() {
+        final Object pack = minecraft.texturePacks.selected;
+        if (pack == armorOutlinePack) {
+            return armorOutlineTexture;
+        }
+        armorOutlinePack = pack;
+        armorOutlineTexture = -1;
+        try (java.io.InputStream in = minecraft.texturePacks.selected.getResource("/gui/items.png")) {
+            final java.awt.image.BufferedImage sheet = in == null ? null : javax.imageio.ImageIO.read(in);
+            if (sheet != null) {
+                final int size = sheet.getWidth() / 16;
+                final java.awt.image.BufferedImage column = new java.awt.image.BufferedImage(size, size * 4,
+                    java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                column.getGraphics().drawImage(sheet.getSubimage(15 * size, 0, size, size * 4), 0, 0, null);
+                armorOutlineTexture = minecraft.textureManager.load(column);
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            armorOutlineTexture = -1;
+        }
+        return armorOutlineTexture;
+    }
+
+    private void drawArmorSilhouettes(final int left, final int top) {
+        boolean bound = false;
+        for (final Slot candidate : creativeHandler.slots) {
+            if (!(candidate instanceof CreativeScreenHandler.ArmorSlot slot) || slot.hasStack()) {
+                continue;
+            }
+            final int column = STATIONAPI ? armorOutlineColumn() : -1;
+            if (!bound) {
+                if (column >= 0) {
+                    minecraft.textureManager.bindTexture(column);
+                } else {
+                    bind("/gui/items.png");
+                }
+                bound = true;
+            }
+            final float u0, v0, u1, v1;
+            if (column >= 0) {
+                // The outlines cut out of items.png on their own: one column, four sprites.
+                u0 = 0.0F;
+                u1 = 1.0F;
+                v0 = slot.armorType / 4.0F;
+                v1 = (slot.armorType + 1) / 4.0F;
+            } else {
+                // Through RetroAtlas: the sheet is RetroAPI's grown items atlas.
+                final int sprite = 15 + slot.armorType * 16;
+                u0 = (float) RetroAtlas.itemU(sprite, 0);
+                v0 = (float) RetroAtlas.itemV(sprite, 0);
+                u1 = (float) RetroAtlas.itemU(sprite, 16);
+                v1 = (float) RetroAtlas.itemV(sprite, 16);
+            }
+            final int x = left + slot.x;
+            final int y = top + slot.y;
+            final Tessellator tessellator = Tessellator.INSTANCE;
+            tessellator.startQuads();
+            tessellator.vertex(x, y + 16, zOffset, u0, v1);
+            tessellator.vertex(x + 16, y + 16, zOffset, u1, v1);
+            tessellator.vertex(x + 16, y, zOffset, u1, v0);
+            tessellator.vertex(x, y, zOffset, u0, v0);
+            tessellator.draw();
         }
     }
 
@@ -603,7 +718,9 @@ public class RetroCreativeScreen extends HandledScreen {
         }
 
         if (isSearchTab()) {
-            // The box is focused the whole time the tab is open, so it always draws its cursor.
+            // Modern's box is focused the whole time the tab is open; here an overlay's box can take
+            // the keyboard, and then this one draws no cursor.
+            searchField.setFocused(searchFocused);
             searchField.render(SEARCH_X, SEARCH_Y);
         }
 
@@ -644,6 +761,9 @@ public class RetroCreativeScreen extends HandledScreen {
     public void render(final int mouseX, final int mouseY, final float delta) {
         lastMouseX = mouseX;
         lastMouseY = mouseY;
+        if (searchFocused && RetroScreenOverlays.hasTextFocus(this)) {
+            searchFocused = false;
+        }
 
         if (scrolling) {
             // Dragging the knob: modern maps the pointer onto the track, less the knob height.
@@ -663,7 +783,11 @@ public class RetroCreativeScreen extends HandledScreen {
 
         super.render(mouseX, mouseY, delta);
 
-        // Tab tooltips sit above everything, including the item tooltips vanilla just drew.
+        // Tab tooltips sit above everything, including the item tooltips vanilla just drew; not
+        // under an overlay, which draws its own.
+        if (overlayOwns(mouseX, mouseY)) {
+            return;
+        }
         if (pageTooltip != null) {
             drawItemStyleTooltip(pageTooltip, mouseX, mouseY);
         } else {
@@ -727,7 +851,9 @@ public class RetroCreativeScreen extends HandledScreen {
 
     @Override
     protected void mouseClicked(final int mouseX, final int mouseY, final int button) {
-        if (button == 0) {
+        // A click on an overlay (NEI's panel, its search box, a drop-down over the tabs) is the
+        // overlay's: none of this screen's widgets, and the base class passes it to the overlay.
+        if (button == 0 && !overlayOwns(mouseX, mouseY)) {
             // A page button swallows the click either way, but a greyed one does nothing and stays
             // silent.
             if (pageCount() > 1 && mouseY >= top() + BUTTON_Y && mouseY < top() + BUTTON_Y + BUTTON_HEIGHT) {
@@ -750,6 +876,7 @@ public class RetroCreativeScreen extends HandledScreen {
             if (isSearchTab() && insideSearchBox(mouseX, mouseY)) {
                 searchField.click(mouseX - left() - SEARCH_X, RetroKeys.isShiftDown());
                 selecting = true;
+                focusSearch();
                 return;
             }
 
@@ -763,6 +890,9 @@ public class RetroCreativeScreen extends HandledScreen {
                     selectedGroup = index;
                     searchField.setText("");
                     refresh();
+                    if (isSearchTab()) {
+                        focusSearch();
+                    }
                     return;
                 }
             }
@@ -771,6 +901,13 @@ public class RetroCreativeScreen extends HandledScreen {
                 scrolling = canScroll();
                 return;
             }
+        }
+
+        // A click anywhere else on the search tab (a result, the panel, outside it) takes the keyboard
+        // off the search box, as a click outside any modern text field does; number keys then swap
+        // into the hotbar instead of typing. Clicking the box, or picking the tab again, focuses it.
+        if (isSearchTab() && !overlayOwns(mouseX, mouseY) && !insideSearchBox(mouseX, mouseY)) {
+            searchFocused = false;
         }
 
         // Everything else is a slot click, which is vanilla's job.
@@ -819,6 +956,15 @@ public class RetroCreativeScreen extends HandledScreen {
 
     @Override
     protected void keyPressed(final char typed, final int keyCode) {
+        // An overlay's text box has the keyboard: every key is its, none of the shortcuts below
+        // (hotbar swap, page keys, the inventory key) and not this screen's search box. The base
+        // class is where the overlay reads keys.
+        if (RetroScreenOverlays.hasTextFocus(this)) {
+            searchFocused = false;
+            super.keyPressed(typed, keyCode);
+            return;
+        }
+
         if (keyCode == RetroKeys.PAGE_UP) {
             switchToPage(currentPage - 1);
             return;
@@ -832,7 +978,9 @@ public class RetroCreativeScreen extends HandledScreen {
         // hotbar slot. While a slot is hovered the number is always swallowed, whatever the swap did,
         // because a key can arrive twice (the press, and on some backends a character-only echo);
         // the same-tick guard stops the echo swapping a second time and undoing the first.
-        final int digit = retroapi$hotbarDigit(typed, keyCode);
+        // While the search box has the keyboard the digits are text, as in modern, so they fall
+        // through to it below.
+        final int digit = isSearchTab() && searchFocused ? -1 : retroapi$hotbarDigit(typed, keyCode);
         if (digit >= 0) {
             final int hovered = hoveredSlotId(lastMouseX, lastMouseY);
             if (hovered >= 0) {
@@ -847,7 +995,8 @@ public class RetroCreativeScreen extends HandledScreen {
 
         // The search field only exists on the search tab; elsewhere the keys belong to vanilla, so E
         // still closes the screen. Results are rebuilt only when the key actually changed the text.
-        if (isSearchTab()) {
+        // Unfocused (an overlay's box took the keyboard and let go), the keys are vanilla's too.
+        if (isSearchTab() && searchFocused) {
             final String before = searchField.getText();
             if (searchField.keyPressed(typed, keyCode)) {
                 if (!before.equals(searchField.getText())) {
@@ -873,6 +1022,12 @@ public class RetroCreativeScreen extends HandledScreen {
 
         final int wheel = Mouse.getEventDWheel();
         if (wheel == 0 || isInventoryTab() || !canScroll()) {
+            return;
+        }
+        // Over an overlay (NEI's item panel) the wheel is the overlay's alone.
+        final int mouseX = Mouse.getEventX() * width / minecraft.displayWidth;
+        final int mouseY = height - Mouse.getEventY() * height / minecraft.displayHeight - 1;
+        if (overlayOwns(mouseX, mouseY)) {
             return;
         }
         scrollOffs = Math.max(0.0F, Math.min(1.0F, scrollOffs - (wheel > 0 ? 1.0F : -1.0F) / offscreenRows()));

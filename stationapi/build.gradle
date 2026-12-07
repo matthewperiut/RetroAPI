@@ -46,13 +46,13 @@ java {
 	withSourcesJar()
 }
 
-// -Pstandalone (see the root build.gradle): the one mixin here that serves RetroTweaks goes with it.
+// -Pstandalone (see the root build.gradle): the mixins here that serve RetroTweaks go with it.
 if (providers.gradleProperty('standalone').isPresent()) {
-	sourceSets.main.java.exclude '**/ArsenicDroppedItemTintMixin.java'
+	sourceSets.main.java.exclude '**/ArsenicDroppedItemTintMixin.java', '**/StationWorldGenLockMixin.java'
 	processResources {
 		inputs.property 'standalone', true
 		filesMatching('retroapi-stationapi.mixins.json') {
-			filter { it.contains('"ArsenicDroppedItemTintMixin"') ? null : it }
+			filter { it.contains('"ArsenicDroppedItemTintMixin"') || it.contains('"StationWorldGenLockMixin"') ? null : it }
 		}
 	}
 }

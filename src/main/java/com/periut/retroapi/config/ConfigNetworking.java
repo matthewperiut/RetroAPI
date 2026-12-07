@@ -81,7 +81,7 @@ public final class ConfigNetworking {
 			return;
 		}
 		waiting = false;
-		RetroAPI.LOGGER.info("Server sent no config; world options stay at their defaults for this session.");
+		RetroAPI.LOGGER.debug("Server sent no config; world options stay at their defaults for this session.");
 	}
 
 	/** Called when the player leaves a world. */

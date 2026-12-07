@@ -33,10 +33,10 @@ public class RetroTweaks implements ModInitializer {
 		UniTweaksCompat.onInitialize();
 
 		if (Mods.HAS_UNITWEAKS) {
-			LOGGER.info("UniTweaks detected - the features RetroTweaks shares with it are disabled.");
+			LOGGER.debug("UniTweaks detected - the features RetroTweaks shares with it are disabled.");
 		}
 		if (Mods.HAS_RETROAUTH) {
-			LOGGER.info("RetroAuth detected - RetroTweaks' session and skin features are disabled.");
+			LOGGER.debug("RetroAuth detected - RetroTweaks' session and skin features are disabled.");
 		}
 	}
 }

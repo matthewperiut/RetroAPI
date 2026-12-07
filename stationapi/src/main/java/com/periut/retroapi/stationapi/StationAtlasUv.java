@@ -31,6 +31,30 @@ public final class StationAtlasUv implements TerrainUv {
 		return s.getStartV() + (pixelV / 16.0) * (s.getEndV() - s.getStartV());
 	}
 
+	@Override
+	public double itemU(int slot, double pixelU) {
+		Atlas.Sprite s = itemSprite(slot);
+		return s.getStartU() + (pixelU / 16.0) * (s.getEndU() - s.getStartU());
+	}
+
+	@Override
+	public double itemV(int slot, double pixelV) {
+		Atlas.Sprite s = itemSprite(slot);
+		return s.getStartV() + (pixelV / 16.0) * (s.getEndV() - s.getStartV());
+	}
+
+	private int lastItemSlot = -1;
+	private Atlas.Sprite lastItemSprite;
+
+	/** A GUI-items sprite: StationAPI binds its one game atlas for {@code /gui/items.png} too. */
+	private Atlas.Sprite itemSprite(int slot) {
+		if (slot != lastItemSlot || lastItemSprite == null) {
+			lastItemSlot = slot;
+			lastItemSprite = Atlases.getGuiItems().getTexture(slot);
+		}
+		return lastItemSprite;
+	}
+
 	private Atlas.Sprite sprite(int slot) {
 		if (slot != lastSlot || lastSprite == null) {
 			lastSlot = slot;

@@ -1,5 +1,6 @@
 package com.periut.retroapi.register.block;
 
+import net.minecraft.block.Block;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 
@@ -32,6 +33,8 @@ public class RetroMetaBlockItem extends BlockItem {
 
 	@Override
 	public String getTranslationKey(ItemStack stack) {
-		return super.getTranslationKey() + stack.getDamage();
+		// Same as super.getTranslationKey() (BlockItem returns its block's key), but called on Block: the babric
+		// conversion leaves `super.getTranslationKey()` (owner BlockItem) unmapped -> NoSuchMethodError under Babric.
+		return Block.BLOCKS[this.blockId].getTranslationKey() + stack.getDamage();
 	}
 }

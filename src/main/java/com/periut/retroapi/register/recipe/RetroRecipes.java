@@ -1,6 +1,7 @@
 package com.periut.retroapi.register.recipe;
 
 import com.periut.retroapi.compat.StationBridges;
+import com.periut.retroapi.event.FuelLookup;
 import com.periut.retroapi.mixin.recipe.CraftingManagerAccessor;
 import com.periut.retroapi.mixin.recipe.FurnaceFuelAccessor;
 import com.periut.retroapi.mixin.recipe.SmeltingManagerAccessor;
@@ -147,11 +148,21 @@ public final class RetroRecipes {
 	 * Treats {@link RetroShapedRecipe} like {@link ShapedRecipe} and
 	 * {@link RetroShapelessRecipe} like {@link ShapelessRecipe}.
 	 */
+	// A three-rank order (shaped, shapeless, anything else), then larger size first. The earlier
+	// two-way check fell through to a size compare for recipe types that are neither, which made
+	// the comparator non-transitive and made TimSort throw "Comparison method violates its general
+	// contract". Ranking the third kind explicitly keeps the order total; vanilla never sees them.
 	private static final Comparator<CraftingRecipe> RETRO_RECIPE_COMPARATOR = (a, b) -> {
-		if (isShapeless(a) && isShaped(b)) return 1;
-		if (isShapeless(b) && isShaped(a)) return -1;
+		int byRank = Integer.compare(recipeRank(a), recipeRank(b));
+		if (byRank != 0) return byRank;
 		return Integer.compare(b.getSize(), a.getSize());
 	};
+
+	private static int recipeRank(CraftingRecipe r) {
+		if (isShaped(r)) return 0;
+		if (isShapeless(r)) return 1;
+		return 2;
+	}
 
 	private static boolean isShaped(CraftingRecipe r) {
 		return r instanceof ShapedRecipe || r instanceof RetroShapedRecipe;
@@ -198,7 +209,7 @@ public final class RetroRecipes {
 
 	/**
 	 * Registers a fuel item with a burn time in ticks (200 ticks = 1 item smelted).
-	 * Wired into the furnace via {@code FurnaceBlockEntityMixin} (non-StationAPI path).
+	 * Wired into the furnace via {@code FurnaceBlockEntityMixin} (with and without StationAPI).
 	 *
 	 * @param itemId   the item ID
 	 * @param burnTime burn time in ticks
@@ -212,6 +223,17 @@ public final class RetroRecipes {
 	 */
 	public static int getFuelTime(int itemId) {
 		return FUEL_MAP.getOrDefault(itemId, 0);
+	}
+
+	/**
+	 * Burn time for a stack from RetroAPI's fuel sources: the static {@link #addFuel} table first, then
+	 * {@link com.periut.retroapi.event.FuelLookup} listeners (first positive answer). Returns 0 if
+	 * neither knows the stack, so the caller falls through to vanilla.
+	 */
+	public static int getFuelTime(ItemStack stack) {
+		if (stack == null) return 0;
+		int time = getFuelTime(stack.getItem().id);
+		return time > 0 ? time : FuelLookup.EVENT.invoker().getFuelTime(stack);
 	}
 
 	/**
@@ -255,8 +277,7 @@ public final class RetroRecipes {
 			fuelProbe = new FurnaceBlockEntity();
 		}
 		int vanilla = ((FurnaceFuelAccessor) fuelProbe).retroapi$getFuelTime(stack);
-		// Under StationAPI our FurnaceBlockEntityMixin is disabled, so FUEL_MAP entries aren't in the
-		// furnace's table; still honor them here.
-		return Math.max(vanilla, getFuelTime(stack.getItem().id));
+		// Redundant when FurnaceBlockEntityMixin applied (it already consults these); kept as a safety net.
+		return Math.max(vanilla, getFuelTime(stack));
 	}
 }

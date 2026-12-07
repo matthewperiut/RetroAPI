@@ -29,6 +29,11 @@ public final class RetroItemGroups {
         return group;
     }
 
+    /** Only for {@link AutoItemGroups#retract}: a generated tab giving way to the mod's own. */
+    static void unregister(final RetroItemGroup group) {
+        GROUPS.remove(group);
+    }
+
     public static List<RetroItemGroup> all() {
         VanillaItemGroups.ensureRegistered();
         return GROUPS;

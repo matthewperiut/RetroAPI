@@ -24,6 +24,7 @@ import com.periut.retroapi.register.blockentity.BlockEntitySyncServer;
 import com.periut.retroapi.registry.BlockRegistration;
 import com.periut.retroapi.registry.ItemRegistration;
 import com.periut.retroapi.registry.RetroRegistry;
+import com.periut.retroapi.sound.sync.server.SoundSyncServer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.item.ItemStack;
 import net.ornithemc.osl.entrypoints.api.server.ServerModInitializer;
@@ -39,6 +40,13 @@ public class RetroAPIServer implements ServerModInitializer {
 		// The server's dimension teleport back end. Referenced only here (server entrypoint), so the
 		// client never loads ServerTeleporter or its server-only class refs.
 		DimensionHelper.setServerTeleporter(new ServerTeleporter());
+
+		// Opt-in (default on in dev): apply every mod's pending mixins once the server is up. See MixinAudit.
+		net.ornithemc.osl.lifecycle.api.server.MinecraftServerEvents.READY.register(server -> {
+			com.periut.retroapi.util.MixinAudit.runIfEnabled();
+			// Items that render differently with osl-items (players) than without it (most dev runs).
+			com.periut.retroapi.util.OslParityCheck.runOnce();
+		});
 
 		// The server's container-GUI opener (window sync id + open_gui packet). Referenced only here.
 		RetroGuis.setServerOpener(new ServerGuiOpener());
@@ -59,6 +67,9 @@ public class RetroAPIServer implements ServerModInitializer {
 		ServerConnectionEvents.PLAY_READY.register(ctx ->
 			ConfigSyncServer.sendAll(ctx.player()));
 		ConfigSyncServer.registerServer();
+
+		// Keyed sounds: OSL transport, full per-player SYNC at PLAY_READY, forget on disconnect.
+		SoundSyncServer.register();
 
 		// Synced block entities within sight, and the command tree, resent HERE rather than trusted to
 		// the join itself: both are first sent while the player is still logging in, and OSL drops -

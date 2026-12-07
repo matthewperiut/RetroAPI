@@ -2,6 +2,7 @@ package com.periut.retrotweaks.client;
 
 import com.periut.retroapi.client.render.DroppedItemScale;
 import com.periut.retroapi.client.screen.RetroCreativeScreen;
+import com.periut.retroapi.sound.api.RetroSoundCategory;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.config.ConfigManager;
 import com.periut.retrotweaks.feature.options.ModOptions;
@@ -26,5 +27,8 @@ public class RetroTweaksClient implements ClientModInitializer {
 		// RetroAPI asks through these hooks so it holds no reference to RetroTweaks and can ship alone.
 		DroppedItemScale.modernByDefault = () -> Config.BUGFIXES.droppedItemSizeFix;
 		RetroCreativeScreen.drawnLit = () -> ConfigManager.chosenBoolean("bugfixes.itemstackRenderingFix", false);
+		// Sounds tab: "Ambient Sounds" toggle and "Ambient Volume" (0-100%) scale RetroAPI's ambient category.
+		RetroSoundCategory.AMBIENT.setVolumeSource(() -> !Boolean.TRUE.equals(Config.SOUNDS.ambientSounds) ? 0.0
+			: Config.SOUNDS.ambientVolume == null ? 1.0 : Config.SOUNDS.ambientVolume / 100.0);
 	}
 }

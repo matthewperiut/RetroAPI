@@ -36,7 +36,7 @@ public class WorldConversionProcessor {
 	private static void processSidecarsForDim(File worldDir, String regionRel, String sidecarNs) {
 		File idMapFile = new File(worldDir, "retroapi/id_map.dat");
 		if (!idMapFile.exists()) {
-			LOGGER.info("No retroapi/id_map.dat found, skipping sidecar processing");
+			LOGGER.debug("No retroapi/id_map.dat found, skipping sidecar processing");
 			return;
 		}
 
@@ -46,7 +46,7 @@ public class WorldConversionProcessor {
 		boolean hasInventorySidecars = sidecarInventoriesDir.exists() && sidecarInventoriesDir.isDirectory();
 
 		if (!hasChunkSidecars && !hasInventorySidecars) {
-			LOGGER.info("No sidecar data found, skipping sidecar processing");
+			LOGGER.debug("No sidecar data found, skipping sidecar processing");
 			return;
 		}
 
@@ -647,7 +647,7 @@ public class WorldConversionProcessor {
 		}
 
 		if (retroBlockIds.isEmpty()) {
-			LOGGER.info("No RetroAPI blocks in id_map, skipping block sidecar reconstruction");
+			LOGGER.debug("No RetroAPI blocks in id_map, skipping block sidecar reconstruction");
 			return;
 		}
 
@@ -823,7 +823,7 @@ public class WorldConversionProcessor {
 				sidecarFile.getParentFile().mkdirs();
 				try (FileOutputStream fos = new FileOutputStream(sidecarFile)) {
 					NbtIo.writeCompressed(sidecarRoot, fos);
-					LOGGER.info("Reconstructed block sidecar for region {},{}", regionX, regionZ);
+					LOGGER.debug("Reconstructed block sidecar for region {},{}", regionX, regionZ);
 				} catch (IOException e) {
 					LOGGER.error("Failed to write block sidecar for region {},{}", regionX, regionZ, e);
 				}
@@ -1067,7 +1067,7 @@ public class WorldConversionProcessor {
 				invSidecarFile.getParentFile().mkdirs();
 				try (FileOutputStream fos = new FileOutputStream(invSidecarFile)) {
 					NbtIo.writeCompressed(invSidecarRoot, fos);
-					LOGGER.info("Reconstructed inventory sidecar for region {},{}", regionX, regionZ);
+					LOGGER.debug("Reconstructed inventory sidecar for region {},{}", regionX, regionZ);
 				} catch (IOException e) {
 					LOGGER.error("Failed to write inventory sidecar for region {},{}", regionX, regionZ, e);
 				}

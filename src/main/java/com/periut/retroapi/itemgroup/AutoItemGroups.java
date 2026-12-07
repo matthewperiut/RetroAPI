@@ -114,23 +114,53 @@ public final class AutoItemGroups {
             if (itemId < 0) {
                 continue;   // registered under an id nothing resolves; not ours to explain
             }
-            items.add(new StationItem(
-                NamespacedIdentifiers.from(identifier.substring(0, colon), identifier.substring(colon + 1)),
-                itemId));
+            // StationAPI accepts ids OSL rejects (e.g. "sdk:sdk_NadeStun_spawn_egg"); the id here only names and
+            // sorts the tab entry, so lower-case it, and skip anything still invalid rather than abort init.
+            final NamespacedIdentifier id;
+            try {
+                id = NamespacedIdentifiers.from(identifier.substring(0, colon).toLowerCase(java.util.Locale.ROOT),
+                    identifier.substring(colon + 1).toLowerCase(java.util.Locale.ROOT));
+            } catch (RuntimeException e) {
+                continue;
+            }
+            items.add(new StationItem(id, itemId));
         }
 
         return items;
     }
 
+    /** The tabs this class generated, so {@link #retract} only ever takes back its own. */
+    private static final Set<RetroItemGroup> GENERATED = new LinkedHashSet<>();
+
+    /**
+     * Takes back the automatic tab of a namespace, and keeps any later pass from making another.
+     *
+     * <p>For a mod whose own tab only turns up after RetroAPI's init has already decided it had none,
+     * such as one registered through BHCreative's API, which fires once the game has started.
+     * A tab the mod built itself is never touched.
+     */
+    public static void retract(final String namespace) {
+        exclude(namespace);
+        GENERATED.removeIf(group -> {
+            if (namespace.equals(group.getId().namespace())) {
+                RetroItemGroups.unregister(group);
+                return true;
+            }
+            return false;
+        });
+    }
+
     private static void register(final String namespace, final List<Object> content) {
         final String name = modName(namespace);
 
-        RetroItemGroup.builder(NamespacedIdentifiers.from(namespace, "items"))
+        GENERATED.add(RetroItemGroup.builder(NamespacedIdentifiers.from(namespace, "items"))
             .displayName(Text.literal(name))
-            .icon(() -> stackOf(content.get(0)))
+            .icon(() -> firstShown(content))
             .entries(entries -> {
                 for (final Object registration : content) {
                     if (registration instanceof BlockRegistration block) {
+                        // Liquid blocks are world-only, like vanilla water/lava; their item would be a flat dark sprite.
+                        if (block.getBlock() instanceof net.minecraft.block.LiquidBlock) continue;
                         entries.add(block.getBlock());
                     } else if (registration instanceof ItemRegistration item) {
                         entries.add(item.getItem());
@@ -139,7 +169,7 @@ public final class AutoItemGroups {
                     }
                 }
             })
-            .build();
+            .build());
     }
 
     /** Whether this mod already put something on the tab strip itself. */
@@ -164,7 +194,7 @@ public final class AutoItemGroups {
         final NamespacedIdentifier first = idOf(content.get(0));
         final String firstName = first == null ? "MY_BLOCK" : first.identifier().toUpperCase(Locale.ROOT);
 
-        RetroAPI.LOGGER.info("[RetroAPI] {} notice: no creative tab of your own was found, so one named \"{}\" "
+        RetroAPI.LOGGER.debug("[RetroAPI] {} notice: no creative tab of your own was found, so one named \"{}\" "
                 + "was generated for you, holding all {} of your blocks and items in registration order."
                 + "\nTo build your own instead - registering ANY tab under your namespace turns this off:"
                 + "\n    RetroItemGroup.builder(NamespacedIdentifiers.from(\"{}\", \"items\"))"
@@ -224,6 +254,17 @@ public final class AutoItemGroups {
             return station.id();
         }
         return null;
+    }
+
+    /** The icon: the first registration that is not hidden as technical, else the first one. */
+    private static ItemStack firstShown(final List<Object> content) {
+        for (final Object registration : content) {
+            final ItemStack stack = stackOf(registration);
+            if (!com.periut.retroapi.register.item.ObtainableItems.isHidden(stack)) {
+                return stack;
+            }
+        }
+        return stackOf(content.get(0));
     }
 
     private static ItemStack stackOf(final Object registration) {

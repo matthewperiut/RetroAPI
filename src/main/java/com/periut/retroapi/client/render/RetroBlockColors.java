@@ -47,6 +47,28 @@ public final class RetroBlockColors {
 		return PROVIDERS.get(block);
 	}
 
+	/**
+	 * The tint a block particle (break, hit or sprint dust) at a position takes. Vanilla multiplies by
+	 * {@code block.getColorMultiplier}; a block that leaves that at white but tints its model through a
+	 * registered provider would otherwise break into grey dust, so the provider (tint index 0) answers.
+	 */
+	public static int particleColor(Block block, BlockView world, int x, int y, int z, int vanilla) {
+		if (vanilla != 0xFFFFFF || block == null || world == null) {
+			return vanilla;
+		}
+		Provider provider = PROVIDERS.get(block);
+		if (provider == null) {
+			return vanilla;
+		}
+		RetroBlockState state = world.getBlockId(x, y, z) == block.id
+			? com.periut.retroapi.state.RetroStates.get(world, x, y, z)
+			: null;
+		if (state == null) {
+			state = com.periut.retroapi.state.RetroStates.getDefault(block);
+		}
+		return provider.getColor(state, world, x, y, z, 0);
+	}
+
 	private static int sampleColormap(BlockView world, int x, int z, boolean grass) {
 		if (world == null) {
 			return 0x48B518;

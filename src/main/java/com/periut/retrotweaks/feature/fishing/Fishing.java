@@ -81,7 +81,7 @@ public final class Fishing {
 				(stack, world, player) -> player.heal(healAmount(stack, 5)));
 		}
 		nonVanillaFishAvailable = true;
-		RetroTweaks.LOGGER.info("RetroAPI detected - registered FishinFoodTweaks' four non-vanilla fish types.");
+		RetroTweaks.LOGGER.debug("RetroAPI detected - registered FishinFoodTweaks' four non-vanilla fish types.");
 	}
 
 	/** One unstackable food item, textured from {@code assets/retrotweaks/textures/item/<texturePath>.png}. */

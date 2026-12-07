@@ -126,7 +126,7 @@ public final class RecipeTweaks {
 			obtainableRecipes(access);
 			smelting();
 		} else {
-			RetroTweaks.LOGGER.info("Recipe tweaks are switched off; vanilla recipes restored.");
+			RetroTweaks.LOGGER.debug("Recipe tweaks are switched off; vanilla recipes restored.");
 		}
 
 		OURS.clear();

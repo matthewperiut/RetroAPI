@@ -39,6 +39,10 @@ public class BlockVoxelShapeMixin {
             endPos = endPos.add(-x, -y, -z);
             VoxelShape voxelShape = hasVoxelShape.getVoxelShape(world, x, y, z);
             if (voxelShape == null) return;
+            // The NEAREST hit over all boxes, not the first box listed: with overlapping boxes the
+            // first-listed box can be one the ray only reaches after passing through another.
+            HitResult best = null;
+            double bestDistance = Double.MAX_VALUE;
             for (Box box : voxelShape.getBoxes()) {
                 Vec3d northVec = startPos.interpolateByX(endPos, box.minX);
                 Vec3d southVec = startPos.interpolateByX(endPos, box.maxX);
@@ -88,11 +92,14 @@ public class BlockVoxelShapeMixin {
                     if (hitPos == eastVec) side = 2;
                     if (hitPos == westVec) side = 3;
 
-                    cir.setReturnValue(new HitResult(x, y, z, side, hitPos.add(x, y, z)));
-                    return;
+                    double distance = startPos.squaredDistanceTo(hitPos);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = new HitResult(x, y, z, side, hitPos.add(x, y, z));
+                    }
                 }
             }
-            cir.setReturnValue(null);
+            cir.setReturnValue(best);
         }
     }
 

@@ -263,6 +263,10 @@ public class RetroTweaksMixinPlugin implements IMixinConfigPlugin {
 		if (STATIONAPI_SUPERSEDED_MIXINS.contains(mixinClassName)) {
 			return !Mods.HAS_STATIONAPI;
 		}
+		// A lock around state only StationAPI makes shared; vanilla's BiomeSource has nothing to guard.
+		if (mixinClassName.equals(MIXIN_PACKAGE + "world.BiomeSourceStationLockMixin")) {
+			return Mods.HAS_STATIONAPI;
+		}
 		if (mixinClassName.startsWith(AUTH_PACKAGE)) {
 			return !Mods.HAS_RETROAUTH;
 		}

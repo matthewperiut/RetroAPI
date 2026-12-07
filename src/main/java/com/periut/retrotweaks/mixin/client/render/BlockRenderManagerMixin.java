@@ -121,8 +121,9 @@ public abstract class BlockRenderManagerMixin {
 	) {
 		if (!Config.BUGFIXES.torchBottomFaceFix) return;
 
-		// Vanilla terrain.png's fixed height (no dynamic atlas here).
-		float shift = 4F / 256F;
+		// 4 sprite pixels. e..g18 is vanilla's 2-pixel flame-top span already scaled to whatever atlas is
+		// bound (RetroAPI's grown terrain atlas rewrites the 256 divisors), so derive it rather than 4/256.
+		float shift = (float) (2.0 * (g18 - e));
 
 		tessellator.vertex(x + l + xTilt, y, z - l + zTilt, f17, e + shift);
 		tessellator.vertex(x + l + xTilt, y, z + l + zTilt, f17, g18 + shift);

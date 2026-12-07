@@ -58,7 +58,7 @@ public final class SpawnEggs {
 
     /** The egg the creative tab shows on its own icon: modern's Spawn Eggs tab uses the creeper's. */
     public static Item icon() {
-        return REGISTERED.get("creeper_spawn_egg");
+        return REGISTERED.get("minecraft:creeper_spawn_egg");
     }
 
     /**
@@ -66,13 +66,21 @@ public final class SpawnEggs {
      * events, so a mod's mob is registered by then and could be given an egg the same way.
      */
     public static void register() {
-        if (!REGISTERED.isEmpty()) {
+        if (vanillaRegistered) {
             return;
         }
+        vanillaRegistered = true;
 
+        // A mod may already have registered its own eggs with registerFor from its initRetro, which runs
+        // before this. Those must not stop the vanilla set, and the tab still lists vanilla's first.
+        final Map<String, Item> earlier = new LinkedHashMap<>(REGISTERED);
+        REGISTERED.clear();
         EGGS.forEach((name, entityId) -> registerFor(NamespacedIdentifiers.from("minecraft", name), entityId,
             NamespacedIdentifiers.from("retroapi", name)));
+        earlier.forEach(REGISTERED::putIfAbsent);
     }
+
+    private static boolean vanillaRegistered;
 
     /**
      * One egg, for anyone building them: the vanilla set above, and the automatic ones
@@ -101,7 +109,7 @@ public final class SpawnEggs {
      */
     public static Item registerFor(final NamespacedIdentifier itemId, final String entityId,
                                    final NamespacedIdentifier texture, final int tint) {
-        final Item existing = REGISTERED.get(itemId.identifier());
+        final Item existing = REGISTERED.get(itemId.toString());
         if (existing != null) {
             return existing;
         }
@@ -113,7 +121,7 @@ public final class SpawnEggs {
         }
 
         final Item egg = access.register(itemId);
-        REGISTERED.put(itemId.identifier(), egg);
+        REGISTERED.put(itemId.toString(), egg);
         return egg;
     }
 }

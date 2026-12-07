@@ -1,6 +1,8 @@
 package com.periut.retroapi.mixin.gamemode.client;
 
+import com.periut.retroapi.compat.StationBridges;
 import com.periut.retroapi.gamemode.GameModeNetworking;
+import com.periut.retroapi.gamemode.PickedEntityItems;
 import com.periut.retroapi.gamemode.RetroGameMode;
 import com.periut.retroapi.gamemode.RetroGameModes;
 import com.periut.retroapi.register.item.ObtainableItems;
@@ -9,7 +11,9 @@ import net.minecraft.entity.player.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.hit.HitResultType;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,15 +33,52 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Minecraft.class)
 public class CreativePickBlockMixin {
 
+	@org.spongepowered.asm.mixin.Unique
+	private static final boolean STATIONAPI = FabricLoader.getInstance().isModLoaded("stationapi");
+
 	@Shadow public ClientPlayerEntity player;
 	@Shadow public World world;
 	@Shadow public HitResult crosshairTarget;
 
 	@Inject(method = "handlePickBlock", at = @At("HEAD"), cancellable = true)
 	private void retroapi$creativePick(CallbackInfo ci) {
-		if (player == null || world == null || crosshairTarget == null
-			|| RetroGameModes.get(player) != RetroGameMode.CREATIVE) {
+		if (player == null || world == null || RetroGameModes.get(player) != RetroGameMode.CREATIVE) {
 			return;
+		}
+
+		// A multipart part (NyaLib microblocks) under the crosshair: that part's own item, not the block.
+		if (STATIONAPI) {
+			final ItemStack part = StationBridges.get().pickMultipartStack();
+			if (part != null && part.getItem() != null) {
+				retroapi$pick(player.inventory, part);
+				ci.cancel();
+				return;
+			}
+		}
+
+		if (crosshairTarget == null) {
+			return;
+		}
+
+		// An entity target carries no block position (0,0,0: bedrock). Modern picks the entity's item.
+		if (crosshairTarget.type == HitResultType.ENTITY) {
+			final ItemStack picked = PickedEntityItems.of(crosshairTarget.entity);
+			if (picked != null) {
+				retroapi$pick(player.inventory, picked);
+			}
+			ci.cancel();
+			return;
+		}
+
+		// A StationAPI mod's block keeps its item at another id than the block's; StationAPI knows it.
+		if (STATIONAPI) {
+			final ItemStack picked = StationBridges.get().pickBlockStack(world,
+				crosshairTarget.blockX, crosshairTarget.blockY, crosshairTarget.blockZ);
+			if (picked != null && picked.getItem() != null) {
+				retroapi$pick(player.inventory, picked);
+				ci.cancel();
+				return;
+			}
 		}
 
 		final int targeted = world.getBlockId(crosshairTarget.blockX, crosshairTarget.blockY, crosshairTarget.blockZ);

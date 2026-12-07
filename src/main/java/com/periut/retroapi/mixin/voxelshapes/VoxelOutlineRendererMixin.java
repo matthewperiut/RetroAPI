@@ -36,7 +36,7 @@ public abstract class VoxelOutlineRendererMixin {
                 double interpolatedY = playerEntity.lastTickY + (playerEntity.y - playerEntity.lastTickY) * (double) f;
                 double interpolatedZ = playerEntity.lastTickZ + (playerEntity.z - playerEntity.lastTickZ) * (double) f;
 
-                VoxelShape voxelShape = hasVoxelShape.getVoxelShape(world, hitResult.blockX, hitResult.blockY, hitResult.blockZ);
+                VoxelShape voxelShape = hasVoxelShape.getOutlineVoxelShape(world, hitResult.blockX, hitResult.blockY, hitResult.blockZ, f);
                 if (voxelShape != null) {
                     List<Line> lines = voxelShape.getLines();
                     VoxelVec3d offset = voxelShape.getVoxelOffset();

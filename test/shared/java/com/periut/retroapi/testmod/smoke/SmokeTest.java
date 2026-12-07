@@ -152,6 +152,9 @@ public final class SmokeTest {
 		ok &= check(log, "itemGroups", SmokeTest::itemGroupsCheck);
 		ok &= check(log, "modRecipesSurvive", SmokeTest::modRecipesCheck);
 		ok &= check(log, "oslRegistration", SmokeTest::oslRegistrationCheck);
+		ok &= check(log, "oslItemParity", SmokeTest::oslItemParityCheck);
+		ok &= check(log, "idSwapKeepsLuminance", IdRemapLightSmoke::run);
+		ok &= check(log, "oslEntityRemapKeepsModdedEntities", OslEntityRemapSmoke::run);
 		return ok;
 	}
 
@@ -180,6 +183,26 @@ public final class SmokeTest {
 		}
 		if (Item.ITEMS[item.id] != item) {
 			throw new IllegalStateException("the OSL item is not at its own id " + item.id);
+		}
+	}
+
+	/**
+	 * Players run osl-items, which rewrites {@code new ItemStack(Block, ..)} to look the block's item up in
+	 * OSL's own registry (RetroAPI blocks are not in it) and draws a stack as a block only through
+	 * {@code BlockItem.blockId}. A RetroAPI block's stack must still carry the block's id, and its item must
+	 * be a BlockItem pointing back at it. This test run has the full OSL bundle, so it exercises both.
+	 */
+	private static void oslItemParityCheck() {
+		if (FabricLoader.getInstance().isModLoaded("stationapi")) return; // StationAPI owns block item ids
+		Block block = TestMod.AUTO_ID_BLOCK;
+		if (new ItemStack(block).itemId != block.id) {
+			throw new IllegalStateException("new ItemStack(block) got id " + new ItemStack(block).itemId + ", not " + block.id);
+		}
+		if (new ItemStack(block, 2, 1).itemId != block.id) {
+			throw new IllegalStateException("new ItemStack(block, count, meta) got id " + new ItemStack(block, 2, 1).itemId);
+		}
+		if (!(Item.ITEMS[block.id] instanceof BlockItem blockItem) || blockItem.blockId != block.id) {
+			throw new IllegalStateException("item at " + block.id + " is not a BlockItem placing that block: " + Item.ITEMS[block.id]);
 		}
 	}
 

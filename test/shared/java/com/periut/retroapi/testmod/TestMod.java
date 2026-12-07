@@ -531,8 +531,8 @@ public class TestMod implements RetroModInitializer {
 			Set<RetroTool> untaggedStone =
 				RetroTags.mineableTools(UNTAGGED_STONE_BLOCK);
 			boolean defaults = untaggedStone.contains(RetroTool.PICKAXE)
-				&& RetroTags.defaultMineableTools(Block.LEAVES)
-					.contains(RetroTool.SHEARS)
+				// vanilla blocks are never inferred (0.5.1); SmokeTest.vanillaMiningCheck owns that rule
+				&& RetroTags.defaultMineableTools(Block.LEAVES).isEmpty()
 				&& UNTAGGED_STONE_BLOCK.material != null;
 			LOGGER.info("[new-features] material mineable defaults (untagged stone={}) {}",
 				untaggedStone, defaults ? "PASS" : "FAIL");

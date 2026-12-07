@@ -123,18 +123,16 @@ public final class ModOptions {
 	/** True while the third-person camera is looking back at the player. */
 	public static boolean frontView = false;
 
-	/**
-	 * Whether the camera is currently front-facing, under either mode: the explicit Normal cycle,
-	 * or Hide HUD's "third person with the HUD off means front view" shorthand.
-	 */
+	/** Whether the camera is currently front-facing (Normal and Hide HUD both add the front view). */
 	public static boolean isFrontView(Minecraft minecraft) {
-		if (Config.INTERFACE.frontViewThirdPerson == Enums.FrontView.DISABLED) {
-			return false;
-		}
-		if (frontView) return true;
-		if (minecraft == null || minecraft.options == null) return false;
-		return Config.INTERFACE.frontViewThirdPerson == Enums.FrontView.HIDE_HUD
-			&& minecraft.options.thirdPerson && minecraft.options.hideHud;
+		return !Mods.HAS_UNITWEAKS && Config.INTERFACE.frontViewThirdPerson != Enums.FrontView.DISABLED && frontView
+			&& minecraft != null && minecraft.options != null && minecraft.options.thirdPerson;
+	}
+
+	/** Hide HUD mode: no crosshair in either third-person view (back or front). Normal leaves the HUD alone. */
+	public static boolean hideThirdPersonCrosshair(Minecraft minecraft) {
+		return !Mods.HAS_UNITWEAKS && Config.INTERFACE.frontViewThirdPerson == Enums.FrontView.HIDE_HUD
+			&& minecraft != null && minecraft.options != null && minecraft.options.thirdPerson;
 	}
 
 	/** Cloud height in blocks. Vanilla draws them at 108. */

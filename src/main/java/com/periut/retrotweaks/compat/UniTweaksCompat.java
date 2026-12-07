@@ -81,7 +81,7 @@ public final class UniTweaksCompat {
 			}
 			if (patched.equals(original)) return;
 			Files.writeString(path, patched, StandardCharsets.UTF_8);
-			RetroTweaks.LOGGER.info("Turned the panorama, version text and armor icons off in the new UniTweaks config ({})", path.getFileName());
+			RetroTweaks.LOGGER.debug("Turned the panorama, version text and armor icons off in the new UniTweaks config ({})", path.getFileName());
 		} catch (IOException e) {
 			RetroTweaks.LOGGER.warn("Could not adjust the UniTweaks config at {}", path, e);
 		}

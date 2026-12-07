@@ -1,9 +1,11 @@
 package com.periut.retroapi.gamemode.screen;
 
 import com.periut.retroapi.gamemode.CreativeSync;
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ArmorItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
@@ -66,7 +68,9 @@ public class CreativeScreenHandler extends ScreenHandler {
     /**
      * Modern's inventory tab, at modern's own coordinates: armour in a block at
      * {@code (54 + col*54, 6 + row*27)}, the three storage rows from {@code (9, 54)}, the hotbar at
-     * {@code y=112}. Beta's player inventory indexes armour at 36..39, after the 36 main slots.
+     * {@code y=112}. Beta's player inventory indexes armour at 36..39, after the 36 main slots, boots
+     * first: index 39 is the helmet, 36 the boots. Modern's order is helmet, chestplate (left column),
+     * leggings, boots (right column), so armour position {@code k} (0 = helmet) is index {@code 39 - k}.
      */
     public void showInventory() {
         inventoryTab = true;
@@ -74,7 +78,7 @@ public class CreativeScreenHandler extends ScreenHandler {
 
         final PlayerInventory inventory = player.inventory;
         for (int armour = 0; armour < 4; armour++) {
-            addSlot(new Slot(inventory, 36 + armour, 54 + (armour / 2) * 54, 6 + (armour % 2) * 27));
+            addSlot(new ArmorSlot(inventory, 39 - armour, armour, 54 + (armour / 2) * 54, 6 + (armour % 2) * 27));
         }
         for (int index = 9; index < 36; index++) {
             final int position = index - 9;
@@ -118,7 +122,7 @@ public class CreativeScreenHandler extends ScreenHandler {
             return ordinal;                       // picker layout: nine hotbar slots, 0..8
         }
         if (ordinal < 4) {
-            return 36 + ordinal;                  // armour
+            return 39 - ordinal;                  // armour, helmet first
         }
         if (ordinal < 31) {
             return 9 + (ordinal - 4);             // storage
@@ -255,6 +259,11 @@ public class CreativeScreenHandler extends ScreenHandler {
         if (index == hotbarIndex) {
             return true;   // already there; handled, with nothing to do
         }
+        // An armour slot only takes the piece that fits it (an empty hotbar slot swaps in fine).
+        final ItemStack incoming = player.inventory.getStack(hotbarIndex);
+        if (incoming != null && !getSlot(slotId).canInsert(incoming)) {
+            return true;   // handled by refusing, as modern does
+        }
 
         final ItemStack held = player.inventory.getStack(hotbarIndex);
         player.inventory.setStack(hotbarIndex, player.inventory.getStack(index));
@@ -315,7 +324,14 @@ public class CreativeScreenHandler extends ScreenHandler {
         final ItemStack moving = slot.getStack();
         final ItemStack before = moving.copy();
 
-        if (slotId >= firstHotbar) {
+        // As in modern, wearable pieces go to their own empty armour slot first. Beta's insertItem
+        // ignores canInsert, so this is done here, one slot at a time, through the slot's own check.
+        final int armourTarget = slot instanceof ArmorSlot ? -1 : emptyArmorSlotFor(moving);
+
+        if (armourTarget >= 0) {
+            final ItemStack worn = moving.split(1);
+            getSlot(armourTarget).setStack(worn);
+        } else if (slotId >= firstHotbar) {
             insertItem(moving, 4, firstHotbar, false);
         } else {
             insertItem(moving, firstHotbar, firstHotbar + COLUMNS, false);
@@ -331,6 +347,17 @@ public class CreativeScreenHandler extends ScreenHandler {
             syncPlayerInventory(id);
         }
         return before;
+    }
+
+    /** The id of an empty armour slot that accepts {@code stack}, or -1. Inventory tab only. */
+    private int emptyArmorSlotFor(final ItemStack stack) {
+        for (int id = 0; id < slots.size(); id++) {
+            final Slot slot = getSlot(id);
+            if (slot instanceof ArmorSlot && !slot.hasStack() && slot.canInsert(stack)) {
+                return id;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -352,6 +379,37 @@ public class CreativeScreenHandler extends ScreenHandler {
      */
     public static boolean isCreativeSlot(final Slot slot) {
         return slot instanceof PickerSlot || slot instanceof DestroySlot;
+    }
+
+    /**
+     * An armour slot of the inventory tab: vanilla {@code PlayerScreenHandler}'s anonymous slot. It
+     * holds one item and takes only an {@link ArmorItem} whose {@code equipmentSlot} matches (which
+     * covers every modded piece built on it, {@code RetroArmor} included), or a pumpkin on the head.
+     */
+    public static final class ArmorSlot extends Slot {
+        /** 0 helmet, 1 chestplate, 2 leggings, 3 boots: {@link ArmorItem#equipmentSlot}'s numbering. */
+        public final int armorType;
+
+        private ArmorSlot(final Inventory inventory, final int index, final int armorType, final int x, final int y) {
+            super(inventory, index, x, y);
+            this.armorType = armorType;
+        }
+
+        @Override
+        public int getMaxItemCount() {
+            return 1;
+        }
+
+        @Override
+        public boolean canInsert(final ItemStack stack) {
+            if (stack == null || stack.getItem() == null) {
+                return false;
+            }
+            if (stack.getItem() instanceof ArmorItem) {
+                return ((ArmorItem) stack.getItem()).equipmentSlot == armorType;
+            }
+            return stack.getItem().id == Block.PUMPKIN.id && armorType == 0;
+        }
     }
 
     /** The bin: takes anything, keeps nothing. */

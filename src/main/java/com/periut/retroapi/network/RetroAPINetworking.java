@@ -104,4 +104,27 @@ public class RetroAPINetworking {
 	// which routes registered names to RetroAPI particle factories.
 	public static final NamespacedIdentifier PARTICLE_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "particle"), true, false);
+
+	// Keyed sounds (server -> client), see com.periut.retroapi.sound.sync and docs/sound_api_ext.md. One
+	// channel per packet type; bodies are SoundSyncCodec bytes. SYNC is the full per-player state, sent
+	// at PLAY_READY; the others are dropped (never queued) for a player who is not play-ready yet.
+	public static final NamespacedIdentifier SOUND_START_CHANNEL =
+		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "sound_start"), true, false);
+	public static final NamespacedIdentifier SOUND_UPDATE_CHANNEL =
+		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "sound_update"), true, false);
+	public static final NamespacedIdentifier SOUND_STOP_CHANNEL =
+		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "sound_stop"), true, false);
+	public static final NamespacedIdentifier SOUND_SYNC_CHANNEL =
+		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "sound_sync"), true, false);
+
+	/** Channel for a {@code SoundSyncCodec} packet type (START, UPDATE, STOP, SYNC). */
+	public static NamespacedIdentifier soundChannel(int type) {
+		return switch (type) {
+			case 0 -> SOUND_START_CHANNEL;
+			case 1 -> SOUND_UPDATE_CHANNEL;
+			case 2 -> SOUND_STOP_CHANNEL;
+			case 3 -> SOUND_SYNC_CHANNEL;
+			default -> throw new IllegalArgumentException("sound packet type " + type);
+		};
+	}
 }

@@ -446,6 +446,12 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		Block self = (Block) (Object) this;
 		self.setTranslationKey(id.namespace() + "." + id.identifier());
 
+		// Later versions redrew and synced to clients on every meta change; Beta's World.setBlockMeta only does so when this flag is
+		// set (it still notifies neighbours either way), so default it on for registered blocks to match what ported mods expect.
+		if (this.id < Block.BLOCKS_IGNORE_META_UPDATE.length) {
+			Block.BLOCKS_IGNORE_META_UPDATE[this.id] = true;
+		}
+
 		if (this.retroapi$pendingStates != null) {
 			RetroStates.define(self, this.retroapi$pendingStates, this.retroapi$pendingDefault);
 			this.retroapi$pendingStates = null;

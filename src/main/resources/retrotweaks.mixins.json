@@ -91,16 +91,20 @@
 		"screen.DispenserScreenHandlerMixin",
 		"screen.PlayerScreenHandlerMixin",
 		"screen.SlotAccessor",
+		"world.BiomeSourceStationLockMixin",
+		"world.ChunkCachePregenMixin",
 		"world.ExplosionMixin",
 		"world.ExplosionScoringMixin",
 		"world.NaturalSpawnerMixin",
 		"world.WorldAutosaveMixin",
+		"world.WorldThreadingMixin",
 		"world.WorldVehicleSpawnMixin",
 		"world.feature.DeadBushPatchFeatureMixin",
 		"world.feature.GrassPatchFeatureMixin"
 	],
 	"client": [
 		"auth.client.BipedEntityModelMixin",
+		"client.MinecraftLightWindowMixin",
 		"auth.client.ClientNetworkHandlerMixin",
 		"auth.client.ClientPlayerEntityMixin",
 		"auth.client.EntityRenderDispatcherMixin",
@@ -200,7 +204,9 @@
 		"server.ShiftPlacingServerMixin",
 		"server.WoodenSlabMiningFixMixin",
 		"server.LastDurabilityFixMixin",
-		"server.DisabledDimensionsMixin"
+		"server.DisabledDimensionsMixin",
+		"server.ServerChunkCachePregenMixin",
+		"server.ServerLightWindowMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

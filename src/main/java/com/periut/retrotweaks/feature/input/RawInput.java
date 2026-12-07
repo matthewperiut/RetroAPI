@@ -46,7 +46,7 @@ public final class RawInput {
 	public static boolean start() {
 		if (!Config.SYSTEM.rawInput) return false;
 		if (!findMice()) {
-			RetroTweaks.LOGGER.info("Raw input is on but no mouse device was found; using the normal cursor.");
+			RetroTweaks.LOGGER.debug("Raw input is on but no mouse device was found; using the normal cursor.");
 			return false;
 		}
 		active = true;
@@ -76,10 +76,10 @@ public final class RawInput {
 		} catch (Throwable t) {
 			// JInput throws UnsatisfiedLinkError when its native library is absent, which is the
 			// usual case on modern Linux. Not an error worth a stack trace - just no raw input.
-			RetroTweaks.LOGGER.info("Raw input is unavailable on this system ({})", t.getClass().getSimpleName());
+			RetroTweaks.LOGGER.debug("Raw input is unavailable on this system ({})", t.getClass().getSimpleName());
 			return false;
 		}
-		RetroTweaks.LOGGER.info("Raw input found {} mouse device(s)", MICE.size());
+		RetroTweaks.LOGGER.debug("Raw input found {} mouse device(s)", MICE.size());
 		return !MICE.isEmpty();
 	}
 

@@ -49,11 +49,10 @@
 			"net/minecraft/class_124": ["com/periut/retroapi/register/item/RetroItemAccess"]
 		}
 	},
-	"provides": ["retrocommands"],
+	"provides": ["retrocommands", "bhcreative"],
 	"breaks": {
 		"retromovement": "*",
     "retrosprint": "*",
-    "bhcreative": "*",
     "retrotweaks": "*"
 	},
 	"depends": {

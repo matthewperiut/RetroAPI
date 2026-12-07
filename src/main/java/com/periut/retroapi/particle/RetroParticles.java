@@ -56,6 +56,30 @@ public final class RetroParticles {
 	}
 
 	/**
+	 * Spawns any particle - a vanilla name ({@code "bubble"}, {@code "smoke"}, ...) or a registered
+	 * {@code "modid:name"} - with {@link RetroParticleOptions} applied to the particle object when it is
+	 * created (e.g. a tint). Same sidedness as {@code world.addParticle}: rendered on the client, bridged
+	 * with its options to nearby players when called on a dedicated server.
+	 */
+	public static void spawn(World world, String name, double x, double y, double z,
+			double velocityX, double velocityY, double velocityZ, RetroParticleOptions options) {
+		if (world == null || name == null) {
+			return;
+		}
+		try (RetroParticleContext.Scope ignored = RetroParticleContext.push(options)) {
+			world.addParticle(name, x, y, z, velocityX, velocityY, velocityZ);
+		}
+	}
+
+	/** {@link #spawn(World, String, double, double, double, double, double, double, RetroParticleOptions)} for a registered particle id. */
+	public static void spawn(World world, NamespacedIdentifier id, double x, double y, double z,
+			double velocityX, double velocityY, double velocityZ, RetroParticleOptions options) {
+		if (id != null) {
+			spawn(world, id.toString(), x, y, z, velocityX, velocityY, velocityZ, options);
+		}
+	}
+
+	/**
 	 * Spawns {@code count} particles scattered in a cube of {@code spread} blocks around the point, each
 	 * with a small random drift - the "puff of something happened here" effect, without the loop.
 	 */

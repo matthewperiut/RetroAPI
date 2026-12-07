@@ -30,7 +30,7 @@ public class FrontViewToggleMixin {
 	@WrapOperation(method = "tick", at = @At(value = "FIELD",
 		target = "Lnet/minecraft/client/option/GameOptions;thirdPerson:Z", opcode = Opcodes.PUTFIELD))
 	private void retrotweaks$cyclePerspective(GameOptions options, boolean value, Operation<Void> original) {
-		if (Config.INTERFACE.frontViewThirdPerson != Enums.FrontView.NORMAL) {
+		if (Config.INTERFACE.frontViewThirdPerson == Enums.FrontView.DISABLED) {
 			ModOptions.frontView = false;
 			original.call(options, value);
 			return;

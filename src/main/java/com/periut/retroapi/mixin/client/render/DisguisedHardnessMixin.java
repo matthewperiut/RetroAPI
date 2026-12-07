@@ -34,6 +34,8 @@ public class DisguisedHardnessMixin {
 		Block worn = minecraft == null || minecraft.world == null
 			? null
 			: RetroDisguises.at(minecraft.world, x, y, z);
-		return worn == null ? block.getHardness(player) : RetroDisguises.breakingDelta(player, block, worn);
+		return worn == null
+			? com.periut.retroapi.register.block.RetroPositionalHardness.breakingDelta(block, player, minecraft == null ? null : minecraft.world, x, y, z)
+			: RetroDisguises.breakingDelta(player, block, worn);
 	}
 }

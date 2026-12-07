@@ -36,9 +36,9 @@ public class SessionMixin implements SessionData {
             UUID uuid = UUID.fromString(UUID_PATTERN.matcher(split[2]).replaceAll("$1-$2-$3-$4-$5"));
             gameProfile = new GameProfile(uuid.toString(), username, null, null, null);
 
-            RetroTweaks.LOGGER.info("Signed in as {} ({})", username, uuid);
+            RetroTweaks.LOGGER.debug("Signed in as {} ({})", username, uuid);
         } else {
-            RetroTweaks.LOGGER.info("Signed in as {}", username);
+            RetroTweaks.LOGGER.debug("Signed in as {}", username);
         }
 
         SkinService.getInstance().init(username);

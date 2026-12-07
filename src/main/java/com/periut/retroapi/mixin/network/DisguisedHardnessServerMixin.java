@@ -55,6 +55,8 @@ public class DisguisedHardnessServerMixin {
 	@Unique
 	private float retroapi$hardness(Block block, PlayerEntity player, int x, int y, int z) {
 		Block worn = this.world == null ? null : RetroDisguises.at(this.world, x, y, z);
-		return worn == null ? block.getHardness(player) : RetroDisguises.breakingDelta(player, block, worn);
+		return worn == null
+			? com.periut.retroapi.register.block.RetroPositionalHardness.breakingDelta(block, player, this.world, x, y, z)
+			: RetroDisguises.breakingDelta(player, block, worn);
 	}
 }

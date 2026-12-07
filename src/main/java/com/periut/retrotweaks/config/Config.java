@@ -107,6 +107,30 @@ public final class Config {
 
 		@Opt(name = "Disabled Dimensions", desc = "Dimension ids the server will not load", source = Mods.UNITWEAKS)
 		public Integer[] disabledDimensions = new Integer[]{2};
+
+		@Opt(name = "Threaded World Gen", desc = "Builds new terrain ahead on other threads")
+		public Boolean threadedWorldGen = true;
+
+		@Opt(name = "World Gen Threads", desc = "Terrain threads for Threaded World Gen", min = 1, max = 4, restart = true)
+		public Integer worldGenThreads = 2;
+
+		@Opt(name = "Threaded Lighting", desc = "Lights the world while the main thread idles")
+		public Boolean threadedLighting = true;
+
+		@Opt(name = "Lighting Budget", desc = "Main-thread light time per frame or tick, ms", min = 1, max = 20)
+		public Integer lightingBudget = 2;
+
+		@Opt(name = "Chunk Load-Ahead", desc = "Loads chunks before you reach them, a few a tick")
+		public Boolean chunkLoadAhead = true;
+
+		@Opt(name = "Chunk Budget", desc = "Load-ahead time per tick, ms", min = 1, max = 20)
+		public Integer chunkBudget = 3;
+
+		@Opt(name = "Offset World Tick", desc = "Block and chunk ticks run a frame after entities")
+		public Boolean offsetWorldTick = true;
+
+		@Opt(name = "Max Ticks Per Frame", desc = "Slows the game instead of stuttering; 10 = vanilla", min = 1, max = 10)
+		public Integer maxTicksPerFrame = 2;
 	}
 
 	// ================================================================ Interface
@@ -130,7 +154,7 @@ public final class Config {
 
 		// Off by default: a front-facing camera is a new mode b1.7.3 never had, not a fix, and it sits
 		// in the middle of the vanilla F5 cycle where it would surprise someone who never asked for it.
-		@Opt(name = "Front View Third Person", desc = "Adds a front-facing third person camera", source = Mods.UNITWEAKS)
+		@Opt(name = "Front View Third Person", desc = "Adds a front view to F5; Hide HUD also hides the crosshair in third person", source = Mods.UNITWEAKS)
 		public Enums.FrontView frontViewThirdPerson = Enums.FrontView.DISABLED;
 	}
 
@@ -671,11 +695,11 @@ public final class Config {
 		@Opt(name = "Disable Colored Sheep Spawning", desc = "Sheep always spawn white")
 		public Boolean disableColoredSheepSpawning = false;
 
-		// Replaces the feather rather than adding a second drop; the count roll is untouched.
-		@Opt(name = "Zombies Drop A Different Item", desc = "Replaces the feather rather than adding to it")
+		// An extra drop on top of the feathers, like the pigman option. Field names kept for saved configs.
+		@Opt(name = "Zombies Drop An Extra Item")
 		public Boolean zombieDropItem = false;
 
-		@Opt(name = "Zombies Drop", desc = "Feathers is what vanilla drops")
+		@Opt(name = "Zombie Extra Drop")
 		public Enums.ZombieDrop zombieDropChoice = Enums.ZombieDrop.FEATHER;
 
 		@Opt(name = "Pigmen Drop An Extra Item")
@@ -1155,6 +1179,14 @@ public final class Config {
 
 		@Opt(name = "Explosion Sound Without Blocks", desc = "Keeps the boom when an explosion breaks nothing")
 		public Boolean explosionSoundWithoutBlocks = true;
+
+		// Applied through RetroAPI's RetroSoundCategory.AMBIENT (wired in RetroTweaksClient): vanilla cave
+		// ambience plus whatever mods tag as ambient (MAtmos birds, wind, ...). Rain and thunder are not in it.
+		@Opt(name = "Ambient Sounds", desc = "Birds, wind, caves and other ambience")
+		public Boolean ambientSounds = true;
+
+		@Opt(name = "Ambient Volume", desc = "Percent of the sound volume", min = 0, max = 100)
+		public Integer ambientVolume = 100;
 	}
 
 	// ================================================================ Particles

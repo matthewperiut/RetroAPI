@@ -43,6 +43,7 @@ public class WorldRendererParticleMixin {
 		// unless something explicitly asks (vanilla's own check lives further down the method we cancel).
 		Particle particle = factory.create(this.world, x, y, z, velocityX, velocityY, velocityZ);
 		if (particle != null) {
+			com.periut.retroapi.client.particle.RetroParticleOptionsApplier.applyCurrent(particle);
 			this.client.particleManager.addParticle(particle);
 		}
 	}

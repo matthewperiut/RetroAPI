@@ -21,6 +21,8 @@ import net.minecraft.recipe.SmeltingRecipeManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,13 @@ import java.util.Collections;
 public final class IdRemap {
 
 	private final Map<Integer, Integer> changes = new LinkedHashMap<>();
+
+	/**
+	 * Stacks already repointed by this pass. Mods often hold one ItemStack object in several places (a
+	 * content field, every recipe cell that uses it, a recipe-tracking list); fixing it once per place
+	 * would follow old-&gt;new chains (A-&gt;B, B-&gt;C) and land it on an unrelated id.
+	 */
+	private final Set<ItemStack> fixedStacks = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	/** Records that everything referring to {@code oldId} must now refer to {@code newId}. */
 	public void record(int oldId, int newId) {
@@ -87,11 +96,15 @@ public final class IdRemap {
 		if (stack == null) {
 			return false;
 		}
+		if (fixedStacks.contains(stack)) {
+			return false;
+		}
 		Integer mapped = changes.get(stack.itemId);
 		if (mapped == null) {
 			return false;
 		}
 		stack.itemId = mapped;
+		fixedStacks.add(stack);
 		return true;
 	}
 
@@ -160,6 +173,9 @@ public final class IdRemap {
 				ItemStack output = access.retroapi$getOutput();
 				if (fix(output)) {
 					fixed++;
+				}
+				if (output != null && shaped.outputId != output.itemId) {
+					// The output stack may be shared and already repointed by an earlier visit.
 					access.retroapi$setOutputId(output.itemId);
 				}
 			} else if (recipe instanceof ShapelessRecipe shapeless) {

@@ -62,7 +62,9 @@ public final class StationBridgeImpl implements StationBridge {
 
 	@Override
 	public void registerLangPath() {
-		LanguageManager.addPath("lang");
+		// Null namespace: "@" in assets/<modid>/lang keys becomes <modid> (the file's own namespace), as RetroAPI's
+		// LangLoader does. addPath("lang") alone maps "@" to "minecraft", so "tile.@.x0.name" never matched.
+		LanguageManager.addPath("lang", null);
 		LOGGER.debug("Registered lang path with StationAPI LanguageManager");
 	}
 
@@ -160,6 +162,85 @@ public final class StationBridgeImpl implements StationBridge {
 	@Override
 	public int sprintKeyCode() {
 		return SprintKeybindListener.keyCode();
+	}
+
+	@Override
+	public ItemStack pickBlockStack(net.minecraft.world.World world, int x, int y, int z) {
+		net.modificationstation.stationapi.api.block.BlockState state =
+			((net.modificationstation.stationapi.api.world.BlockStateView) world).getBlockState(x, y, z);
+		if (state == null || state.isAir()) {
+			return null;
+		}
+		Block block = state.getBlock();
+		int meta = world.getBlockMeta(x, y, z);
+		if (paulevs.bhcreative.api.BlockSelectAPI.hasConverter(block)) {
+			return paulevs.bhcreative.api.BlockSelectAPI.convert(state, meta);
+		}
+		Item item = ((net.modificationstation.stationapi.api.item.ItemConvertible) block).asItem();
+		if (item == null) {
+			return null;
+		}
+		// RetroAPI's table already answers when the block's numeric id names its own item (vanilla, RetroAPI
+		// blocks; it also swaps lit furnaces, door blocks...). StationAPI mod blocks' items live at other ids,
+		// so the table finds nothing (or something unrelated) for them: those take StationAPI's asItem.
+		int tableId = com.periut.retroapi.register.item.ObtainableItems.pickedItemId(block.id);
+		if (tableId > 0 && tableId < Item.ITEMS.length && Item.ITEMS[tableId] != null
+				&& (tableId != block.id || Item.ITEMS[tableId] == item)) {
+			return null;
+		}
+		return new ItemStack(item, 1, item.hasSubtypes() ? meta : 0);
+	}
+
+	@Override
+	public ItemStack pickMultipartStack() {
+		if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("nyalib")) {
+			return null;
+		}
+		try {
+			// NyaLib is not on this module's classpath: its own (unmapped, mod-defined) names, reflectively.
+			Object minecraft = net.fabricmc.loader.api.FabricLoader.getInstance().getGameInstance();
+			Object hit = minecraft.getClass().getMethod("getMultipartCrosshairTarget").invoke(minecraft);
+			if (hit == null) {
+				return null;
+			}
+			Object component = hit.getClass().getField("component").get(hit);
+			if (component == null) {
+				return null;
+			}
+			Class<?> type = component.getClass();
+			// The part's own item: a pick override if the mod has one, else its drop, else (microblocks) the
+			// stack of its own shape and material.
+			for (java.lang.reflect.Method m : type.getMethods()) {
+				if (m.getParameterCount() == 0 && ItemStack.class.isAssignableFrom(m.getReturnType())
+						&& (m.getName().equals("getPickStack") || m.getName().equals("getPickedStack"))) {
+					ItemStack stack = (ItemStack) m.invoke(component);
+					if (stack != null) {
+						return single(stack);
+					}
+				}
+			}
+			Object drops = type.getMethod("getDropList").invoke(component);
+			if (drops instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof ItemStack stack) {
+				return single(stack);
+			}
+			java.lang.reflect.Method closest = type.getMethod("getClosestItemType");
+			Object itemType = closest.invoke(component);
+			if (itemType != null) {
+				Object stack = type.getMethod("createStack", closest.getReturnType()).invoke(component, itemType);
+				if (stack instanceof ItemStack itemStack) {
+					return single(itemStack);
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+			// Not a multipart part this knows how to pick: fall back to the block under it.
+		}
+		return null;
+	}
+
+	private static ItemStack single(ItemStack stack) {
+		ItemStack copy = stack.copy();
+		copy.count = 1;
+		return copy;
 	}
 
 	@Override

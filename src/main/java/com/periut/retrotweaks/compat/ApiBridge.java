@@ -52,6 +52,11 @@ public final class ApiBridge {
 	 * is present but missing the method means the API moved, which is worth a line in the log.
 	 */
 	private static MethodHandle find(String className, String methodName, MethodType type) {
+		return find(className, methodName, type, true);
+	}
+
+	/** As above; {@code warnIfMissing=false} for optional methods an installed mod may not have yet. */
+	private static MethodHandle find(String className, String methodName, MethodType type, boolean warnIfMissing) {
 		Class<?> owner;
 		try {
 			owner = Class.forName(className);
@@ -61,6 +66,7 @@ public final class ApiBridge {
 		try {
 			return MethodHandles.lookup().findStatic(owner, methodName, type);
 		} catch (ReflectiveOperationException | LinkageError e) {
+			if (!warnIfMissing) return null;
 			RetroTweaks.LOGGER.warn("{} is installed but {}.{} was not where RetroTweaks expected it; "
 				+ "falling back to vanilla for this lookup", className, className, methodName);
 			return null;
@@ -92,12 +98,17 @@ public final class ApiBridge {
 		return find("com.periut.retrodragon.api.RetroSettings", method, MethodType.methodType(returnType, params));
 	}
 
+	/** Like {@link #retroDragon} but silent when absent: FXAA has no RetroSettings API yet (only a system property). */
+	private static MethodHandle retroDragonOptional(String method, Class<?> returnType, Class<?>... params) {
+		return find("com.periut.retrodragon.api.RetroSettings", method, MethodType.methodType(returnType, params), false);
+	}
+
 	private static final MethodHandle RETRODRAGON_IS_RGSS = retroDragon("isRgss", boolean.class);
 	private static final MethodHandle RETRODRAGON_SET_RGSS = retroDragon("setRgss", void.class, boolean.class);
 	private static final MethodHandle RETRODRAGON_IS_MIPMAP = retroDragon("isMipmap", boolean.class);
 	private static final MethodHandle RETRODRAGON_SET_MIPMAP = retroDragon("setMipmap", void.class, boolean.class);
-	private static final MethodHandle RETRODRAGON_IS_FXAA = retroDragon("isFxaa", boolean.class);
-	private static final MethodHandle RETRODRAGON_SET_FXAA = retroDragon("setFxaa", void.class, boolean.class);
+	private static final MethodHandle RETRODRAGON_IS_FXAA = retroDragonOptional("isFxaa", boolean.class);
+	private static final MethodHandle RETRODRAGON_SET_FXAA = retroDragonOptional("setFxaa", void.class, boolean.class);
 	private static final MethodHandle RETRODRAGON_GET_FRAME_LIMIT = retroDragon("getFrameLimit", int.class);
 	private static final MethodHandle RETRODRAGON_SET_FRAME_LIMIT = retroDragon("setFrameLimit", void.class, int.class);
 	private static final MethodHandle RETRODRAGON_GET_RENDER_SCALE = retroDragon("getRenderScale", float.class);
@@ -129,7 +140,7 @@ public final class ApiBridge {
 			&& RETRODRAGON_IS_MIPMAP != null && RETRODRAGON_SET_MIPMAP != null;
 	}
 
-	/** True when RetroDragon's FXAA toggle (0.2.5+) is installed and resolved. */
+	/** True when RetroDragon's FXAA toggle (not in RetroDragon through 0.1.15) is installed and resolved. */
 	public static boolean hasFxaa() {
 		return RETRODRAGON_IS_FXAA != null && RETRODRAGON_SET_FXAA != null;
 	}

@@ -187,7 +187,8 @@ public final class UniTweaksBridge {
 		new Binding("multiplayer.tcpNoDelay", "general", "tcpNoDelay"),
 
 		// -- Enums, matched by constant name; see convert() ----------------------------------------------
-		new Binding("ui.frontViewThirdPerson", "userinterface", "frontViewThirdPerson"),
+		// Not "ui.frontViewThirdPerson": UniTweaks owns the third-person camera outright (its own
+		// screen sets it), so that RetroTweaks row is greyed out rather than pushed.
 		new Binding("sounds.chestSounds", "features", "moreSoundsChests"),
 	};
 

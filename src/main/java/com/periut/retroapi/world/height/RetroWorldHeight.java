@@ -106,7 +106,7 @@ public final class RetroWorldHeight {
 		}
 		EXTENSIONS.put(dimensionId, new Extension(alignedDown, alignedUp));
 		anyExtended = true;
-		RetroAPI.LOGGER.info("Dimension {} extended to y {} .. {}", dimensionId,
+		RetroAPI.LOGGER.debug("Dimension {} extended to y {} .. {}", dimensionId,
 			VANILLA_BOTTOM_Y - alignedDown, VANILLA_TOP_Y + alignedUp);
 	}
 

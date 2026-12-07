@@ -65,7 +65,7 @@ public final class OslRegistration {
 			((RetroBlockAccess) block).register(id, itemId -> own != null ? own : new BlockItem(itemId));
 		});
 		if (!BLOCKS.isEmpty() || registeredItems > 0) {
-			RetroAPI.LOGGER.info("Registered {} blocks and {} items from OSL through RetroAPI", BLOCKS.size(), registeredItems);
+			RetroAPI.LOGGER.debug("Registered {} blocks and {} items from OSL through RetroAPI", BLOCKS.size(), registeredItems);
 			AutoItemGroups.registerAll();
 		}
 		BLOCKS.clear();

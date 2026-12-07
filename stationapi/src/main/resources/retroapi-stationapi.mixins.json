@@ -6,10 +6,13 @@
 	"mixins": [
 		"FlattenedWorldStorageMixin",
 		"CarverWorldMixin",
+		"StationWorldGenLockMixin",
 		"ItemTooltipBridgeMixin",
 		"AbstractBlockStateBreakingDeltaMixin",
 		"CreativeBreakingDeltaMixin",
-		"FlattenedChunkSidecarMixin"
+		"FlattenedChunkSidecarMixin",
+		"BHCreativePlayerMixin",
+		"NyaLibMultipartCreativeBreakMixin"
 	],
 	"client": [
 		"ModNioResourcePackMixin",
@@ -17,7 +20,8 @@
 		"ArsenicHeldItemLayerMixin",
 		"ArsenicDroppedItemScaleMixin",
 		"ArsenicDroppedItemTintMixin",
-		"AchievementsScreenPagesMixin"
+		"AchievementsScreenPagesMixin",
+		"BHCreativeTabsMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

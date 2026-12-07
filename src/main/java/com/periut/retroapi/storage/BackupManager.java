@@ -37,7 +37,7 @@ public class BackupManager {
 			}
 		}
 
-		LOGGER.info("Backed up retroapi data to {}", backupDir);
+		LOGGER.debug("Backed up retroapi data to {}", backupDir);
 	}
 
 	private static void copyRecursive(File src, File dest) throws IOException {

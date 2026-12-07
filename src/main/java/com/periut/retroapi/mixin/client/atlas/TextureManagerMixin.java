@@ -5,8 +5,10 @@ import com.periut.retroapi.client.texture.RetroAnimatedTexture;
 import net.minecraft.client.resource.pack.TexturePack;
 import net.minecraft.client.resource.pack.TexturePacks;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.util.GlAllocationUtils;
 import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import com.periut.retroapi.RetroAPI;
 
 @Mixin(TextureManager.class)
@@ -26,6 +29,22 @@ public abstract class TextureManagerMixin {
 
 	@Shadow
 	public abstract void load(BufferedImage image, int id);
+
+	@Shadow
+	@Mutable
+	private ByteBuffer imageBuffer;
+
+	/**
+	 * Vanilla uploads every texture through a fixed 1 MiB buffer, so nothing above 512x512 fits. The expanded
+	 * atlas outgrows that once enough mods add sprites; grow the buffer to fit whatever is being uploaded.
+	 */
+	@Inject(method = "load(Ljava/awt/image/BufferedImage;I)V", at = @At("HEAD"))
+	private void retroapi$growImageBuffer(BufferedImage image, int id, CallbackInfo ci) {
+		int bytes = image.getWidth() * image.getHeight() * 4;
+		if (this.imageBuffer.capacity() < bytes) {
+			this.imageBuffer = GlAllocationUtils.allocateByteBuffer(bytes);
+		}
+	}
 
 	@Unique
 	private int retroapi$terrainTextureId = -1;

@@ -16,6 +16,8 @@ import net.ornithemc.osl.networking.api.PacketBuffer;
 import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.List;
 
@@ -127,6 +129,8 @@ public class IdAssigner {
 			usedIds.add(id);
 		}
 
+		Map<Block, SlotProps> props = snapshotSlotProps();
+
 		for (BlockRegistration reg : RetroRegistry.getBlocks()) {
 			Block block = reg.getBlock();
 			int currentId = block.id;
@@ -143,7 +147,7 @@ public class IdAssigner {
 			}
 
 			if (currentId != targetId) {
-				remapBlock(reg, currentId, targetId);
+				remapBlock(reg, currentId, targetId, props.get(block));
 				remap.record(currentId, targetId);
 			}
 		}
@@ -237,22 +241,58 @@ public class IdAssigner {
 		LOGGER.debug("Grew block arrays to size {}", newSize);
 	}
 
-	private static void remapBlock(BlockRegistration reg, int oldId, int newId) {
+	/**
+	 * The per-id table values of one block (Block.BLOCKS_* arrays and fire chances), read BEFORE a remap
+	 * pass moves anything. Reading them from the old slot during the pass is wrong as soon as two blocks
+	 * trade or chain slots (A -> B's slot, then B -> C): B's old slot then already holds A's values, so B
+	 * would inherit A's luminance / block-entity / random-tick flags. That is how a lit lamp (light 15)
+	 * ended up with light 0 after a world's saved id map moved it.
+	 */
+	private record SlotProps(int luminance, int opacity, boolean withEntity, boolean randomTick,
+							 boolean ignoreMetaUpdate, int burnChance, int spreadChance) {}
+
+	private static Map<Block, SlotProps> snapshotSlotProps() {
+		Map<Block, SlotProps> out = new IdentityHashMap<>();
+		int[] burn = ((FireBlockAccessor) Block.FIRE).retroapi$getBurnChances();
+		int[] spread = ((FireBlockAccessor) Block.FIRE).retroapi$getSpreadChances();
+		for (BlockRegistration reg : RetroRegistry.getBlocks()) {
+			Block block = reg.getBlock();
+			int id = block.id;
+			if (id < 0 || id >= Block.BLOCKS.length || Block.BLOCKS[id] != block) continue;
+			out.put(block, new SlotProps(Block.BLOCKS_LIGHT_LUMINANCE[id], Block.BLOCKS_LIGHT_OPACITY[id],
+				Block.BLOCKS_WITH_ENTITY[id], Block.BLOCKS_RANDOM_TICK[id], Block.BLOCKS_IGNORE_META_UPDATE[id],
+				id < burn.length ? burn[id] : 0, id < spread.length ? spread[id] : 0));
+		}
+		return out;
+	}
+
+	private static void remapBlock(BlockRegistration reg, int oldId, int newId, SlotProps snap) {
 		Block block = reg.getBlock();
 		growBlockArraysIfNeeded(newId);
 		Block[] byId = Block.BLOCKS;
 
-		// Save values before clearing
-		int lightValue = (oldId >= 0 && oldId < Block.BLOCKS_LIGHT_LUMINANCE.length) ? Block.BLOCKS_LIGHT_LUMINANCE[oldId] : 0;
-		boolean hasBlockEntity = (oldId >= 0 && oldId < Block.BLOCKS_WITH_ENTITY.length) && Block.BLOCKS_WITH_ENTITY[oldId];
-		boolean ticksRandomly = (oldId >= 0 && oldId < Block.BLOCKS_RANDOM_TICK.length) && Block.BLOCKS_RANDOM_TICK[oldId];
+		// Save values before clearing. Prefer the pre-pass snapshot: the old slot may already have been
+		// overwritten by another block moved into it earlier in this pass.
+		boolean ownsOld = oldId >= 0 && oldId < byId.length && byId[oldId] == block;
 		int[] burnChances = ((FireBlockAccessor) Block.FIRE).retroapi$getBurnChances();
 		int[] spreadChances = ((FireBlockAccessor) Block.FIRE).retroapi$getSpreadChances();
-		int burnChance = (oldId >= 0 && oldId < burnChances.length) ? burnChances[oldId] : 0;
-		int spreadChance = (oldId >= 0 && oldId < spreadChances.length) ? spreadChances[oldId] : 0;
+		if (snap == null && ownsOld) {
+			snap = new SlotProps(Block.BLOCKS_LIGHT_LUMINANCE[oldId], Block.BLOCKS_LIGHT_OPACITY[oldId],
+				Block.BLOCKS_WITH_ENTITY[oldId], Block.BLOCKS_RANDOM_TICK[oldId], Block.BLOCKS_IGNORE_META_UPDATE[oldId],
+				oldId < burnChances.length ? burnChances[oldId] : 0, oldId < spreadChances.length ? spreadChances[oldId] : 0);
+		}
+		int lightValue = snap != null ? snap.luminance() : 0;
+		boolean hasBlockEntity = snap != null && snap.withEntity();
+		boolean ticksRandomly = snap != null && snap.randomTick();
+		int burnChance = snap != null ? snap.burnChance() : 0;
+		int spreadChance = snap != null ? snap.spreadChance() : 0;
+		// An explicit opacity (leaves-style 1..254, set via setOpacity/.opacity()) moves with the block;
+		// otherwise keep the existing opaque ? 255 : 0 recomputation.
+		int opacity = block.isOpaque() ? 255 : 0;
+		if (snap != null && snap.opacity() > 0 && snap.opacity() < 255) opacity = snap.opacity();
 
 		// Clear old slot only if it's actually this block
-		if (oldId >= 0 && oldId < byId.length && byId[oldId] == block) {
+		if (ownsOld) {
 			byId[oldId] = null;
 			Block.BLOCKS_OPAQUE[oldId] = false;
 			Block.BLOCKS_LIGHT_OPACITY[oldId] = 0;
@@ -268,11 +308,12 @@ public class IdAssigner {
 		// Set new slot
 		byId[newId] = block;
 		Block.BLOCKS_OPAQUE[newId] = block.isOpaque();
-		Block.BLOCKS_LIGHT_OPACITY[newId] = block.isOpaque() ? 255 : 0;
+		Block.BLOCKS_LIGHT_OPACITY[newId] = opacity;
 		Block.BLOCKS_ALLOW_VISION[newId] = !block.material.blocksVision();
 		Block.BLOCKS_WITH_ENTITY[newId] = hasBlockEntity;
 		Block.BLOCKS_RANDOM_TICK[newId] = ticksRandomly;
 		Block.BLOCKS_LIGHT_LUMINANCE[newId] = lightValue;
+		Block.BLOCKS_IGNORE_META_UPDATE[newId] = snap != null && snap.ignoreMetaUpdate();
 		// Fire flammability registered via RetroFlammability follows the block to its new id
 		if (newId < burnChances.length) burnChances[newId] = burnChance;
 		if (newId < spreadChances.length) spreadChances[newId] = spreadChance;
@@ -317,6 +358,7 @@ public class IdAssigner {
 		// Same story as assignIds: the server's table can move our content, and every ItemStack built at
 		// registration time still holds this client's provisional ids. Collect, then repair in one pass.
 		IdRemap remap = new IdRemap();
+		Map<Block, SlotProps> props = snapshotSlotProps();
 		int blockCount = buffer.readVarInt();
 		for (int i = 0; i < blockCount; i++) {
 			String identifier = buffer.readString();
@@ -338,7 +380,7 @@ public class IdAssigner {
 			int currentId = block.id;
 			growBlockArraysIfNeeded(numericId);
 			if (currentId != numericId) {
-				remapBlock(reg, currentId, numericId);
+				remapBlock(reg, currentId, numericId, props.get(block));
 				remap.record(currentId, numericId);
 				LOGGER.debug("Synced block {} -> ID {} (was {})", identifier, numericId, currentId);
 			}

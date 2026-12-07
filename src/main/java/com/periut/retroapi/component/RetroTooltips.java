@@ -23,6 +23,7 @@ import java.util.Map;
 public final class RetroTooltips {
 
 	private static final Map<Item, RetroTooltipProvider> PROVIDERS = new HashMap<>();
+	private static final List<RetroTooltipProvider> GLOBAL = new ArrayList<>();
 
 	private RetroTooltips() {
 	}
@@ -30,6 +31,15 @@ public final class RetroTooltips {
 	/** Adds a tooltip provider for an item (works for vanilla items too). */
 	public static void register(Item item, RetroTooltipProvider provider) {
 		PROVIDERS.put(item, provider);
+	}
+
+	/**
+	 * Adds a provider asked for EVERY stack (any item, including ones registered later), after the item's
+	 * own and per-item providers. For lines that depend on a lookup over all items (e.g. EE2's EMC value).
+	 * The provider must tolerate a stack whose item is null and add nothing when it has nothing to say.
+	 */
+	public static void registerGlobal(RetroTooltipProvider provider) {
+		GLOBAL.add(provider);
 	}
 
 	/** All extra tooltip lines for a stack: the item's own provider plus any registered one. */
@@ -45,6 +55,9 @@ public final class RetroTooltips {
 		RetroTooltipProvider registered = PROVIDERS.get(item);
 		if (registered != null) {
 			registered.appendTooltip(stack, lines);
+		}
+		for (RetroTooltipProvider global : GLOBAL) {
+			global.appendTooltip(stack, lines);
 		}
 		return lines;
 	}

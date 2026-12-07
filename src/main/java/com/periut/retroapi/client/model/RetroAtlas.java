@@ -27,6 +27,41 @@ public final class RetroAtlas {
 	}
 
 	/**
+	 * UV of a pixel (0-16) of a GUI-items sprite ({@code Item.getTextureId}), for code that binds
+	 * {@code /gui/items.png} and draws a sprite by hand. Never compute this as {@code slot % 16 / 256}:
+	 * RetroAPI grows the items sheet, and under StationAPI binding {@code /gui/items.png} binds
+	 * StationAPI's stitched atlas, where sprites are not on a 16-column grid at all.
+	 */
+	public static double itemU(int slot, double uPx) {
+		return IMPL.itemU(slot, uPx);
+	}
+
+	public static double itemV(int slot, double vPx) {
+		return IMPL.itemV(slot, vPx);
+	}
+
+	/**
+	 * UV of a pixel (0-16) of sprite {@code slot} on the sheet {@code path} was bound from:
+	 * {@code /terrain.png} and {@code /gui/items.png} resolve through the active atlas (RetroAPI's
+	 * expanded one, or StationAPI's); any other path is taken as a plain 256x256 sheet of 16px tiles.
+	 */
+	public static double sheetU(String path, int slot, double uPx) {
+		if (TERRAIN.equals(path)) return IMPL.u(slot, uPx);
+		if (ITEMS.equals(path)) return IMPL.itemU(slot, uPx);
+		return ((slot % 16) * 16 + uPx) / 256.0;
+	}
+
+	public static double sheetV(String path, int slot, double vPx) {
+		if (TERRAIN.equals(path)) return IMPL.v(slot, vPx);
+		if (ITEMS.equals(path)) return IMPL.itemV(slot, vPx);
+		return ((slot / 16) * 16 + vPx) / 256.0;
+	}
+
+	/** The two sheets a vanilla sprite index refers to. */
+	public static final String TERRAIN = "/terrain.png";
+	public static final String ITEMS = "/gui/items.png";
+
+	/**
 	 * The StationAPI strategy lives in the optional {@code retroapi-stationapi} mod and is loaded
 	 * reflectively by class name, so core carries no StationAPI reference.
 	 */

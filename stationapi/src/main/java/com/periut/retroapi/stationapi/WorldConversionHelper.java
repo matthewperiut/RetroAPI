@@ -25,10 +25,10 @@ public class WorldConversionHelper {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/WorldConversion");
 
 	public static void injectRetroApiMappings(File worldDir) {
-		LOGGER.info("RetroAPI world conversion hook fired for: {}", worldDir);
+		LOGGER.debug("RetroAPI world conversion hook fired for: {}", worldDir);
 		File idMapFile = new File(worldDir, "retroapi/id_map.dat");
 		if (!idMapFile.exists()) {
-			LOGGER.info("No retroapi/id_map.dat found in {}, skipping conversion injection", worldDir);
+			LOGGER.debug("No retroapi/id_map.dat found in {}, skipping conversion injection", worldDir);
 			return;
 		}
 

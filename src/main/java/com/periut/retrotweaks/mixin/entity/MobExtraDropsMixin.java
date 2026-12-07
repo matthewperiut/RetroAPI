@@ -19,8 +19,7 @@ import net.minecraft.world.World;
  * declares {@code dropItems}, so this is a plain override of {@code LivingEntity.dropItems}, home of
  * the vanilla "{@code nextInt(3)} of {@code getDroppedItemId()}" roll.
  *
- * <p>The two deliberately differ: a zombie's choice REPLACES the feather (same {@code nextInt(3)}
- * count, so Feathers is exactly vanilla); a pigman's is an EXTRA drop on top of its porkchops.
+ * <p>Both are an EXTRA drop on top of the vanilla one (feathers, porkchops), rolled {@code nextInt(3)}.
  */
 @Mixin(ZombieEntity.class)
 public abstract class MobExtraDropsMixin extends LivingEntity {
@@ -33,14 +32,14 @@ public abstract class MobExtraDropsMixin extends LivingEntity {
 	protected void dropItems() {
 		boolean pigman = (Object) this instanceof PigZombieEntity;
 
-		if (!pigman && Config.MOBS.zombieDropItem) {
-			retrotweaks$dropRolled(this.world.random.nextInt(3), false);
+		super.dropItems();
+
+		if (!pigman) {
+			if (Config.MOBS.zombieDropItem) retrotweaks$dropRolled(this.world.random.nextInt(3), false);
 			return;
 		}
 
-		super.dropItems();
-
-		if (!pigman || !Config.MOBS.pigmanDropItem) return;
+		if (!Config.MOBS.pigmanDropItem) return;
 		// GOLD_SWORD rolls nextInt(2) instead of nextInt(3) to slow down sword farming.
 		int count = Config.MOBS.pigmanDropChoice == Enums.PigmanDrop.GOLD_SWORD
 				? this.world.random.nextInt(2)

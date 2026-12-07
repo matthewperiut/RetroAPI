@@ -74,7 +74,10 @@ public abstract class AchievementsPageScreenMixin extends Screen {
 		String key = "gui.retroapi.achievementPage." + name;
 		String text = I18n.getTranslation(key);
 		if (text == null || text.equals(key)) {
-			text = name;
+			// Untranslated: the owning mod's display name reads better than "namespace.path".
+			int dot = name.indexOf('.');
+			text = dot < 0 ? name : net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(name.substring(0, dot))
+				.map(mod -> mod.getMetadata().getName()).orElse(name);
 		}
 		this.textRenderer.draw(text, this.width / 2 - 69, this.height / 2 + 80, 0x000000);
 	}

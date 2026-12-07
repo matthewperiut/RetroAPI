@@ -73,7 +73,7 @@ public abstract class ServerNetworkHandlerMixin {
                 if (connection.getResponseCode() == 200) {
                     JsonObject json = JsonParser.parseReader(
                             new InputStreamReader(connection.getInputStream())).getAsJsonObject();
-                    RetroTweaks.LOGGER.info("Authenticated {} ({})",
+                    RetroTweaks.LOGGER.debug("Authenticated {} ({})",
                             json.get("name").getAsString(), json.get("id").getAsString());
                     // tick() picks this up on the main thread and calls accept().
                     this.loginPacket = packet;

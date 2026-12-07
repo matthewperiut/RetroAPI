@@ -83,6 +83,8 @@ public final class RetroItemGroup {
         for (final EntryCollector addition : additions) {
             addition.collect(collector);
         }
+        // Technical blocks/items a mod declared with ObtainableItems.hide never show in a tab.
+        collector.getStacks().removeIf(com.periut.retroapi.register.item.ObtainableItems::isHidden);
         return collector.getStacks();
     }
 

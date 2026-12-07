@@ -21,7 +21,8 @@ public class BlockDustParticle
         this.scale /= 2.0f;
 
         if (block != Block.GRASS_BLOCK)
-            colorMultiplier = this.block.getColorMultiplier(this.world, (int)x, (int)y, (int)z);
+            colorMultiplier = com.periut.retroapi.client.render.RetroBlockColors.particleColor(this.block, this.world,
+                (int)x, (int)y, (int)z, this.block.getColorMultiplier(this.world, (int)x, (int)y, (int)z));
 
         method_1301();
     }

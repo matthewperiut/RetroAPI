@@ -12,6 +12,7 @@ import com.periut.retroapi.registry.IdAssigner;
 import net.fabricmc.loader.api.FabricLoader;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 import com.periut.retroapi.client.sound.ClientSoundDedup;
+import com.periut.retroapi.client.sound.SoundSyncClient;
 import net.ornithemc.osl.entrypoints.api.client.ClientModInitializer;
 import net.ornithemc.osl.lifecycle.api.client.MinecraftClientEvents;
 import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
@@ -60,6 +61,39 @@ public class RetroAPIClient implements ClientModInitializer {
 			new ModelBlockRenderer());
 
 		MinecraftClientEvents.READY.register(minecraft -> LangLoader.loadTranslations());
+		// Opt-in (default on in dev): apply every mod's pending mixins now, so a broken one is reported at
+		// startup instead of crashing when its target class first loads mid-game. See MixinAudit.
+		MinecraftClientEvents.READY.register(minecraft -> {
+			com.periut.retroapi.util.MixinAudit.runIfEnabled();
+			// Items that render differently with osl-items (players) than without it (most dev runs).
+			com.periut.retroapi.util.OslParityCheck.runOnce();
+		});
+
+		// A sprite registered after the atlas was built (lazily, from a render path or a late init) has a
+		// slot but no pixels. Rebuild the atlases on the next tick so it is drawn; RetroTextures logs who
+		// registered it late. Without StationAPI only: StationAPI owns its own atlas.
+		if (!hasStationAPI) {
+			int[] lateRebuilds = {0};
+			MinecraftClientEvents.TICK_END.register(minecraft -> {
+				if (com.periut.retroapi.register.block.RetroTextures.consumeLateRegistration() && minecraft.textureManager != null) {
+					// A mod that registers sprites every frame would otherwise rebuild every tick.
+					if (++lateRebuilds[0] > 32) {
+						if (lateRebuilds[0] == 33) {
+							RetroAPI.LOGGER.error("Textures keep being registered after the atlas was built; no longer "
+								+ "rebuilding the atlas for them (see the warnings above for which mod registers them)");
+						}
+						return;
+					}
+					int terrainSize = com.periut.retroapi.client.texture.AtlasExpander.terrainAtlasSize;
+					minecraft.textureManager.reload();
+					// A bigger atlas changes every terrain UV, and chunk display lists baked the old ones.
+					if (terrainSize != com.periut.retroapi.client.texture.AtlasExpander.terrainAtlasSize
+							&& minecraft.world != null && minecraft.worldRenderer != null) {
+						minecraft.worldRenderer.reload();
+					}
+				}
+			});
+		}
 
 		// The commands API's client half: the translation resolver, and the listeners for the tree,
 		// completions and rich messages a server sends.
@@ -152,10 +186,17 @@ public class RetroAPIClient implements ClientModInitializer {
 			double vx = buffer.readDouble();
 			double vy = buffer.readDouble();
 			double vz = buffer.readDouble();
+			// Optional trailer: RetroParticleOptions from the server's RetroParticleContext scope.
+			com.periut.retroapi.particle.RetroParticleOptions options = com.periut.retroapi.particle.RetroParticleOptions.NONE;
+			if (buffer.isReadable() && (buffer.readByte() & 1) != 0) {
+				options = com.periut.retroapi.particle.RetroParticleOptions.tint(buffer.readFloat(), buffer.readFloat(), buffer.readFloat());
+			}
+			com.periut.retroapi.particle.RetroParticleOptions spawnOptions = options;
 			ctx.ensureOnMainThread();
 			World world = ctx.minecraft().world;
 			if (world != null) {
-				world.addParticle(name, x, y, z, vx, vy, vz);
+				com.periut.retroapi.particle.RetroParticleContext.run(spawnOptions,
+					() -> world.addParticle(name, x, y, z, vx, vy, vz));
 			}
 		});
 
@@ -263,6 +304,9 @@ public class RetroAPIClient implements ClientModInitializer {
 				}
 			}
 		});
+
+		// Keyed sounds: per-tick driver (SoundHooks.tick), packet listeners, singleplayer transport.
+		SoundSyncClient.register();
 
 		// The `retroapi-client` entrypoint, last, so everything mods may touch exists.
 		RetroEntrypoints.invokeClient();

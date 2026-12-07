@@ -53,6 +53,22 @@ public final class EntityIds {
             if (betaId != null && EntityRegistry.idToClass.containsKey(betaId)) {
                 return betaId;
             }
+            // Not a beta mob: a backport mod may own it (minecraft:blaze, enderman -> releasebackport:blaze).
+            // Only when exactly one mod registered that path, so a bare name is never ambiguous.
+            String only = null;
+            for (final String candidate : EntityRegistry.idToClass.keySet()) {
+                final int colon = candidate.indexOf(':');
+                if (colon >= 0 && candidate.substring(colon + 1).equalsIgnoreCase(path)) {
+                    if (only != null) {
+                        only = null;
+                        break;
+                    }
+                    only = candidate;
+                }
+            }
+            if (only != null) {
+                return only;
+            }
         }
 
         // Modded ids, and beta's CamelCase words typed in any casing. Matching the whole key means a

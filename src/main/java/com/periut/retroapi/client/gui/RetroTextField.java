@@ -50,6 +50,8 @@ public class RetroTextField extends DrawContext {
     private int firstCharacterIndex;
     private int focusedTicks;
     private String suggestion = "";
+    /** Unfocused, the box draws no cursor. Focus is the owner's business; the box never changes it. */
+    private boolean focused = true;
 
     private Consumer<String> changedListener = ignored -> {
     };
@@ -112,6 +114,14 @@ public class RetroTextField extends DrawContext {
     /** Grey text drawn after the cursor; the suggestor uses it to preview a completion. */
     public void setSuggestion(final String suggestion) {
         this.suggestion = suggestion == null ? "" : suggestion;
+    }
+
+    public void setFocused(final boolean focused) {
+        this.focused = focused;
+    }
+
+    public boolean isFocused() {
+        return focused;
     }
 
     public void tick() {
@@ -325,7 +335,7 @@ public class RetroTextField extends DrawContext {
             drawTextWithShadow(textRenderer, suggestion, x + textRenderer.getWidth(visible), y, 0x808080);
         }
 
-        if (focusedTicks / CURSOR_BLINK_TICKS % 2 == 0) {
+        if (focused && focusedTicks / CURSOR_BLINK_TICKS % 2 == 0) {
             final int cursorX = x + cursorOffset;
             if (cursor < text.length()) {
                 fill(cursorX, y - 1, cursorX + 1, y + 9, 0xFFD0D0D0);

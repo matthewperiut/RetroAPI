@@ -56,6 +56,8 @@ dependencies {
 	// required by networking since 0.12
 	include "net.ornithemc.osl-gen2:executors:0.1.1+mcin-20100128-2304-mcb1.9-pre2"
 	include "net.ornithemc.osl-gen2:text-components:0.2.1+mca1.0.1_01-mc13w19a"
+	// Mods built on RetroAPI use osl-keybinds; Babric has no OSL, so carry it.
+	include "net.ornithemc.osl-gen2:keybinds:0.3.0+mca1.0.1_01-mcb1.7.3"
 
 	// Babric does not ship joptsimple and the dedicated server will not start without it.
 	include "net.sf.jopt-simple:jopt-simple:5.0.4"
@@ -124,6 +126,83 @@ def commandsTest = tasks.register('commandsTest', JavaExec) {
 	mainClass = 'com.periut.retroapi.commands.test.TestRunner'
 }
 tasks.named('check') { dependsOn commandsTest }
+
+def energyTest = tasks.register('energyTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline energy-API suite: storage clamping, simulate, unit conversion.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.energy.test.EnergyTest'
+}
+tasks.named('check') { dependsOn energyTest }
+
+def sidedInventoryTest = tasks.register('sidedInventoryTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline sided-inventory suite: side slot ranges, insert/extract rules.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.inventory.sided.test.SidedInventoryTest'
+}
+tasks.named('check') { dependsOn sidedInventoryTest }
+
+def soundHookTest = tasks.register('soundHookTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline sound-hook handle bookkeeping check (fake backend).'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.sound.hook.SoundHookTest'
+}
+tasks.named('check') { dependsOn soundHookTest }
+
+def soundApiExtTest = tasks.register('soundApiExtTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline sound API extension suite: loops, stop, position, fades, prediction/authority reconcile.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.sound.sync.SoundApiExtTest'
+}
+tasks.named('check') { dependsOn soundApiExtTest }
+
+def minecartTest = tasks.register('minecartTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline minecart-API suite: type registry, cart item round-trip, rail hook skips vanilla carts.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.minecart.MinecartTest'
+}
+tasks.named('check') { dependsOn minecartTest }
+
+def retroRailsTest = tasks.register('retroRailsTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline RetroRails registry check.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.minecart.RetroRailsTest'
+}
+tasks.named('check') { dependsOn retroRailsTest }
+
+def fluidTextureSlotTest = tasks.register('fluidTextureSlotTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline flowing-liquid sprite allocation: 2x2 atlas blocks, never overlapped by plain sprites.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.fluid.test.FluidTextureSlotTest'
+}
+tasks.named('check') { dependsOn fluidTextureSlotTest }
+
+def particleOptionsTest = tasks.register('particleOptionsTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline particle-options suite: tint values, RetroParticleContext scope stack, liquid appearance defaults.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.particle.test.ParticleOptionsTest'
+}
+tasks.named('check') { dependsOn particleOptionsTest }
+
+// RetroTweaks' own suite goes with it under -Pstandalone.
+if (standalone) {
+	sourceSets.test.java.exclude 'com/periut/retrotweaks/**'
+} else {
+	def lightThreadTest = tasks.register('lightThreadTest', JavaExec) {
+		group = 'verification'
+		description = 'Offline RetroTweaks lighting-thread suite: world hand-off exclusion, no lost updates, crash propagation.'
+		classpath = sourceSets.test.runtimeClasspath
+		mainClass = 'com.periut.retrotweaks.threading.LightThreadTest'
+	}
+	tasks.named('check') { dependsOn lightThreadTest }
+}
 
 loom {
 	accessWidenerPath = file("src/main/resources/retroapi.accesswidener")

@@ -60,7 +60,7 @@ public class StationAPIRegistryForwarder {
 
 	@EventListener
 	public void registerTextures(TextureRegisterEvent event) {
-		LOGGER.info("Resolving RetroAPI textures with StationAPI atlas system");
+		LOGGER.debug("Resolving RetroAPI textures with StationAPI atlas system");
 		RetroTextures.resolveStationAPITextures();
 	}
 

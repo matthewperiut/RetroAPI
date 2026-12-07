@@ -4,6 +4,7 @@ import com.periut.retroapi.register.rendertype.BlockRenderContext;
 import com.periut.retroapi.register.rendertype.CustomBlockRenderer;
 import com.periut.retroapi.register.rendertype.RetroBlockRendererAccess;
 import com.periut.retroapi.register.rendertype.RenderType;
+import com.periut.retroapi.register.rendertype.RenderTypes;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
@@ -99,6 +100,12 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 	private void retroapi$handleCustomRenderType(Block block, int x, int y, int z, CallbackInfoReturnable<Boolean> cir) {
 		int type = block.getRenderType();
 		if (RenderType.isCustom(type)) {
+			// The JSON-model type (18) is also the number MiscTweaks/RetroTweaks "Log Rotation" give vanilla
+			// logs (drawn by their own TAIL hook). Only take a block with a model table, or the model renderer
+			// draws nothing for those logs and cancels their renderer: invisible logs.
+			if (type == RenderType.resolve(RenderTypes.MODEL) && BlockstateLoader.tableFor(block) == null) {
+				return;
+			}
 			CustomBlockRenderer renderer = RenderType.getRenderer(type);
 			if (renderer != null) {
 				block.updateBoundingBox(this.blockView, x, y, z);
@@ -122,7 +129,11 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 				ci.cancel();
 				return;
 			}
-			block.setupRenderBoundingBox();
+			if (block instanceof com.periut.retroapi.register.rendertype.ItemRenderBounds bounds) {
+				bounds.setupItemRenderBounds(metadata);
+			} else {
+				block.setupRenderBoundingBox();
+			}
 			GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
 			Tessellator tesselator = Tessellator.INSTANCE;
 			BlockRenderManager self = (BlockRenderManager) (Object) this;

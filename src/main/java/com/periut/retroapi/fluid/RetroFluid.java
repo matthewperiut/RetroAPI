@@ -1,12 +1,12 @@
 package com.periut.retroapi.fluid;
 
+import com.periut.retroapi.registry.ContentKeyedMap;
 import net.minecraft.block.Block;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -27,7 +27,8 @@ public final class RetroFluid {
 	public static final long BUCKET = 1000;
 
 	private static final Map<NamespacedIdentifier, RetroFluid> BY_ID = new LinkedHashMap<>();
-	private static final Map<Integer, RetroFluid> BY_BLOCK = new HashMap<>();
+	// Keyed by the Block behind the id, so a fluid follows its blocks when a world remaps them.
+	private static final ContentKeyedMap<RetroFluid> BY_BLOCK = ContentKeyedMap.blocks();
 
 	public static final RetroFluid WATER = register(NamespacedIdentifiers.from("minecraft", "water"),
 		Block.WATER.id, Block.FLOWING_WATER.id);
@@ -37,11 +38,20 @@ public final class RetroFluid {
 	private final NamespacedIdentifier id;
 	private final int stillBlockId;
 	private final int flowingBlockId;
+	// The blocks behind the ids at registration; their current id is reported, not the provisional one.
+	private final Block stillBlock;
+	private final Block flowingBlock;
 
 	private RetroFluid(NamespacedIdentifier id, int stillBlockId, int flowingBlockId) {
 		this.id = id;
 		this.stillBlockId = stillBlockId;
 		this.flowingBlockId = flowingBlockId;
+		this.stillBlock = blockAt(stillBlockId);
+		this.flowingBlock = blockAt(flowingBlockId);
+	}
+
+	private static Block blockAt(int id) {
+		return id >= 0 && id < Block.BLOCKS.length ? Block.BLOCKS[id] : null;
 	}
 
 	/**
@@ -53,14 +63,14 @@ public final class RetroFluid {
 			throw new IllegalStateException("Fluid " + id + " is already registered");
 		}
 		for (int block : new int[] {stillBlockId, flowingBlockId}) {
-			if (BY_BLOCK.containsKey(block)) {
+			if (BY_BLOCK.get(block) != null) {
 				throw new IllegalStateException("Block " + block + " already belongs to fluid " + BY_BLOCK.get(block).id);
 			}
 		}
 		RetroFluid fluid = new RetroFluid(id, stillBlockId, flowingBlockId);
 		BY_ID.put(id, fluid);
-		BY_BLOCK.put(stillBlockId, fluid);
-		BY_BLOCK.put(flowingBlockId, fluid);
+		BY_BLOCK.putIfAbsent(stillBlockId, fluid);
+		BY_BLOCK.putIfAbsent(flowingBlockId, fluid);
 		return fluid;
 	}
 
@@ -82,12 +92,14 @@ public final class RetroFluid {
 		return id;
 	}
 
+	/** The still block's current id (follows a world remap). */
 	public int getStillBlockId() {
-		return stillBlockId;
+		return stillBlock != null ? stillBlock.id : stillBlockId;
 	}
 
+	/** The flowing block's current id (follows a world remap). */
 	public int getFlowingBlockId() {
-		return flowingBlockId;
+		return flowingBlock != null ? flowingBlock.id : flowingBlockId;
 	}
 
 	public FluidVariant variant() {

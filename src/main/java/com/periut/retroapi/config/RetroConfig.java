@@ -10,7 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * One mod's configuration: its option tree, its file, and everything the screen needs to show it.
@@ -47,6 +51,16 @@ public final class RetroConfig {
 	private final Path file;
 	private final boolean freshInstall;
 	private Runnable onSaved = () -> { };
+	/**
+	 * Every pack default ever applied, by dotted path, in JSON form - kept in the file under
+	 * {@link #PACK_KEY} so a hand edit away from it can be recognised as the player's choice.
+	 */
+	private final Map<String, Object> packDefaults = new LinkedHashMap<>();
+
+	/** File key listing the dotted paths of every user-set option. */
+	private static final String USER_SET_KEY = "_userSet";
+	/** File key holding the pack defaults last written, see {@link #packDefaults}. */
+	private static final String PACK_KEY = "_packDefaults";
 
 	RetroConfig(final String id, final String name, final Object root) {
 		this.id = id;
@@ -107,6 +121,46 @@ public final class RetroConfig {
 		return option != null && option.get() instanceof Boolean value ? value : fallback;
 	}
 
+	/**
+	 * Whether the player has ever chosen the option at {@code dottedPath} themselves: changed it on the
+	 * config screen, or edited the file to something other than what was last written for them (or
+	 * listed it under {@code "_userSet"} in the file). False for unknown paths.
+	 */
+	public boolean isUserSet(final String dottedPath) {
+		final ConfigTree.Option option = option(dottedPath);
+		return option != null && option.isUserSet();
+	}
+
+	/**
+	 * A modpack's default for one option: it becomes the value unless the player has chosen one
+	 * ({@link #isUserSet}), and applying it never marks the option user-set. Saves when the value
+	 * changed. Call it every launch; it is what keeps the value the pack's.
+	 *
+	 * @param value a Boolean/Integer/Float/String, or the enum constant or its name
+	 * @return true when the option now holds {@code value} (false: unknown path, bad value, or user-set)
+	 */
+	public boolean setPackDefault(final String dottedPath, final Object value) {
+		final ConfigTree.Option option = option(dottedPath);
+		if (option == null) {
+			RetroAPI.LOGGER.warn("Pack default for unknown option '{}:{}' ignored", id, dottedPath);
+			return false;
+		}
+		final Object decoded;
+		try {
+			decoded = ConfigTree.decodeJson(option, value instanceof Enum<?> e ? e.name() : value);
+		} catch (final RuntimeException e) {
+			RetroAPI.LOGGER.warn("Pack default for '{}:{}' is not a valid value: {}", id, dottedPath, value);
+			return false;
+		}
+		final Object encoded = ConfigTree.encodeJson(option, decoded);
+		final boolean recordChanged = !Objects.deepEquals(packDefaults.put(dottedPath, encoded), encoded);
+		final boolean valueChanged = option.applyPackDefault(decoded);
+		if (valueChanged || recordChanged) {
+			save();
+		}
+		return Objects.deepEquals(option.get(), decoded);
+	}
+
 	/** The option at a dotted path, or null. */
 	public ConfigTree.Option option(final String dottedPath) {
 		final String[] parts = dottedPath.split("\\.");
@@ -125,6 +179,7 @@ public final class RetroConfig {
 			try {
 				final Map<String, Object> json = Json.parseObject(Files.readString(file, StandardCharsets.UTF_8));
 				ConfigTree.fromJson(tree, json);
+				readUserSet(json);
 			} catch (final IOException | RuntimeException e) {
 				// A corrupt config must not stop the game booting. Defaults are already in place; the
 				// broken file is kept beside the new one so the user can rescue their settings.
@@ -149,10 +204,48 @@ public final class RetroConfig {
 		onSaved.run();
 		try {
 			Files.createDirectories(file.getParent());
-			Files.writeString(file, Json.write(ConfigTree.toJson(tree)), StandardCharsets.UTF_8);
+			final Map<String, Object> json = ConfigTree.toJson(tree);
+			final List<Object> userSet = new ArrayList<>();
+			ConfigTree.forEachOption(tree, option -> {
+				if (option.isUserSet()) userSet.add(option.path);
+			});
+			json.put(USER_SET_KEY, userSet);
+			if (!packDefaults.isEmpty()) json.put(PACK_KEY, new LinkedHashMap<>(packDefaults));
+			Files.writeString(file, Json.write(json), StandardCharsets.UTF_8);
 		} catch (final IOException e) {
 			RetroAPI.LOGGER.error("Could not write {}", file, e);
 		}
+	}
+
+	/**
+	 * Which loaded options are the player's own. Listed in the file, or - for a file from before the
+	 * list existed, or edited by hand - holding something other than what would have been written
+	 * without the player (the recorded pack default, else the code default).
+	 */
+	private void readUserSet(final Map<String, Object> json) {
+		final List<String> listed = new ArrayList<>();
+		if (json.get(USER_SET_KEY) instanceof List<?> list) {
+			for (final Object entry : list) listed.add(String.valueOf(entry));
+		}
+		if (json.get(PACK_KEY) instanceof Map<?, ?> map) {
+			for (final Map.Entry<?, ?> entry : map.entrySet()) packDefaults.put(String.valueOf(entry.getKey()), entry.getValue());
+		}
+		ConfigTree.forEachOption(tree, option -> {
+			if (listed.contains(option.path)) {
+				option.markUserSet();
+				return;
+			}
+			Object expected = option.defaultValue;
+			if (packDefaults.containsKey(option.path)) {
+				try {
+					expected = ConfigTree.decodeJson(option, packDefaults.get(option.path));
+					option.rememberPackDefault(expected);
+				} catch (final RuntimeException ignored) {
+					// An unreadable record proves nothing either way; compare with the code default.
+				}
+			}
+			if (!Objects.deepEquals(option.get(), expected)) option.markUserSet();
+		});
 	}
 
 	private void backupBrokenConfig() {

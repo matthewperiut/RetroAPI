@@ -69,6 +69,8 @@ public class BlocksUpdatePacketMixin implements BlocksUpdatePacketAccess {
 
 	@Inject(method = "read(Ljava/io/DataInputStream;)V", at = @At("HEAD"), cancellable = true)
 	private void retroapi$read(DataInputStream input, CallbackInfo ci) throws IOException {
+		// A server without RetroAPI wrote the vanilla format: let vanilla read it (see RetroWire).
+		if (!com.periut.retroapi.network.RetroWire.serverExtended()) return;
 		x = input.readInt();
 		z = input.readInt();
 		size = input.readShort() & 0xFFFF;

@@ -59,7 +59,8 @@ public final class RecipeTweaks {
 	 * {@link SmeltingRecipeManager}'s furnace recipes exactly as its constructor built them, so the
 	 * smelting additions can be undone like the crafting side: see {@link #restoreSmelting()}.
 	 */
-	private static Map<Integer, ItemStack> pristineSmelting;
+	// Raw keys and values: StationAPI swaps the furnace map's Integer keys for its own key type.
+	private static Map<Object, Object> pristineSmelting;
 
 	private static CraftingRecipeManager manager;
 
@@ -67,7 +68,7 @@ public final class RecipeTweaks {
 	private static final Set<CraftingRecipe> OURS = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	/** Furnace outputs the last {@link #apply()} added, by identity. */
-	private static final Set<ItemStack> OUR_SMELTING = Collections.newSetFromMap(new IdentityHashMap<>());
+	private static final Set<Object> OUR_SMELTING = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	/** Called once, from the recipe manager's constructor. */
 	public static void install(CraftingRecipeManager recipeManager) {
@@ -80,7 +81,7 @@ public final class RecipeTweaks {
 			if (output != null) PRISTINE_OUTPUTS.put(recipe, output.count);
 		}
 		// Taken before apply() below can add anything, and before any mod registers: the vanilla state.
-		pristineSmelting = new HashMap<>(SmeltingRecipeManager.getInstance().getRecipes());
+		pristineSmelting = new HashMap<>(smeltingMap());
 		OURS.addAll(pristineRecipes);
 		apply();
 	}
@@ -106,8 +107,8 @@ public final class RecipeTweaks {
 			if (output != null && count != null) output.count = count;
 		}
 		restoreSmelting();
-		Set<ItemStack> smeltingBefore = Collections.newSetFromMap(new IdentityHashMap<>());
-		smeltingBefore.addAll(SmeltingRecipeManager.getInstance().getRecipes().values());
+		Set<Object> smeltingBefore = Collections.newSetFromMap(new IdentityHashMap<>());
+		smeltingBefore.addAll(smeltingMap().values());
 
 		// Companion fix for Config.EQUIPMENT.bowsHaveDurability, not gated behind enableRecipes below:
 		// once bows can wear, a worn bow must still craft a dispenser, whether or not the discretionary
@@ -131,7 +132,7 @@ public final class RecipeTweaks {
 
 		OURS.clear();
 		OURS.addAll(recipes);
-		for (ItemStack output : SmeltingRecipeManager.getInstance().getRecipes().values()) {
+		for (Object output : smeltingMap().values()) {
 			if (!smeltingBefore.contains(output)) OUR_SMELTING.add(output);
 		}
 		if (!foreign.isEmpty()) {
@@ -140,6 +141,8 @@ public final class RecipeTweaks {
 			// StationAPI, which owns the ordering).
 			RetroRecipes.sortCraftingRecipes();
 		}
+		// The list was rebuilt from vanilla's recipes: drop again whatever mods removed through RetroRecipes.
+		RetroRecipes.applyRemovals();
 	}
 
 	// ---------------------------------------------------------------- equipment
@@ -335,11 +338,11 @@ public final class RecipeTweaks {
 	 * mods added, so turning an ore option (or the whole recipes toggle) off removes its smelting recipe.
 	 */
 	private static void restoreSmelting() {
-		Map<Integer, ItemStack> recipes = SmeltingRecipeManager.getInstance().getRecipes();
+		Map<Object, Object> recipes = smeltingMap();
 		// Keep what another mod registered: an output that is neither vanilla's for that input nor ours.
-		Map<Integer, ItemStack> foreign = new HashMap<>();
-		for (Map.Entry<Integer, ItemStack> entry : recipes.entrySet()) {
-			ItemStack output = entry.getValue();
+		Map<Object, Object> foreign = new HashMap<>();
+		for (Map.Entry<Object, Object> entry : recipes.entrySet()) {
+			Object output = entry.getValue();
 			if (output != pristineSmelting.get(entry.getKey()) && !OUR_SMELTING.contains(output)) {
 				foreign.put(entry.getKey(), output);
 			}
@@ -348,6 +351,11 @@ public final class RecipeTweaks {
 		recipes.clear();
 		recipes.putAll(pristineSmelting);
 		recipes.putAll(foreign);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<Object, Object> smeltingMap() {
+		return (Map<Object, Object>) (Map<?, ?>) SmeltingRecipeManager.getInstance().getRecipes();
 	}
 
 	private static void smelting() {

@@ -5,7 +5,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.options.ModOptions;
+import com.periut.retrotweaks.feature.profiler.Bench;
+import com.periut.retrotweaks.feature.profiler.FrameProfiler;
 import com.periut.retrotweaks.feature.threading.ChunkLoadAhead;
+import com.periut.retrotweaks.feature.threading.TickParts;
+import net.minecraft.entity.player.ClientPlayerEntity;
 import com.periut.retrotweaks.feature.threading.LightQueue;
 import com.periut.retrotweaks.feature.threading.LightThread;
 
@@ -32,6 +36,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * been shown, so its cost lands in the next one. Entities, block entities and particles are interpolated
  * between ticks and so stay together, in the frame the tick falls on. The order the game sees is
  * unchanged, world then entities then world: only where a frame is drawn between them moves.
+ * {@code World.tick} is itself paid in two frames, its per-chunk random ticks last (see
+ * {@link TickParts}), and "Chunk Load-Ahead" takes one chunk in each frame that owes neither. On a
+ * 240 Hz display a frame is 4 ms, less than a whole tick costs, so the pieces have to be that small.
  *
  * <p><b>Max Ticks Per Frame.</b> After a long frame vanilla runs up to ten ticks in the next one, which
  * turns one stutter into two. Capping that lets the game run slow for a moment instead.
@@ -44,6 +51,7 @@ public class MinecraftLightWindowMixin {
 
 	@Shadow public World world;
 	@Shadow public GameOptions options;
+	@Shadow public ClientPlayerEntity player;
 
 	/** The world whose {@code tick} is owed. Cleared before it runs; dropped if the world changed. */
 	@Unique private World retrotweaks$owedTick;
@@ -51,14 +59,36 @@ public class MinecraftLightWindowMixin {
 	@WrapOperation(method = "run", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;update()V", remap = false))
 	private void retrotweaks$lightWhileSwapping(Operation<Void> original) {
 		boolean lent = Config.SYSTEM.threadedLighting && this.world != null && LightThread.lend((LightQueue) this.world);
+		FrameProfiler.begin(FrameProfiler.Section.SWAP);
 		try {
 			original.call();
 		} finally {
 			if (lent) {
 				LightThread.reclaim();
 			}
+			FrameProfiler.end(FrameProfiler.Section.SWAP);
 		}
-		this.retrotweaks$payOwedTick();
+		FrameProfiler.frame();
+		this.retrotweaks$nextFramePart();
+	}
+
+	/**
+	 * One piece of owed work per frame, in the order the game expects it: the world tick, then its chunk
+	 * ticks, and in a frame that owes neither, one chunk of load-ahead.
+	 */
+	@Unique
+	private void retrotweaks$nextFramePart() {
+		World world = this.world;
+		LightThread.tickFrame = true;
+		if (this.retrotweaks$owedTick != null) {
+			this.retrotweaks$payOwedTick(true);
+		} else if (world == null || !((TickParts) world).retrotweaks$payChunkTicks()) {
+			LightThread.tickFrame = false;
+			if (world != null && !world.isRemote && Config.SYSTEM.chunkLoadAhead && this.player != null
+					&& world.getChunkSource() instanceof TickParts.LoadAhead loadAhead) {
+				loadAhead.retrotweaks$loadAheadFrame();
+			}
+		}
 	}
 
 	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;tick()V"))
@@ -73,18 +103,31 @@ public class MinecraftLightWindowMixin {
 	/** A second tick in the same frame, or anything else that reaches here first, finds the world caught up. */
 	@Inject(method = "tick", at = @At("HEAD"))
 	private void retrotweaks$catchUpBeforeTick(CallbackInfo ci) {
-		this.retrotweaks$payOwedTick();
+		FrameProfiler.enabled = Config.SYSTEM.hitchLog || Bench.ACTIVE;
+		if (Bench.ACTIVE) {
+			Bench.tick((Minecraft) (Object) this);
+		}
+		this.retrotweaks$payOwedTick(false);
+		if (this.world != null) {
+			((TickParts) this.world).retrotweaks$payChunkTicks();
+		}
+		LightThread.tickFrame = true;
 		ChunkLoadAhead.viewChunks = ModOptions.enabled(ModOptions.renderDistanceOption)
 			? ModOptions.renderDistanceChunks() : (256 >> this.options.viewDistance) / 16;
 	}
 
 	@Unique
-	private void retrotweaks$payOwedTick() {
+	private void retrotweaks$payOwedTick(boolean split) {
 		World owed = this.retrotweaks$owedTick;
 		if (owed != null) {
 			this.retrotweaks$owedTick = null;
 			if (owed == this.world) {
-				owed.tick();
+				((TickParts) owed).retrotweaks$splitTick(split);
+				try {
+					owed.tick();
+				} finally {
+					((TickParts) owed).retrotweaks$splitTick(false);
+				}
 			}
 		}
 	}

@@ -44,6 +44,28 @@ public final class RetroScreenOverlays {
         return false;
     }
 
+    /**
+     * Whether a text box on {@code screen} has the keyboard: RetroAPI's creative search box or a
+     * registered overlay's box. Mods that poll keys while a screen is open (keybinds, inventory
+     * shortcuts) should do nothing while this is true, so typing never triggers them.
+     */
+    public static boolean isTyping(final Screen screen) {
+        if (screen instanceof RetroCreativeScreen creative && creative.isSearchFocused()) {
+            return true;
+        }
+        return screen != null && hasTextFocus(screen);
+    }
+
+    /** Whether an overlay used a key aimed at the item under the pointer. See {@link RetroScreenOverlay#hoverKeyPressed}. */
+    public static boolean hoverKeyPressed(final Screen screen, final char typed, final int keyCode) {
+        for (final RetroScreenOverlay overlay : OVERLAYS) {
+            if (overlay.hoverKeyPressed(screen, typed, keyCode)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void releaseTextFocus(final Screen screen) {
         for (final RetroScreenOverlay overlay : OVERLAYS) {
             overlay.releaseTextFocus(screen);

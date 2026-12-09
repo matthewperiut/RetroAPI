@@ -7,8 +7,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.periut.retroapi.registry.ContentKeyedMap;
 
 /**
  * Stack -> {@link FluidItem} lookup (the bucket-handler registry) and the {@code retroapi:fluid}
@@ -21,7 +20,8 @@ public final class FluidItems {
 	public static final RetroComponentType<NbtCompound> COMPONENT = RetroComponents.registerSupplied(
 		NamespacedIdentifiers.from("retroapi", "fluid"), NbtCompound::new, RetroComponentType.NBT);
 
-	private static final Map<Integer, FluidItem> ADAPTERS = new HashMap<>();
+	// Keyed by the Item behind the id, so a handler follows its item when a world remaps it.
+	private static final ContentKeyedMap<FluidItem> ADAPTERS = ContentKeyedMap.items();
 	private static boolean bootstrapped;
 
 	private FluidItems() {

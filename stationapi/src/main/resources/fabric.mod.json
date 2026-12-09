@@ -12,6 +12,7 @@
 			"com.periut.retroapi.stationapi.StationAPIRegistryForwarder"
 		],
 		"stationapi:event_bus_client": [
+			"com.periut.retroapi.stationapi.StationAPIClientRegistryForwarder",
 			"com.periut.retroapi.stationapi.SprintKeybindListener"
 		]
 	},

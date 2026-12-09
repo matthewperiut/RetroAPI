@@ -116,7 +116,12 @@ public final class ChunkLoadAhead {
 	}
 
 	/** Chunks to the nearest player, or a huge number when there is none. */
-	private static int distance(World world, int x, int z) {
+	/** Chunks farther than this from every player are fair game for "Unload Far Chunks". */
+	public static int unloadDistance() {
+		return Math.max(9, viewChunks) + MARGIN + SLACK;
+	}
+
+	public static int distance(World world, int x, int z) {
 		int nearest = Integer.MAX_VALUE;
 		for (Object entry : world.players) {
 			PlayerEntity player = (PlayerEntity) entry;

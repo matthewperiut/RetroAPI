@@ -1,15 +1,11 @@
 package com.periut.retroapi.stationapi;
 
-import com.periut.retroapi.entity.client.RetroEntityRenderers;
-import com.periut.retroapi.register.block.RetroTextures;
 import com.periut.retroapi.storage.RetroBlockData;
 import com.periut.retroapi.tag.RetroMining;
 import net.mine_diver.unsafeevents.listener.EventListener;
 import net.minecraft.block.Block;
 import com.periut.retroapi.dimension.DimensionRegistration;
 import com.periut.retroapi.dimension.RetroDimensionRegistry;
-import net.modificationstation.stationapi.api.client.event.render.entity.EntityRendererRegisterEvent;
-import net.modificationstation.stationapi.api.client.event.texture.TextureRegisterEvent;
 import net.modificationstation.stationapi.api.event.registry.DimensionRegistryEvent;
 import net.modificationstation.stationapi.api.event.world.BlockSetEvent;
 import net.modificationstation.stationapi.api.registry.DimensionContainer;
@@ -25,8 +21,10 @@ import org.apache.logging.log4j.Logger;
 import com.periut.retroapi.achievement.event.AchievementRegistrationCallback;
 
 /**
- * StationAPI event bus entrypoint - handles texture registration and block tool/harvest overrides.
- * Only loaded when StationAPI is present.
+ * StationAPI event bus entrypoint - handles block tool/harvest overrides, achievements and dimensions.
+ * Only loaded when StationAPI is present. Runs on both sides, so it must not name client classes: a client
+ * event type in a listener's signature is resolved when the bus scans this class, and a dedicated server
+ * then dies in preLaunch. The client listeners are in {@link StationAPIClientRegistryForwarder}.
  */
 @Entrypoint(eventBus = @EventBusPolicy(registerInstance = true))
 public class StationAPIRegistryForwarder {
@@ -56,12 +54,6 @@ public class StationAPIRegistryForwarder {
 		if (achievementsForwarded) return;
 		achievementsForwarded = true;
 		AchievementRegistrationCallback.fire();
-	}
-
-	@EventListener
-	public void registerTextures(TextureRegisterEvent event) {
-		LOGGER.debug("Resolving RetroAPI textures with StationAPI atlas system");
-		RetroTextures.resolveStationAPITextures();
 	}
 
 	/**
@@ -114,18 +106,6 @@ public class StationAPIRegistryForwarder {
 		Block block = event.blockState.getBlock();
 		PlayerStrengthOnBlockEvent.ResultProvider inner = event.resultProvider;
 		event.resultProvider = () -> RetroMining.breakingSpeed(event.player, block, inner.getAsFloat());
-	}
-
-	/**
-	 * Bridges RetroAPI's modded entity renderers into StationAPI's renderer registration. RetroAPI's own
-	 * EntityRenderDispatcher @Redirect is disabled under StationAPI (two configs must not both rewrite the
-	 * dispatcher ctor), so renderers registered flat via RetroEntityRenderers are forwarded into the
-	 * dispatcher map through StationAPI's EntityRendererRegisterEvent - exactly one renderer redirect stays
-	 * live (StationAPI's). Client-only event; never fires on a dedicated server.
-	 */
-	@EventListener
-	public void registerEntityRenderers(EntityRendererRegisterEvent event) {
-		RetroEntityRenderers.forEach(event::register);
 	}
 
 }

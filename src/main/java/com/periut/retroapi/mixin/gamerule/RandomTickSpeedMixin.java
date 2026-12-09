@@ -3,6 +3,10 @@ package com.periut.retroapi.mixin.gamerule;
 import com.periut.retroapi.gamerule.RetroGameRules;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Constant;
 
@@ -21,9 +25,17 @@ public class RandomTickSpeedMixin {
 	private static final int VANILLA_TICKS_PER_CHUNK = 80;
 	private static final int VANILLA_SPEED = 3;
 
+	/** Read once per pass: the constant below is asked for once per chunk, and the rule is parsed from text. */
+	@Unique private int retroapi$speed = VANILLA_SPEED;
+
+	@Inject(method = "manageChunkUpdatesAndEvents", at = @At("HEAD"))
+	private void retroapi$readRandomTickSpeed(CallbackInfo ci) {
+		this.retroapi$speed = RetroGameRules.getInt(RetroGameRules.RANDOM_TICK_SPEED);
+	}
+
 	@ModifyConstant(method = "manageChunkUpdatesAndEvents", constant = @Constant(intValue = VANILLA_TICKS_PER_CHUNK))
 	private int retroapi$randomTickSpeed(int original) {
-		int speed = RetroGameRules.getInt(RetroGameRules.RANDOM_TICK_SPEED);
+		int speed = this.retroapi$speed;
 		if (speed == VANILLA_SPEED) {
 			return original;
 		}

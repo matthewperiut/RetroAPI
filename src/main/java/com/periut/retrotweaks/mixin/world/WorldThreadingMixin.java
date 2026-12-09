@@ -7,6 +7,7 @@ import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.threading.ChunkPregen;
 import com.periut.retrotweaks.feature.threading.LightQueue;
 import com.periut.retrotweaks.feature.threading.LightThread;
+import com.periut.retrotweaks.feature.threading.TickParts;
 
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.LightType;
@@ -19,6 +20,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -42,7 +45,7 @@ import java.util.Set;
  * {@code Chunk.populateHeightMap} asks for are redone by {@link ChunkPregen#take} on the main thread.
  */
 @Mixin(World.class)
-public abstract class WorldThreadingMixin implements LightQueue {
+public abstract class WorldThreadingMixin implements LightQueue, TickParts {
 
 	/**
 	 * Past this many queued updates the main thread ignores its budget. Vanilla throws the whole queue
@@ -82,7 +85,38 @@ public abstract class WorldThreadingMixin implements LightQueue {
 	@Inject(method = "doLightingUpdates", at = @At("HEAD"), cancellable = true)
 	private void retrotweaks$budgetLighting(CallbackInfoReturnable<Boolean> cir) {
 		if (Config.SYSTEM.threadedLighting) {
-			cir.setReturnValue(this.retrotweaks$drainLight(System.nanoTime() + Config.SYSTEM.lightingBudget * 1_000_000L, false));
+			long budget = LightThread.tickFrame ? 0 : Config.SYSTEM.lightingBudget * 1_000_000L;
+			cir.setReturnValue(this.retrotweaks$drainLight(System.nanoTime() + budget, false));
+		}
+	}
+
+	@Unique private boolean retrotweaks$splitTick;
+	@Unique private boolean retrotweaks$chunkTicksOwed;
+
+	@Shadow protected abstract void manageChunkUpdatesAndEvents();
+
+	@Override
+	public void retrotweaks$splitTick(boolean on) {
+		this.retrotweaks$splitTick = on;
+	}
+
+	@Override
+	public boolean retrotweaks$payChunkTicks() {
+		if (!this.retrotweaks$chunkTicksOwed) {
+			return false;
+		}
+		this.retrotweaks$chunkTicksOwed = false;
+		this.manageChunkUpdatesAndEvents();
+		return true;
+	}
+
+	/** See {@link TickParts}. It is the last call in {@code tick}, so owing it reorders nothing. */
+	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;manageChunkUpdatesAndEvents()V"))
+	private void retrotweaks$oweChunkTicks(World world, Operation<Void> original) {
+		if (this.retrotweaks$splitTick) {
+			this.retrotweaks$chunkTicksOwed = true;
+		} else {
+			original.call(world);
 		}
 	}
 
@@ -131,5 +165,19 @@ public abstract class WorldThreadingMixin implements LightQueue {
 		if (Thread.currentThread() instanceof ChunkPregen.GenThread) {
 			ci.cancel();
 		}
+	}
+
+	@Shadow private java.util.TreeSet<net.minecraft.world.BlockEvent> scheduledUpdates;
+
+	/**
+	 * Vanilla runs at most 1000 scheduled block ticks a game tick. Every generated chunk queues about
+	 * three hundred (its gravel veins, sand, water), so loading chunks faster than three a tick, which a
+	 * creative flight does, grows the queue without end: millions of entries, hundreds of megabytes,
+	 * and water that waits minutes to flow. The cap now rises with the backlog. Ordinary play never
+	 * has one, and keeps vanilla's number.
+	 */
+	@ModifyConstant(method = "processScheduledTicks", constant = @Constant(intValue = 1000))
+	private int retrotweaks$drainBacklog(int cap) {
+		return Math.max(cap, this.scheduledUpdates.size() / 32);
 	}
 }

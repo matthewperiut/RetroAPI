@@ -39,9 +39,10 @@ public final class RetroGuis {
 		if (player.world.isRemote) {
 			return;
 		}
-		// Env-neutral side dispatch: avoid loading ServerPlayerEntity in a client-only environment.
-		boolean dedicated = player.getClass().getName().endsWith("ServerPlayerEntity");
-		GuiOpener opener = dedicated ? serverOpener : clientOpener;
+		// Env-neutral side dispatch: the server opener is only installed by the dedicated server's
+		// entrypoint, the client opener only by the client's. (Not a class-name check: in production
+		// ServerPlayerEntity is an intermediary name like C_77418302, so that failed on every real server.)
+		GuiOpener opener = serverOpener != null ? serverOpener : clientOpener;
 		if (opener != null) {
 			opener.open(player, id, inventory, container);
 		}

@@ -270,7 +270,14 @@ public class RetroTextures {
 
 	// --- which atlas a block's flat icon comes from ---------------------------------------------
 
-	private static final Set<Integer> itemAtlasSprites = new HashSet<>();
+	// Keyed by the Item, not its id: ids move when a world's id map or a server's table remaps them,
+	// and a numeric key would then flag whatever item moved onto the old id (wrong atlas, wrong icon).
+	private static final Set<Item> itemAtlasSprites = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+	private static boolean ownSprite(int itemId) {
+		Item item = itemId >= 0 && itemId < Item.ITEMS.length ? Item.ITEMS[itemId] : null;
+		return item != null && itemAtlasSprites.contains(item);
+	}
 
 	/**
 	 * Gives a BLOCK's item a flat icon drawn from the item atlas, and registers it there.
@@ -288,7 +295,7 @@ public class RetroTextures {
 			return;
 		}
 		item.setTextureId(texture.id);
-		itemAtlasSprites.add(item.id);
+		itemAtlasSprites.add(item);
 		trackItem(item, texture);
 	}
 
@@ -299,7 +306,7 @@ public class RetroTextures {
 	 * <p>Read by the renderers on every icon drawn, so it is a set lookup and not a scan.
 	 */
 	public static boolean drawsFromTerrainAtlas(int itemId) {
-		return RetroAPI.isBlock(itemId) && !itemAtlasSprites.contains(itemId);
+		return RetroAPI.isBlock(itemId) && !ownSprite(itemId);
 	}
 
 	/**
@@ -307,7 +314,7 @@ public class RetroTextures {
 	 * left to report it rather than being pointed back at its block's sprite.
 	 */
 	public static boolean hasOwnItemSprite(int itemId) {
-		return itemAtlasSprites.contains(itemId);
+		return ownSprite(itemId);
 	}
 
 	/**
@@ -317,7 +324,8 @@ public class RetroTextures {
 	public static void resolveStationAPITextures() {
 		// Register terrain textures and update ids
 		for (RetroTexture tex : terrainTextures) {
-			tex.id = StationBridges.get().addTerrainTexture(tex.getIdentifier().namespace(), tex.getIdentifier().identifier());
+			// At the slot handed out at registration: ids mods copied into ints back then stay right.
+			tex.id = StationBridges.get().addTerrainTexture(tex.getIdentifier().namespace(), tex.getIdentifier().identifier(), tex.registeredId);
 		}
 		// Update tracked block sprites
 		for (BlockEntry entry : trackedBlocks) {
@@ -326,7 +334,7 @@ public class RetroTextures {
 
 		// Register item textures and update ids
 		for (RetroTexture tex : itemTextures) {
-			tex.id = StationBridges.get().addItemTexture(tex.getIdentifier().namespace(), tex.getIdentifier().identifier());
+			tex.id = StationBridges.get().addItemTexture(tex.getIdentifier().namespace(), tex.getIdentifier().identifier(), tex.registeredId);
 		}
 		// Use setTexture for tracked items (handles StationAPI renderer internals)
 		for (ItemEntry entry : trackedItems) {

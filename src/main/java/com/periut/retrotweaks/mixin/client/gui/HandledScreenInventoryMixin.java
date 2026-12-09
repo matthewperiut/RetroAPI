@@ -6,6 +6,7 @@ package com.periut.retrotweaks.mixin.client.gui;
 
 import com.periut.retroapi.gamemode.screen.CreativeScreenHandler;
 import com.periut.retrotweaks.config.Config;
+import com.periut.retrotweaks.feature.inventory.ModernClicks;
 import com.periut.retrotweaks.feature.inventory.PriorityShiftClick;
 import com.periut.retrotweaks.feature.inventory.SlotHelper;
 import com.periut.retrotweaks.feature.inventory.WheelTweak;
@@ -58,8 +59,6 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 	@Shadow
 	protected abstract boolean isPointOverSlot(Slot slot, int x, int Y);
-
-	@Unique long currentTime;
 
 	@Unique private Slot slot;
 
@@ -126,9 +125,32 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		this.minecraft.interactionManager.clickSlot(this.handler.syncId, slotId, button, shift, this.minecraft.player);
 	}
 
+	/** Modern's double-click state: the last press's slot, time and button ({@code InventoryMenuScreen}). */
+	@Unique private Slot retrotweaks$lastPressSlot;
+	@Unique private long retrotweaks$lastPressTime;
+	@Unique private int retrotweaks$lastPressButton = -1;
+	/** Modern's {@code shiftClickedItem}: what the last shift-click landed on, the shift + double-click template. */
+	@Unique private ItemStack retrotweaks$shiftClickedItem;
+	/** True for this press when it completes a double-click. */
+	@Unique private boolean retrotweaks$doubleClicking;
+
+	@Unique private static boolean retrotweaks$ctrlDown() {
+		return Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL);
+	}
+
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	protected void retrotweaks$mouseClicked(int mouseX, int mouseY, int button, CallbackInfo ci) {
 		Slot clickedSlot = this.getSlotAt(mouseX, mouseY);
+
+		long now = System.currentTimeMillis();
+		retrotweaks$doubleClicking = clickedSlot != null
+			&& clickedSlot == retrotweaks$lastPressSlot
+			&& button == retrotweaks$lastPressButton
+			&& now - retrotweaks$lastPressTime < ModernClicks.DOUBLE_CLICK_MS;
+		retrotweaks$lastPressSlot = clickedSlot;
+		retrotweaks$lastPressTime = now;
+		retrotweaks$lastPressButton = button;
+
 		if (retrotweaks$creativeOwns(clickedSlot)) return;
 		retrotweaks$beginLeftClickDragMouseTweaks(button, clickedSlot);
 
@@ -146,6 +168,8 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			if (Config.INVENTORY.crafting.rightClickCrafting && retrotweaks$handleRightClickCrafting(mouseX, mouseY, button, clickedSlot)) return true;
 			if (Config.INVENTORY.crafting.shiftClickCrafting && retrotweaks$handleShiftClickCrafting(mouseX, mouseY, button, clickedSlot)) return true;
 		}
+
+		if (button == 0 && retrotweaks$handleDoubleClick(clickedSlot)) return true;
 
 		if (minecraft.currentScreen instanceof InventoryScreen) {
 			if (Config.INVENTORY.modern.shiftClickIntoArmorSlots && retrotweaks$handleShiftClickIntoArmorSlots(button, clickedSlot)) return true;
@@ -168,20 +192,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 		ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
 		if (cursorStack != null) {
-			/** - Double-click collect: second click (stack now on the cursor) within 5 ticks of the first */
-			if (Config.INVENTORY.modern.doubleClickCollect
-					&& null != clickedSlot && !clickedSlot.hasStack()
-					&& 5 > (minecraft.world.getTime() - currentTime)) {
-				retrotweaks$handleDoubleClickEmptyCursor(clickedSlot);
-				return true;
-			}
-
 			return Config.INVENTORY.drag.leftClickDrag && retrotweaks$handleLeftClickWithItem(cursorStack, clickedSlot, isClientOnServer);
-		}
-
-		/** - Double-click collect: remember when the first click landed */
-		if (Config.INVENTORY.modern.doubleClickCollect && null != clickedSlot && clickedSlot.hasStack()) {
-			currentTime = minecraft.world.getTime();
 		}
 
 		/** - Glass Inventory Tweaks' priority-routed [Shift-Click] */
@@ -330,38 +341,57 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		}
 	}
 
-	/** Double-click collect: gather matching stacks from every slot onto the cursor until it is full. */
-	@Unique private void retrotweaks$handleDoubleClickEmptyCursor(Slot clickedSlot) {
-		List<?> slots = ((HandledScreen) minecraft.currentScreen).handler.slots;
-		ItemStack slotStack = minecraft.player.inventory.getCursorStack();
+	/**
+	 * Modern's double-click tricks ({@code InventoryMenuScreen.mouseReleased}, 1.12.2), as plain Beta
+	 * clicks through {@link ModernClicks}. Also records the shift-click template on a first press.
+	 *
+	 * <ul>
+	 *   <li>double-click (stack on the cursor, back over its now-empty slot): collect matching stacks;
+	 *   <li>shift + double-click (stack on the cursor, over a stack): every stack of the kind the first
+	 *       shift-click hit, in that slot's inventory, is shift-clicked to the other side.
+	 * </ul>
+	 * Like modern, the double-click only arms while a stack is held - a first click that leaves the
+	 * cursor empty (modern zeroes {@code lastButtonClickTime} on release) does not count - so quickly
+	 * shift-clicking one slot twice is still two ordinary shift-clicks. Ctrl is left alone: Ctrl(+Shift)
+	 * clicks belong to Inventory Tweaks' shortcuts and NEI.
+	 */
+	@Unique private boolean retrotweaks$handleDoubleClick(Slot clickedSlot) {
+		if (clickedSlot == null || retrotweaks$ctrlDown()) return false;
+		boolean shift = retrotweaks$shiftDown();
+		boolean held = minecraft.player.inventory.getCursorStack() != null;
 
-		for (int slotIndex = 0; slotIndex < slots.size(); slotIndex++) {
-			Slot candidate = (Slot) slots.get(slotIndex);
-
-			if (SlotHelper.isItemInSlot(slotStack, candidate)) {
-				retrotweaks$click(candidate.id, 0, false);
-				retrotweaks$click(candidate.id, 0, false);
-
-				ItemStack itemStack = candidate.getStack();
-				if (  null != itemStack
-				   && itemStack.getItem().getMaxCount() == itemStack.count
-				) {
-					retrotweaks$click(clickedSlot.id, 0, false);
-					retrotweaks$click(candidate.id, 0, false);
-					retrotweaks$click(clickedSlot.id, 0, false);
-					retrotweaks$click(candidate.id, 0, false);
-					retrotweaks$click(clickedSlot.id, 0, false);
-
-					break;
-				}
+		if (retrotweaks$doubleClicking && held && ModernClicks.isOrdinarySlot(clickedSlot)) {
+			retrotweaks$doubleClicking = false;
+			retrotweaks$lastPressTime = 0L;
+			if (shift && Config.INVENTORY.modern.shiftDoubleClickMoveAll
+					&& retrotweaks$shiftClickedItem != null
+					&& !(handler instanceof CreativeScreenHandler)) {
+				ItemStack template = retrotweaks$shiftClickedItem;
+				ModernClicks.moveAllOfKind(handler, clickedSlot, template, target -> retrotweaks$shiftClickOne(target));
+				retrotweaks$resetLeftClickDragVariables();
+				return true;
 			}
-
-			ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
-			if (  null != cursorStack
-			   && cursorStack.getItem().getMaxCount() == cursorStack.count
-			) {
-				break;
+			if (!shift && Config.INVENTORY.modern.doubleClickCollect && !clickedSlot.hasStack()) {
+				ModernClicks.collectToCursor(handler, clickedSlot);
+				retrotweaks$resetLeftClickDragVariables();
+				return true;
 			}
+		}
+
+		if (shift) {
+			retrotweaks$shiftClickedItem = clickedSlot.hasStack() ? clickedSlot.getStack().copy() : null;
+		}
+		return false;
+	}
+
+	/** One shift-click of a shift + double-click, routed like a normal shift-click on that slot. */
+	@Unique private void retrotweaks$shiftClickOne(Slot target) {
+		if (minecraft.player.inventory.getCursorStack() == null
+				&& Config.INVENTORY.modern.prioritySlotShiftClick
+				&& retrotweaks$isPriorityShiftClickEligible(target)) {
+			PriorityShiftClick.shiftClick(target, handler);
+		} else {
+			retrotweaks$click(target.id, 0, true);
 		}
 	}
 
@@ -391,7 +421,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	@Inject(method = "mouseReleased", at = @At("RETURN"), cancellable = true)
 	private void retrotweaks$mouseReleasedOrSlotChanged(int mouseX, int mouseY, int button, CallbackInfo ci) {
 		slot = this.getSlotAt(mouseX, mouseY);
-		// Must come before Mouse.getDWheel() (which would eat the creative item list's scroll) and
+		// Must come before the wheel is read (the creative item list owns its own scroll) and
 		// before any drag step (a drag sweeping over picker slots must not click them).
 		if (slot == null || retrotweaks$creativeOwns(slot)) return;
 
@@ -402,7 +432,11 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			&& (Config.INVENTORY.scroll.enableScrollWheelTweaks || Config.INVENTORY.scroll.priorityRoutedScroll);
 
 		if (Config.INVENTORY.scroll.inventoryTransferScroll || localScrollAvailable) {
-			int currentWheelDegrees = Mouse.getDWheel();
+			/** - The wheel of THIS mouse event only. {@code Mouse.getDWheel()} is everything scrolled since
+			 *    it was last read, and nothing reads it in game, so it held the hotbar scrolling done
+			 *    since the last inventory screen: the first mouse move after opening the inventory
+			 *    spent it on the hovered slot, and the wheel tweak pushed items into the 2x2 grid. */
+			int currentWheelDegrees = Mouse.getEventDWheel();
 			if ((0 != currentWheelDegrees)
 					&& (isLeftClickDragStarted == false)
 					&& (isRightClickDragStarted == false)
@@ -1015,16 +1049,33 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 		if (Config.INVENTORY.modern.numberKeyHotbarSwap) {
 			if (keyCode >= Keyboard.KEY_1 && keyCode <= Keyboard.KEY_9) {
-				if (  (null != this.handler.slots)
-				   && (10 <= this.handler.slots.size())
-				) {
+				// The hotbar slot by what it holds, not by position: mods append slots after the
+				// hotbar (Simple Backpack's), so "the last nine" is not always the hotbar.
+				int hotbar = retrotweaks$hotbarSlotId(keyCode - Keyboard.KEY_1);
+				if (hotbar >= 0 && hotbar != slot.id) {
 					if (this.minecraft.player.inventory.getCursorStack() == null) {
 						retrotweaks$click(slot.id, 0, false);
 					}
-					retrotweaks$click((this.handler.slots.size() - 10) + keyCode - 1, 0, false);
+					retrotweaks$click(hotbar, 0, false);
 					retrotweaks$click(slot.id, 0, false);
 				}
 			}
 		}
+	}
+
+	/** The id of the screen slot showing hotbar slot {@code n} of the player's inventory, or -1. */
+	@Unique
+	private int retrotweaks$hotbarSlotId(int n) {
+		if (this.handler.slots == null) {
+			return -1;
+		}
+		for (Object o : this.handler.slots) {
+			net.minecraft.screen.slot.Slot s = (net.minecraft.screen.slot.Slot) o;
+			com.periut.retrotweaks.mixin.screen.SlotAccessor a = (com.periut.retrotweaks.mixin.screen.SlotAccessor) s;
+			if (a.retrotweaks$getInventory() == this.minecraft.player.inventory && a.retrotweaks$getIndex() == n) {
+				return s.id;
+			}
+		}
+		return -1;
 	}
 }

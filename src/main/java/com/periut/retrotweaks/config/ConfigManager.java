@@ -64,6 +64,7 @@ public final class ConfigManager {
 		// because the bridge hands the player's value on to it. See ConfigTree.install.
 		ConfigTree.install(UniTweaksBridge::isDelegated);
 
+		migrateRenamedKeys();
 		config = RetroConfigs.register(RetroTweaks.MOD_ID, "RetroTweaks", Config.ROOT)
 			// Hung off the save (not screen close) so a toggle takes effect the moment it is clicked.
 			.onSaved(() -> {
@@ -73,9 +74,49 @@ public final class ConfigManager {
 				UniTweaksBridge.push(ConfigManager.tree());
 			});
 
+		// Pack defaults another mod set before this ran (see RetroTweaksConfig).
+		RetroTweaksConfig.applyPending();
+
 		// Registration already saved the file, but before the hook was attached; save once more so the
 		// recipes and stack sizes are built from the values just loaded.
 		config.save();
+	}
+
+	/**
+	 * Options whose key changed, old to new, as {section, old, new}. The file is rewritten on every
+	 * load with only current keys, so the old value is moved over before the tree reads it.
+	 */
+	private static final String[][] RENAMED = {
+		{"mobs", "noWaterDarkening", "improveEntityWaterDarkening"},
+	};
+
+	@SuppressWarnings("unchecked")
+	private static void migrateRenamedKeys() {
+		java.nio.file.Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(RetroTweaks.MOD_ID + ".json");
+		if (!java.nio.file.Files.exists(file)) return;
+		try {
+			java.util.Map<String, Object> json = com.periut.retroapi.util.Json.parseObject(
+				java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8));
+			boolean changed = false;
+			for (String[] rename : RENAMED) {
+				if (!(json.get(rename[0]) instanceof java.util.Map<?, ?> raw)) continue;
+				java.util.Map<String, Object> section = (java.util.Map<String, Object>) raw;
+				if (!section.containsKey(rename[1])) continue;
+				Object value = section.remove(rename[1]);
+				if (!section.containsKey(rename[2])) section.put(rename[2], value);
+				if (json.get("_userSet") instanceof java.util.List<?> list) {
+					java.util.List<Object> userSet = (java.util.List<Object>) list;
+					int i = userSet.indexOf(rename[0] + "." + rename[1]);
+					if (i >= 0) userSet.set(i, rename[0] + "." + rename[2]);
+				}
+				changed = true;
+			}
+			if (changed) {
+				java.nio.file.Files.writeString(file, com.periut.retroapi.util.Json.write(json), java.nio.charset.StandardCharsets.UTF_8);
+			}
+		} catch (Exception e) {
+			RetroTweaks.LOGGER.warn("Could not migrate renamed RetroTweaks options", e);
+		}
 	}
 
 	public static void save() {

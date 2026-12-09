@@ -1,5 +1,7 @@
 package com.periut.retroapi.entity;
 
+import com.periut.retroapi.registry.RetroRegistry;
+
 import com.periut.retroapi.entity.spawn.RetroEntitySpawnData;
 import com.periut.retroapi.entity.spawn.RetroHasOwner;
 import com.periut.retroapi.entity.spawn.RetroMobSpawnData;
@@ -47,12 +49,13 @@ public final class EntitySpawnCodec {
 		NamespacedIdentifier channel;
 		if (entity instanceof RetroMobSpawnData) {
 			channel = RetroAPINetworking.ENTITY_SPAWN_MOB_CHANNEL;
-		} else if (entity instanceof RetroEntitySpawnData) {
+		} else if (entity instanceof RetroEntitySpawnData || !(entity instanceof LivingEntity)
+				&& RetroRegistry.getEntityRegistration(entity.getClass()) != null) {
+			// No spawn data: send the plain payload under the registration id (position, velocity, tracker).
+			// Without this, registered entities (IC2 explosives, mod minecarts, ...) never appeared on clients.
 			channel = RetroAPINetworking.ENTITY_SPAWN_CHANNEL;
 		} else {
-			// Registered-but-no-spawn-data entities track but don't network-spawn (mod author must implement a
-			// RetroEntitySpawnData/RetroMobSpawnData interface) - they simply won't render client-side.
-			return;
+			return; // a living entity without RetroMobSpawnData: no mob factory to build it from
 		}
 
 		if (!ServerPlayNetworking.isPlayReady(player, channel)) {
@@ -89,14 +92,14 @@ public final class EntitySpawnCodec {
 	}
 
 	private static void writeEntity(PacketBuffer buf, Entity entity) throws IOException {
-		RetroEntitySpawnData p = (RetroEntitySpawnData) entity;
-		buf.writeString(p.getHandlerId().toString());
+		RetroEntitySpawnData p = entity instanceof RetroEntitySpawnData d ? d : null;
+		buf.writeString(p != null ? p.getHandlerId().toString() : RetroRegistry.getEntityRegistration(entity.getClass()).getId().toString());
 		buf.writeVarInt(entity.id);
 		buf.writeInt(MathHelper.floor(entity.x * 32.0D));
 		buf.writeInt(MathHelper.floor(entity.y * 32.0D));
 		buf.writeInt(MathHelper.floor(entity.z * 32.0D));
 
-		int ownerId = 0;
+		int ownerId = p == null ? entity.id : 0; // > 0 sends the velocity
 		if (entity instanceof RetroHasOwner owned) {
 			Entity owner = owned.getOwner();
 			ownerId = (owner == null ? entity : owner).id;
@@ -108,12 +111,14 @@ public final class EntitySpawnCodec {
 			buf.writeShort((int) (clamp(entity.velocityZ) * 8000));
 		}
 
-		boolean sync = p.syncTrackerAtSpawn();
+		boolean sync = p == null || p.syncTrackerAtSpawn();
 		buf.writeBoolean(sync);
 		if (sync) {
 			buf.writeByteArray(dataTrackerBytes(entity));
 		}
-		p.writeExtra(buf);
+		if (p != null) {
+			p.writeExtra(buf);
+		}
 	}
 
 	private static void writeMob(PacketBuffer buf, LivingEntity mob) throws IOException {

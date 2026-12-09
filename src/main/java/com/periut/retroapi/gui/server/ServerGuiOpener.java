@@ -20,7 +20,10 @@ public class ServerGuiOpener implements GuiOpener {
 
 	@Override
 	public void open(PlayerEntity player, NamespacedIdentifier id, Inventory inventory, ScreenHandler container) {
-		ServerPlayerEntity serverPlayer = (ServerPlayerEntity) player;
+		// Fake players (machines acting as a player) have no connection to open a screen on.
+		if (!(player instanceof ServerPlayerEntity serverPlayer)) {
+			return;
+		}
 		ServerPlayerEntitySyncIdAccessor accessor = (ServerPlayerEntitySyncIdAccessor) serverPlayer;
 		accessor.retroapi$incrementScreenHandlerSyncId();
 		int syncId = accessor.retroapi$getScreenHandlerSyncId();

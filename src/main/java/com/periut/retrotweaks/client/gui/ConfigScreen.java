@@ -301,7 +301,9 @@ public class ConfigScreen extends ListScreen {
 				}
 				return;
 			}
-			option.set(option.defaultValue);
+			// Not set(): a reset hands the option back (pack default, else code default) rather than
+			// recording "the player chose the default".
+			option.resetToDefault();
 		});
 		// The video settings are not ConfigTree options (see Graphics page extras), so a reset that
 		// covers their page has to put them back separately.
@@ -759,6 +761,14 @@ public class ConfigScreen extends ListScreen {
 		if (ApiBridge.hasFxaa()) {
 			out.add(new ToggleRow("FXAA", "Smooths jagged edges in the world, from RetroDragon",
 				ApiBridge::isFxaa, () -> ApiBridge.setFxaa(!ApiBridge.isFxaa()), ""));
+		}
+		if (ApiBridge.hasGreedyMeshing()) {
+			out.add(new ToggleRow("Greedy Meshing", "Merges identical faces into larger quads to reduce GPU load",
+				ApiBridge::isGreedyMeshing, () -> ApiBridge.setGreedyMeshing(!ApiBridge.isGreedyMeshing()), ""));
+		}
+		if (ApiBridge.hasFastText()) {
+			out.add(new ToggleRow("Fast Text Rendering", "Draws text in one batch; turn off if a font mod draws text",
+				ApiBridge::isFastText, () -> ApiBridge.setFastText(!ApiBridge.isFastText()), ""));
 		}
 
 		// UniTweaks supersedes the entire video-settings stack, OptionMixin included, so under it these

@@ -44,12 +44,13 @@ public final class ServerCommandNetworking {
             reader.skip();
         }
 
-        final ParseResults<RetroCommandSource> parse = manager.getDispatcher().parse(reader, source);
+        // Completions come from the player's own tree (the one sendTree gives them): brigadier lists every
+        // child of a node without checking its requirement, so the full tree would offer ban and deop to anyone.
+        final com.mojang.brigadier.CommandDispatcher<RetroCommandSource> visible =
+            new com.mojang.brigadier.CommandDispatcher<>(manager.makeTreeForSource(source));
+        final ParseResults<RetroCommandSource> parse = visible.parse(reader, source);
         final int clamped = Math.max(0, Math.min(cursor, command.length()));
-
-        // Completions are computed against the player's own permissions, so the answer never
-        // reveals a command they could not run.
-        final Suggestions suggestions = manager.getDispatcher().getCompletionSuggestions(parse, clamped).join();
+        final Suggestions suggestions = visible.getCompletionSuggestions(parse, clamped).join();
 
         ServerPlayNetworking.send(player, RetroCommandsNetworking.SUGGEST_CHANNEL, buffer -> {
             buffer.writeVarInt(id);

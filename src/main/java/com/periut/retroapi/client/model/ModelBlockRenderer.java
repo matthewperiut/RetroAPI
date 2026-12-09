@@ -2,6 +2,7 @@ package com.periut.retroapi.client.model;
 
 import com.periut.retroapi.client.render.RetroBlockColors;
 import com.periut.retroapi.register.rendertype.BlockRenderContext;
+import com.periut.retroapi.register.rendertype.RetroBlockRendererAccess;
 import com.periut.retroapi.register.rendertype.CustomBlockRenderer;
 import com.periut.retroapi.state.RetroStates;
 import net.minecraft.block.Block;
@@ -9,7 +10,6 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.world.BlockView;
 
 import java.util.List;
-import com.periut.retroapi.mixin.client.BlockRenderManagerAccessor;
 
 /**
  * The built-in {@code retroapi:model} render type: draws the baked model selected by the
@@ -40,7 +40,7 @@ public final class ModelBlockRenderer implements CustomBlockRenderer {
 
 		// While mined, the world renderer re-renders the block with the crack sprite as a
 		// texture override; honoring it draws the breaking animation over the model geometry.
-		int override = ((BlockRenderManagerAccessor) ctx.getBlockRenderer())
+		int override = ((RetroBlockRendererAccess) ctx.getBlockRenderer())
 			.retroapi$getTextureOverride();
 
 		boolean smooth = BlockRenderContext.isSmoothLighting() && override < 0;

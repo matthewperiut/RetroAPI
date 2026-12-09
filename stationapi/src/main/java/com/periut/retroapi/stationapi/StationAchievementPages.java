@@ -90,7 +90,7 @@ public final class StationAchievementPages {
 
 		for (final com.periut.retroapi.achievement.AchievementPage source
 				: com.periut.retroapi.achievement.AchievementPage.all()) {
-			if (source.isDefaultPage()) {
+			if (source.isDefaultPage() || source.isDisabled()) {
 				continue;
 			}
 			// The viewer shows ALL of our pages, hidden or not: selecting only hidden ones can yield

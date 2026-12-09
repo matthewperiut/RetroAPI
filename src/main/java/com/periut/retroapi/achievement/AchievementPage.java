@@ -74,6 +74,37 @@ public class AchievementPage {
 		return hidden;
 	}
 
+	/**
+	 * Whether this page is switched off entirely: on no screen, not in the viewer, and its
+	 * achievements are NOT shown on the vanilla page either (they stay claimed by this page).
+	 *
+	 * <p>For content behind a setting. The achievements stay registered, so their stat ids and any
+	 * progress already saved are untouched; turning the page back on shows them again.
+	 */
+	private boolean disabled;
+
+	public AchievementPage setDisabled(final boolean disabled) {
+		this.disabled = disabled;
+		return this;
+	}
+
+	public boolean isDisabled() {
+		return disabled;
+	}
+
+	/**
+	 * True once any mod has registered a page of its own. From then on the achievements screen must
+	 * draw only the current page's achievements, even when navigation has a single page to offer
+	 * (every custom page hidden or disabled): otherwise the vanilla page draws everything in
+	 * {@code Achievements.ACHIEVEMENTS}, custom pages' achievements included, over the vanilla tree.
+	 */
+	public static boolean hasCustomPages() {
+		for (final AchievementPage page : PAGES) {
+			if (!page.isDefault) return true;
+		}
+		return false;
+	}
+
 	/** Run before an achievements screen is built - see {@link #onBeforeScreen}. */
 	private static final List<Runnable> BEFORE_SCREEN = new ArrayList<>();
 
@@ -107,7 +138,7 @@ public class AchievementPage {
 	/** True when at least one page is hidden, i.e. when there is anything for a viewer to show. */
 	public static boolean hasHiddenPages() {
 		for (final AchievementPage page : PAGES) {
-			if (page.hidden) return true;
+			if (page.hidden && !page.disabled) return true;
 		}
 		return false;
 	}
@@ -131,7 +162,7 @@ public class AchievementPage {
 	private static List<AchievementPage> visible() {
 		final List<AchievementPage> out = new ArrayList<>();
 		for (final AchievementPage page : PAGES) {
-			if (page.hidden == viewingHidden) out.add(page);
+			if (!page.disabled && page.hidden == viewingHidden) out.add(page);
 		}
 		return out;
 	}

@@ -122,6 +122,25 @@ public interface RetroLiquidAppearance {
 	}
 
 	/**
+	 * The appearance of the liquid at a point (a detached third-person camera), with the same
+	 * below-the-surface test as {@link #atEyes}. Null when not in a declared liquid.
+	 */
+	static RetroLiquidAppearance at(World world, double px, double py, double pz) {
+		if (world == null) {
+			return null;
+		}
+		int x = MathHelper.floor(px);
+		int y = MathHelper.floor(py);
+		int z = MathHelper.floor(pz);
+		RetroLiquidAppearance appearance = get(world.getBlockId(x, y, z));
+		if (appearance == null) {
+			return null;
+		}
+		float surface = y + 1 - (LiquidBlock.getFluidHeightFromMeta(world.getBlockMeta(x, y, z)) - 0.11111111F);
+		return py < surface ? appearance : null;
+	}
+
+	/**
 	 * The appearance of a declared liquid inside the entity's water-collision box (the box vanilla's
 	 * {@code Entity.checkWaterCollisions} scans), falling back to its full bounding box. Null when none.
 	 */

@@ -51,6 +51,20 @@ public class ServerChunkCachePregenMixin {
 	@Shadow public void isLoaded(int chunkX, int chunkZ) {
 	}
 
+	@Shadow private java.util.Map<Integer, Chunk> chunksByPos;
+
+	/**
+	 * Never queue a chunk that is not loaded: vanilla's tick then reads it back as null and the server thread
+	 * dies with an NPE. Load-ahead released chunks vanilla had already unloaded (a player teleporting far away
+	 * was enough to stop the dedicated server).
+	 */
+	@Inject(method = "isLoaded", at = @At("HEAD"), cancellable = true)
+	private void retrotweaks$onlyUnloadLoaded(int x, int z, CallbackInfo ci) {
+		if (!this.chunksByPos.containsKey(net.minecraft.util.math.ChunkPos.hashCode(x, z))) {
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = "isLoaded", at = @At("HEAD"), cancellable = true)
 	private void retrotweaks$keepLoadedAhead(int x, int z, CallbackInfo ci) {
 		if (Config.SYSTEM.chunkLoadAhead && this.retrotweaks$loadAhead.keep(this.world, x, z)) {

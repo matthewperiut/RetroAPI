@@ -6,13 +6,13 @@ import com.periut.retroapi.world.height.RetroExtendedSections;
 import java.util.Iterator;
 
 public class ChunkExtendedBlocks {
-	private final Map<Integer, Integer> blockIds = new HashMap<>();
-	private final Map<Integer, Integer> metadata = new HashMap<>();
+	private final IntIntMap blockIds = new IntIntMap();
+	private final IntIntMap metadata = new IntIntMap();
 	/**
 	 * Secondary meta (flattened state index bits 4-11) by position, for ANY block at the
 	 * position (modded or vanilla-stored); persisted in the sidecar's v3 xmeta section.
 	 */
-	private final Map<Integer, Integer> xmeta = new HashMap<>();
+	private final IntIntMap xmeta = new IntIntMap();
 	/**
 	 * Auxiliary per-position data, keyed by data-type id then position; persisted in the
 	 * sidecar's v4 data section and carried on the chunk packet. See
@@ -37,50 +37,79 @@ public class ChunkExtendedBlocks {
 	private boolean dirty = false;
 
 	public boolean hasEntry(int index) {
-		return blockIds.containsKey(index);
+		// A bit test, not blockIds.containsKey: this runs on every getBlockId in the game, on the
+		// mesher threads too, and boxing the index made it the largest source of garbage there was.
+		if (index < 0 || index >= 32768) {
+			return blockIds.has(index);
+		}
+		long[] present = this.present;
+		return present != null && (present[index >>> 6] & 1L << index) != 0;
+	}
+
+	/**
+	 * One bit per position that has an entry in {@link #blockIds}, kept by {@link #set} and
+	 * {@link #remove}, the only two places that map changes. Null until the chunk holds an extended block.
+	 */
+	private long[] present;
+
+	private void mark(int index, boolean has) {
+		if (index < 0 || index >= 32768) {
+			return;
+		}
+		if (has) {
+			if (present == null) {
+				present = new long[512];
+			}
+			present[index >>> 6] |= 1L << index;
+		} else if (present != null) {
+			present[index >>> 6] &= ~(1L << index);
+		}
 	}
 
 	public int getBlockId(int index) {
-		return blockIds.getOrDefault(index, 0);
+		return blockIds.get(index, 0);
 	}
 
 	public int getMetadata(int index) {
-		return metadata.getOrDefault(index, 0);
+		return metadata.get(index, 0);
 	}
 
 	public void set(int index, int blockId, int meta) {
 		if (blockId == 0) {
-			blockIds.remove(index);
-			metadata.remove(index);
+			blockIds.delete(index);
+			metadata.delete(index);
+			mark(index, false);
 		} else {
-			blockIds.put(index, blockId);
+			blockIds.set(index, blockId);
+			mark(index, true);
 			if (meta != 0) {
-				metadata.put(index, meta);
+				metadata.set(index, meta);
 			} else {
-				metadata.remove(index);
+				metadata.delete(index);
 			}
 		}
 		dirty = true;
 	}
 
 	public void remove(int index) {
-		blockIds.remove(index);
-		metadata.remove(index);
-		xmeta.remove(index);
+		blockIds.delete(index);
+		mark(index, false);
+		metadata.delete(index);
+		xmeta.delete(index);
 		removeAllData(index);
 		dirty = true;
 	}
 
 	/** Secondary meta (state index bits 4-11) at a position, 0 when unset. */
 	public int getXmeta(int index) {
-		return xmeta.getOrDefault(index, 0);
+		return xmeta.get(index, 0);
 	}
 
 	public void setXmeta(int index, int value) {
 		if (value == 0) {
-			xmeta.remove(index);
+			xmeta.delete(index);
 		} else {
-			xmeta.put(index, value & 0xFF);
+			xmeta.set(index, value & 0xFF);
 		}
 		dirty = true;
 	}
@@ -118,7 +147,7 @@ public class ChunkExtendedBlocks {
 				data.remove(key);
 			}
 		} else {
-			data.computeIfAbsent(key, k -> new HashMap<>()).put(index, value);
+			data.computeIfAbsent(key, k -> new IntIntMap()).put(index, value);
 		}
 		dirty = true;
 	}

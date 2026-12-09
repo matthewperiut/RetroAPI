@@ -118,6 +118,11 @@ public class MinecraftPickBlockMixin {
 	/** Item id for an entity (e.g. boat -> boat item); 0 when it has no pickable item. */
 	@Unique
 	private int retrotweaks$getItemIdFromEntity(Entity entity) {
+		if (entity instanceof com.periut.retroapi.gamemode.PickableEntity pickable) {
+			net.minecraft.item.ItemStack picked = pickable.getPickedStack();
+			return picked == null ? 0 : picked.itemId;
+		}
+
 		if (entity instanceof PaintingEntity) {
 			return Item.PAINTING.id;
 		}

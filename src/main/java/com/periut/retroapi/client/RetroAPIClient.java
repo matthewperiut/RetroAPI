@@ -11,7 +11,7 @@ import com.periut.retroapi.lang.LangLoader;
 import com.periut.retroapi.registry.IdAssigner;
 import net.fabricmc.loader.api.FabricLoader;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
-import com.periut.retroapi.client.sound.ClientSoundDedup;
+import com.periut.retroapi.sound.api.RetroWorldSounds;
 import com.periut.retroapi.client.sound.SoundSyncClient;
 import net.ornithemc.osl.entrypoints.api.client.ClientModInitializer;
 import net.ornithemc.osl.lifecycle.api.client.MinecraftClientEvents;
@@ -53,6 +53,9 @@ public class RetroAPIClient implements ClientModInitializer {
 
 		// The client's container-GUI opener (singleplayer direct-open). Referenced only here.
 		RetroGuis.setClientOpener(new ClientGuiOpener());
+
+		// Face parts (covers on other mods' hosts): the crosshair for the part outline.
+		com.periut.retroapi.facepart.client.RetroFacePartRenderers.init();
 
 		// The JSON-model renderer behind the built-in retroapi:model render type. The id is
 		// registered on both sides (RenderType's static table); the renderer is client-only.
@@ -283,9 +286,11 @@ public class RetroAPIClient implements ClientModInitializer {
 			world.setBlocksDirty(x, y, z, x, y, z);
 		});
 
-		// World sound bridge: b1.7.3 has no sound packet, so the server forwards world.playSound
-		// calls over OSL (ServerWorldSoundMixin) and we play them through the local world here.
-		// If the client already played this sound itself, the bridged copy is dropped (ClientSoundDedup).
+		// World sounds the server sends explicitly (RetroWorldSounds, ServerWorldSoundMixin). The server
+		// never sends a sound to the player whose client predicted it, so it is played as it arrives.
+		// On a remote world every PlayerEntity that is not an OtherPlayerEntity is the local player.
+		RetroWorldSounds.setLocalPlayerTest(p -> p != null && p.world != null && p.world.isRemote
+			&& !(p instanceof net.minecraft.client.network.OtherPlayerEntity));
 		ClientPlayNetworking.registerListener(RetroAPINetworking.PLAY_SOUND_CHANNEL, (ctx, buffer) -> {
 			String sound = buffer.readString();
 			double x = buffer.readDouble();
@@ -295,13 +300,8 @@ public class RetroAPIClient implements ClientModInitializer {
 			float pitch = buffer.readFloat();
 			ctx.ensureOnMainThread();
 			World world = ctx.minecraft().world;
-			if (world != null && !ClientSoundDedup.consumeIfRecentlyPlayed(sound, x, y, z)) {
-				ClientSoundDedup.applyingBridgedSound = true;
-				try {
-					world.playSound(x, y, z, sound, volume, pitch);
-				} finally {
-					ClientSoundDedup.applyingBridgedSound = false;
-				}
+			if (world != null) {
+				world.playSound(x, y, z, sound, volume, pitch);
 			}
 		});
 

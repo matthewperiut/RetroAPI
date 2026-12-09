@@ -46,7 +46,10 @@ public final class RetroBlockEntities {
 			|| blockEntity.world == null || blockEntity.world.isRemote) {
 			return;
 		}
-		blockEntity.markDirty();
+		// What vanilla BlockEntity.markDirty does (chunk needs saving), WITHOUT the virtual call: ported
+		// mods override markDirty as 1.2.5's onInventoryChanged and often call sync from it (directly or
+		// through a setter), which recursed forever (IC2 Nuclear Control remote thermo: StackOverflowError).
+		blockEntity.world.updateBlockEntity(blockEntity.x, blockEntity.y, blockEntity.z, blockEntity);
 
 		// blockUpdateEvent, NOT setBlockDirty. They look interchangeable and are not: on a server
 		// ServerWorldEventListener.setBlocksDirty is an EMPTY method - it exists for the client, which

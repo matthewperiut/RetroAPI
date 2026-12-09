@@ -29,6 +29,9 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 	);
 
 	private static final Set<String> STATIONAPI_DISABLED_MIXINS = Set.of(
+		// StationAPI @Redirects the furnace's SmeltingRecipeManager.craft calls to its stack-aware smelting;
+		// RetroAPI's metadata smelting is handed to that instead (RetroRecipes.addSmelting(id, meta, out)).
+		"com.periut.retroapi.mixin.recipe.FurnaceMetaSmeltingMixin",
 		// StationAPI's flattening module redirects the Block.getHardness call these bind to, so there is
 		// nothing left at the vanilla site and a required injection would fail at class load. The feature
 		// is not lost: the StationAPI module answers StationAPI's own hook for it,

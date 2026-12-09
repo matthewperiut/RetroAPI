@@ -4,8 +4,7 @@ import com.periut.retroapi.util.RetroDirection;
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.periut.retroapi.registry.ContentKeyedMap;
 
 /**
  * Finds the {@link EnergyStorage} of a block in the world. RetroAPI's stand-in for Fabric's
@@ -39,8 +38,9 @@ public final class EnergyLookup {
 		boolean emitsTo(World world, int x, int y, int z, RetroDirection side);
 	}
 
-	private static final Map<Integer, Provider> PROVIDERS = new HashMap<>();
-	private static final Map<Integer, Emitter> EMITTERS = new HashMap<>();
+	// Keyed by the Block behind the id, so entries follow their block when a world remaps it.
+	private static final ContentKeyedMap<Provider> PROVIDERS = ContentKeyedMap.blocks();
+	private static final ContentKeyedMap<Emitter> EMITTERS = ContentKeyedMap.blocks();
 
 	private EnergyLookup() {
 	}

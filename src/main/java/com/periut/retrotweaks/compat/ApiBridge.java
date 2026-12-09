@@ -98,7 +98,7 @@ public final class ApiBridge {
 		return find("com.periut.retrodragon.api.RetroSettings", method, MethodType.methodType(returnType, params));
 	}
 
-	/** Like {@link #retroDragon} but silent when absent: FXAA has no RetroSettings API yet (only a system property). */
+	/** Like {@link #retroDragon} but silent when absent: for methods some RetroDragon versions lack (FXAA before 0.2.5, the frame limit from 0.2.3 on). */
 	private static MethodHandle retroDragonOptional(String method, Class<?> returnType, Class<?>... params) {
 		return find("com.periut.retrodragon.api.RetroSettings", method, MethodType.methodType(returnType, params), false);
 	}
@@ -109,8 +109,12 @@ public final class ApiBridge {
 	private static final MethodHandle RETRODRAGON_SET_MIPMAP = retroDragon("setMipmap", void.class, boolean.class);
 	private static final MethodHandle RETRODRAGON_IS_FXAA = retroDragonOptional("isFxaa", boolean.class);
 	private static final MethodHandle RETRODRAGON_SET_FXAA = retroDragonOptional("setFxaa", void.class, boolean.class);
-	private static final MethodHandle RETRODRAGON_GET_FRAME_LIMIT = retroDragon("getFrameLimit", int.class);
-	private static final MethodHandle RETRODRAGON_SET_FRAME_LIMIT = retroDragon("setFrameLimit", void.class, int.class);
+	private static final MethodHandle RETRODRAGON_IS_GREEDY_MESHING = retroDragonOptional("isGreedyMeshing", boolean.class);
+	private static final MethodHandle RETRODRAGON_SET_GREEDY_MESHING = retroDragonOptional("setGreedyMeshing", void.class, boolean.class);
+	private static final MethodHandle RETRODRAGON_IS_FAST_TEXT = retroDragonOptional("isFastText", boolean.class);
+	private static final MethodHandle RETRODRAGON_SET_FAST_TEXT = retroDragonOptional("setFastText", void.class, boolean.class);
+	private static final MethodHandle RETRODRAGON_GET_FRAME_LIMIT = retroDragonOptional("getFrameLimit", int.class);
+	private static final MethodHandle RETRODRAGON_SET_FRAME_LIMIT = retroDragonOptional("setFrameLimit", void.class, int.class);
 	private static final MethodHandle RETRODRAGON_GET_RENDER_SCALE = retroDragon("getRenderScale", float.class);
 	private static final MethodHandle RETRODRAGON_SET_RENDER_SCALE = retroDragon("setRenderScale", float.class, float.class);
 	private static final MethodHandle RETRODRAGON_GET_SCALE_FILTER = retroDragon("getScaleFilter", String.class);
@@ -153,6 +157,39 @@ public final class ApiBridge {
 	/** Sets RetroDragon's FXAA toggle; takes effect on the next frame. A no-op when absent. */
 	public static void setFxaa(boolean enabled) {
 		call(RETRODRAGON_SET_FXAA, null, "setFxaa", enabled);
+	}
+
+	/** True when RetroDragon's greedy meshing toggle (0.2.7+) is installed and resolved. */
+	public static boolean hasGreedyMeshing() {
+		return RETRODRAGON_IS_GREEDY_MESHING != null && RETRODRAGON_SET_GREEDY_MESHING != null;
+	}
+
+	/** Whether RetroDragon merges identical faces into larger quads. False when absent. */
+	public static boolean isGreedyMeshing() {
+		return call(RETRODRAGON_IS_GREEDY_MESHING, false, null);
+	}
+
+	/**
+	 * Sets RetroDragon's greedy meshing toggle, which it saves to its own config. A change remeshes
+	 * every loaded chunk, so do not call this per frame. A no-op when absent.
+	 */
+	public static void setGreedyMeshing(boolean enabled) {
+		call(RETRODRAGON_SET_GREEDY_MESHING, null, "setGreedyMeshing", enabled);
+	}
+
+	/** True when RetroDragon's fast text toggle (0.2.7+) is installed and resolved. */
+	public static boolean hasFastText() {
+		return RETRODRAGON_IS_FAST_TEXT != null && RETRODRAGON_SET_FAST_TEXT != null;
+	}
+
+	/** Whether RetroDragon draws text in one batch per string. False when absent. */
+	public static boolean isFastText() {
+		return call(RETRODRAGON_IS_FAST_TEXT, false, null);
+	}
+
+	/** Sets RetroDragon's fast text toggle, which it saves to its own config. A no-op when absent. */
+	public static void setFastText(boolean enabled) {
+		call(RETRODRAGON_SET_FAST_TEXT, null, "setFastText", enabled);
 	}
 
 	/** Whether RetroDragon's terrain shader currently applies RGSS. False when absent. */

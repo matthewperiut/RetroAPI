@@ -6,6 +6,8 @@ import com.periut.retroapi.sound.api.RetroSoundCategory;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.config.ConfigManager;
 import com.periut.retrotweaks.feature.options.ModOptions;
+import com.periut.retrotweaks.feature.render.OldCobblestone;
+import net.ornithemc.osl.lifecycle.api.client.MinecraftClientEvents;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
@@ -30,5 +32,10 @@ public class RetroTweaksClient implements ClientModInitializer {
 		// Sounds tab: "Ambient Sounds" toggle and "Ambient Volume" (0-100%) scale RetroAPI's ambient category.
 		RetroSoundCategory.AMBIENT.setVolumeSource(() -> !Boolean.TRUE.equals(Config.SOUNDS.ambientSounds) ? 0.0
 			: Config.SOUNDS.ambientVolume == null ? 1.0 : Config.SOUNDS.ambientVolume / 100.0);
+		// "Use Old Cobblestone Texture": a toggle (or a rebuilt StationAPI atlas) is applied on the next tick.
+		MinecraftClientEvents.TICK_END.register(OldCobblestone::tick);
+		// "Classic Spawn Egg Textures": the eggs ask every frame, so a toggle shows at once.
+		com.periut.retroapi.entity.spawnegg.ClassicSpawnEggs.enabled =
+			() -> Boolean.TRUE.equals(Config.BLOCKS.classicSpawnEggTextures);
 	}
 }

@@ -95,7 +95,8 @@ public class RetroAPINetworking {
 
 	// World sound bridge (server -> client): b1.7.3 has NO sound packet (vanilla's
 	// ServerWorldEventListener.playSound is empty), so world.playSound on a dedicated server reaches
-	// nobody. Sends sound id + position + volume/pitch to players in hearing range.
+	// nobody. Only sounds sent explicitly (RetroWorldSounds / relay scopes, see docs/world_sounds.md) use
+	// this: sound id + position + volume/pitch to the players in hearing range except the excluded one.
 	public static final NamespacedIdentifier PLAY_SOUND_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "play_sound"), true, false);
 

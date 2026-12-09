@@ -114,6 +114,7 @@ public final class SpawnEggs {
             return existing;
         }
 
+        ClassicSpawnEggs.reserveTextures();
         RetroItemAccess access = RetroItemAccess.of(new SpawnEggItem(RetroItemAccess.AUTO_ID, entityId))
             .texture(texture);
         if (tint != NO_TINT) {

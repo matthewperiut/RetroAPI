@@ -26,6 +26,9 @@ public final class PickedEntityItems {
 		if (entity == null) {
 			return null;
 		}
+		if (entity instanceof PickableEntity pickable) {
+			return pickable.getPickedStack();
+		}
 		if (entity instanceof MinecartEntity cart) {
 			return switch (cart.type) {
 				case 1 -> new ItemStack(Item.CHEST_MINECART);

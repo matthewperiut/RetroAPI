@@ -81,6 +81,20 @@ public abstract class MinecraftStartGameMixin {
 		ci.cancel();
 	}
 
+	/**
+	 * The sidecar folder is only ever SET (when a singleplayer save is opened), never cleared. After
+	 * leaving a singleplayer world for the title screen or a server, RetroData, region sidecars and
+	 * the end-of-save hooks kept pointing at that save, so a multiplayer session could read the
+	 * singleplayer world's data and write its own state into that save's retroapi/data.dat. At the
+	 * end of setWorld the old world has been saved; drop the folder when there is no local world.
+	 */
+	@Inject(method = "setWorld(Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/entity/player/PlayerEntity;)V", at = @At("TAIL"))
+	private void retroapi$forgetSidecarsWithoutLocalWorld(World world, String message, PlayerEntity player, CallbackInfo ci) {
+		if ((world == null || world.isRemote) && com.periut.retroapi.storage.SidecarManager.getWorldDir() != null) {
+			com.periut.retroapi.storage.SidecarManager.flush();
+		}
+	}
+
 	@Unique
 	private void retroapi$hop(int dim, String message) {
 		double x = this.player.x;

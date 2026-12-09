@@ -72,10 +72,20 @@ public final class ScoreAchievements {
 	 */
 	public static void applyPageVisibility() {
 		boolean hidden = !Boolean.TRUE.equals(Config.SCORING.waysAchievementPages);
-		for (AchievementPage page : new AchievementPage[]{
-				WaysBasicAchievements.page, WaysDaysAchievements.page, Ways404Achievements.page }) {
-			if (page != null) page.setHidden(hidden);
-		}
+		// A page whose scoring is switched off is not shown anywhere (screen, viewer, or - via the
+		// page claiming them - the vanilla tree). Its achievements stay registered so stat ids and
+		// saved progress are untouched.
+		apply(WaysBasicAchievements.page, hidden, Config.SCORING.basic.enabled);
+		apply(WaysDaysAchievements.page, hidden, Config.SCORING.days.enabled);
+		// The 404 challenge is off by default and opt-in; once switched on it gets its own tab on the
+		// achievements screen whatever the WAYS-pages setting, rather than only in the WAYS viewer.
+		apply(Ways404Achievements.page, false, Config.SCORING.challenge404.enabled);
+	}
+
+	private static void apply(AchievementPage page, boolean hidden, Boolean enabled) {
+		if (page == null) return;
+		page.setDisabled(!Boolean.TRUE.equals(enabled));
+		page.setHidden(hidden);
 	}
 
 	/**

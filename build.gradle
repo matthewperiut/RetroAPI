@@ -175,6 +175,14 @@ def retroRailsTest = tasks.register('retroRailsTest', JavaExec) {
 }
 tasks.named('check') { dependsOn retroRailsTest }
 
+def contentKeyedRemapTest = tasks.register('contentKeyedRemapTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline check that id-keyed registries (energy, redstone, fluid, ore dictionary) follow a remapped block.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.registry.test.ContentKeyedRemapTest'
+}
+tasks.named('check') { dependsOn contentKeyedRemapTest }
+
 def fluidTextureSlotTest = tasks.register('fluidTextureSlotTest', JavaExec) {
 	group = 'verification'
 	description = 'Offline flowing-liquid sprite allocation: 2x2 atlas blocks, never overlapped by plain sprites.'
@@ -191,6 +199,14 @@ def particleOptionsTest = tasks.register('particleOptionsTest', JavaExec) {
 }
 tasks.named('check') { dependsOn particleOptionsTest }
 
+def modelRotationTest = tasks.register('modelRotationTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline model-baking suite: blockstate x/y rotation, element rotation and uvlock match vanilla.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.client.model.test.ModelRotationTest'
+}
+tasks.named('check') { dependsOn modelRotationTest }
+
 // RetroTweaks' own suite goes with it under -Pstandalone.
 if (standalone) {
 	sourceSets.test.java.exclude 'com/periut/retrotweaks/**'
@@ -203,6 +219,22 @@ if (standalone) {
 	}
 	tasks.named('check') { dependsOn lightThreadTest }
 }
+
+def intIntMapTest = tasks.register('intIntMapTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline check of the compact extended-block map against java.util.HashMap.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.storage.IntIntMapTest'
+}
+tasks.named('check') { dependsOn intIntMapTest }
+
+def missingContentTest = tasks.register('missingContentTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline check: components of a missing mod survive a save round trip; missing content is counted per mod.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.storage.test.MissingContentTest'
+}
+tasks.named('check') { dependsOn missingContentTest }
 
 loom {
 	accessWidenerPath = file("src/main/resources/retroapi.accesswidener")

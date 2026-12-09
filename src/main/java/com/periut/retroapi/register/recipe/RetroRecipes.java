@@ -16,10 +16,15 @@ import net.minecraft.recipe.ShapedRecipe;
 import net.minecraft.recipe.ShapelessRecipe;
 import net.minecraft.recipe.SmeltingRecipeManager;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import com.periut.retroapi.registry.IdRemap;
 
 /**
@@ -71,7 +76,7 @@ public final class RetroRecipes {
 		if (hasStationAPI()) {
 			// Delegate to StationAPI's CraftingRegistry so RetroAPI and StationAPI never
 			// double-register or use conflicting recipe classes.
-			StationBridges.get().addShapedRecipe(output, recipe);
+			trackAdded(() -> StationBridges.get().addShapedRecipe(output, recipe));
 			return;
 		}
 
@@ -104,7 +109,7 @@ public final class RetroRecipes {
 			ingredients[i] = (c == ' ') ? null : charMap.get(c);
 		}
 
-		getCraftingRecipes().add(new RetroShapedRecipe(width, height, ingredients, output));
+		addTracked(new RetroShapedRecipe(width, height, ingredients, output));
 	}
 
 	/**
@@ -115,7 +120,7 @@ public final class RetroRecipes {
 	 */
 	public static void addShapeless(ItemStack output, Object... ingredients) {
 		if (hasStationAPI()) {
-			StationBridges.get().addShapelessRecipe(output, ingredients);
+			trackAdded(() -> StationBridges.get().addShapelessRecipe(output, ingredients));
 			return;
 		}
 
@@ -124,7 +129,7 @@ public final class RetroRecipes {
 			stacks[i] = resolveIngredient(ingredients[i]);
 		}
 
-		getCraftingRecipes().add(new RetroShapelessRecipe(output, stacks));
+		addTracked(new RetroShapelessRecipe(output, stacks));
 	}
 
 	/**
@@ -172,18 +177,97 @@ public final class RetroRecipes {
 		return r instanceof ShapelessRecipe || r instanceof RetroShapelessRecipe;
 	}
 
+	// ---------------------------------------------------------------- removal / replacement
+
+	/** Removal rules, in registration order. They persist: see {@link #applyRemovals()}. */
+	private static final List<Predicate<CraftingRecipe>> REMOVALS = new ArrayList<>();
+
 	/**
-	 * Removes every crafting recipe whose output is item-equal (same id + metadata) to the
-	 * given stack. Optional parity helper; no-op under StationAPI (StationAPI exposes no
-	 * removal API beyond direct list access). Returns the number of recipes removed.
+	 * Recipes added through this class, mapped to how many removal rules existed when each was added.
+	 * A rule never removes a recipe added after it, so {@code remove(x)} followed by {@code addShaped(x, ...)}
+	 * keeps the new recipe even when the rules are re-applied.
 	 */
+	private static final Map<CraftingRecipe, Integer> ADDED_AT = new IdentityHashMap<>();
+
+	private static void addTracked(CraftingRecipe recipe) {
+		ADDED_AT.put(recipe, REMOVALS.size());
+		getCraftingRecipes().add(recipe);
+	}
+
+	/** StationAPI path: the bridge builds the recipe, so find it by what appeared in the list. */
+	private static void trackAdded(Runnable add) {
+		List<CraftingRecipe> recipes = getCraftingRecipes();
+		Set<CraftingRecipe> before = Collections.newSetFromMap(new IdentityHashMap<>());
+		before.addAll(recipes);
+		add.run();
+		for (CraftingRecipe recipe : recipes) {
+			if (!before.contains(recipe)) ADDED_AT.put(recipe, REMOVALS.size());
+		}
+	}
+
+	/**
+	 * Matches recipes whose output is the given stack's item, and its metadata unless the stack's damage is
+	 * {@code -1} (any metadata). Compares {@link Item} objects, so it survives id remapping.
+	 */
+	public static Predicate<CraftingRecipe> outputMatches(ItemStack output) {
+		Item item = output.getItem();
+		int damage = output.getDamage();
+		return recipe -> {
+			ItemStack result = recipe.getOutput();
+			return result != null && result.getItem() == item && (damage == -1 || result.getDamage() == damage);
+		};
+	}
+
+	/**
+	 * Removes every crafting recipe (vanilla shaped/shapeless, RetroAPI's, other mods') matching the filter,
+	 * and keeps it removed: the rule is remembered and re-applied whenever something rebuilds the recipe list
+	 * (RetroTweaks' recipe tweaks restore vanilla's recipes on every config save). Recipes added through
+	 * {@link #addShaped}/{@link #addShapeless} after this call are never affected by it. Call from
+	 * {@code initRetro()} on both sides. Returns how many recipes were removed now.
+	 */
+	public static int removeIf(Predicate<CraftingRecipe> filter) {
+		REMOVALS.add(filter);
+		return applyRemoval(REMOVALS.size() - 1);
+	}
+
+	/** {@link #removeIf} for every recipe producing {@code output}'s item (and metadata; damage -1 = any). */
+	public static int remove(ItemStack output) {
+		return removeIf(outputMatches(output));
+	}
+
+	/**
+	 * Replaces every recipe producing {@code output}'s item (and metadata) with one new shaped recipe
+	 * (same arguments as {@link #addShaped}).
+	 */
+	public static void replace(ItemStack output, Object... shapedRecipe) {
+		remove(output);
+		addShaped(output, shapedRecipe);
+	}
+
+	/** Same as {@link #remove(ItemStack)}; kept for existing callers. */
 	public static int removeRecipe(ItemStack output) {
-		if (hasStationAPI()) return 0;
+		return remove(output);
+	}
+
+	/**
+	 * Re-applies every removal rule. Called by anything that rebuilds the crafting list from scratch;
+	 * a no-op when no rule was registered. Returns how many recipes were removed.
+	 */
+	public static int applyRemovals() {
+		// Also called from the recipe manager's constructor (RetroTweaks), before getInstance() is set.
+		if (REMOVALS.isEmpty()) return 0;
+		int removed = 0;
+		for (int i = 0; i < REMOVALS.size(); i++) removed += applyRemoval(i);
+		return removed;
+	}
+
+	private static int applyRemoval(int index) {
+		Predicate<CraftingRecipe> filter = REMOVALS.get(index);
 		List<CraftingRecipe> recipes = getCraftingRecipes();
 		int before = recipes.size();
-		recipes.removeIf(r -> {
-			ItemStack result = r.getOutput();
-			return result != null && result.isItemEqual(output);
+		recipes.removeIf(recipe -> {
+			Integer addedAt = ADDED_AT.get(recipe);
+			return (addedAt == null || addedAt <= index) && filter.test(recipe);
 		});
 		return before - recipes.size();
 	}
@@ -205,6 +289,62 @@ public final class RetroRecipes {
 			return;
 		}
 		((SmeltingManagerAccessor) SmeltingRecipeManager.getInstance()).retroapi$getRecipes().put(inputId, output);
+	}
+
+	/** Metadata-specific smelting: input id -> (input metadata -> output). Checked before the id-only table. */
+	private static final Map<Integer, Map<Integer, ItemStack>> META_SMELTING = new HashMap<>();
+
+	/**
+	 * Adds a smelting recipe for one metadata of an input (Forge's {@code FurnaceRecipes.addSmelting(id, meta,
+	 * out)}). It wins over an id-only recipe for the same id; other metadata still use the id-only one.
+	 * The vanilla furnace honours it through {@code FurnaceMetaSmeltingMixin}; a modded machine should call
+	 * {@link #getSmeltingResult(ItemStack)}. Under StationAPI it is handed to StationAPI's stack smelting.
+	 */
+	public static void addSmelting(int inputId, int inputMeta, ItemStack output) {
+		if (hasStationAPI()) {
+			StationBridges.get().addMetaSmeltingRecipe(new ItemStack(inputId, 1, inputMeta), output);
+			return;
+		}
+		META_SMELTING.computeIfAbsent(inputId, k -> new HashMap<>()).put(inputMeta, output);
+	}
+
+	/**
+	 * What {@code input} smelts into: a metadata-specific recipe first, then the furnace's id-only table
+	 * (vanilla and {@link #addSmelting(int, ItemStack)}), or null. Like vanilla's {@code craft}, the returned
+	 * stack is the registered one: copy it before changing it. Machines with a smelting slot should use this
+	 * instead of {@code SmeltingRecipeManager.craft(id)}.
+	 */
+	public static ItemStack getSmeltingResult(ItemStack input) {
+		if (input == null) return null;
+		if (hasStationAPI()) {
+			ItemStack result = StationBridges.get().smeltingResult(input);
+			if (result != null) return result;
+		}
+		ItemStack meta = getMetaSmeltingResult(input.itemId, input.getDamage());
+		return meta != null ? meta : SmeltingRecipeManager.getInstance().craft(input.itemId);
+	}
+
+	/** The metadata-specific recipe for this id and metadata only, or null. */
+	public static ItemStack getMetaSmeltingResult(int inputId, int inputMeta) {
+		Map<Integer, ItemStack> byMeta = META_SMELTING.get(inputId);
+		return byMeta == null ? null : byMeta.get(inputMeta);
+	}
+
+	/** Read-only view of the metadata-specific smelting recipes (input id -> metadata -> output), for recipe viewers. */
+	public static Map<Integer, Map<Integer, ItemStack>> getMetaSmeltingRecipes() {
+		return Collections.unmodifiableMap(META_SMELTING);
+	}
+
+	/** Repoints metadata smelting at post-remap ids. Called by {@link IdRemap#apply()}. */
+	public static void remapMetaSmelting(IdRemap remap) {
+		if (META_SMELTING.isEmpty()) return;
+		Map<Integer, Map<Integer, ItemStack>> rebuilt = new HashMap<>();
+		for (Map.Entry<Integer, Map<Integer, ItemStack>> entry : META_SMELTING.entrySet()) {
+			for (ItemStack output : entry.getValue().values()) remap.fix(output);
+			rebuilt.put(remap.map(entry.getKey()), entry.getValue());
+		}
+		META_SMELTING.clear();
+		META_SMELTING.putAll(rebuilt);
 	}
 
 	/**

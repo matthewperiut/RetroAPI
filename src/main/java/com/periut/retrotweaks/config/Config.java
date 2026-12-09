@@ -59,7 +59,7 @@ public final class Config {
 		// default; only the screen entry and the JSON section disappear.
 		// @Cat(name = "Fishing & Food", desc = "Fish sizes, types and food tooltips") public final FishingAndFood fishing = FISHING;
 		@Cat(name = "Sounds", desc = "Extra sound effects", scope = Scope.CLIENT) public final Sounds sounds = SOUNDS;
-		@Cat(name = "Particles", desc = "Turn individual particle types off", scope = Scope.CLIENT) public final Particles particles = PARTICLES;
+		@Cat(name = "Particles", desc = "Particle lighting, collision and types", scope = Scope.CLIENT) public final Particles particles = PARTICLES;
 		@Cat(name = "Multiplayer", desc = "Networking, skins and resources", scope = Scope.CLIENT) public final Multiplayer multiplayer = MULTIPLAYER;
 	}
 
@@ -131,6 +131,15 @@ public final class Config {
 
 		@Opt(name = "Max Ticks Per Frame", desc = "Slows the game instead of stuttering; 10 = vanilla", min = 1, max = 10)
 		public Integer maxTicksPerFrame = 2;
+
+		@Opt(name = "Unload Far Chunks", desc = "Singleplayer frees chunks well beyond the view distance, as a server does")
+		public Boolean unloadFarChunks = true;
+
+		@Opt(name = "Skip Unchanged Light", desc = "No relight when a block is swapped for one that lets the same light through")
+		public Boolean skipUnchangedLight = true;
+
+		@Opt(name = "Hitch Log", desc = "Logs what every frame over 25 ms was spent on")
+		public Boolean hitchLog = false;
 	}
 
 	// ================================================================ Interface
@@ -382,6 +391,9 @@ public final class Config {
 		@Opt(name = "Double [Left-Click] Collects Stack", desc = "Sweeps matching items onto the cursor")
 		public Boolean doubleClickCollect = true;
 
+		@Opt(name = "[Shift + Double-Click] Moves All", desc = "Holding a stack: moves every stack of that kind across")
+		public Boolean shiftDoubleClickMoveAll = true;
+
 		@Opt(name = "[Number Keys] Swap To Hotbar", desc = "Hover a slot or hold an item")
 		public Boolean numberKeyHotbarSwap = true;
 
@@ -514,6 +526,16 @@ public final class Config {
 
 		@Opt(name = "Disable Sleep Mob Spawning", desc = "Sleeping no longer spawns the ambush", source = Mods.UNITWEAKS)
 		public Boolean disableSleepSpawning = false;
+
+		// Read once, when a world is first created (NewWorldMovementRulesMixin), to seed that world's
+		// `sprinting`/`swimming` game rules; an existing world keeps whatever it saved. CLIENT scope
+		// only so a server never dictates it: it is local to whoever creates the world (the
+		// singleplayer client, or a dedicated server's own config).
+		@Opt(name = "Enable Sprinting in New Worlds", desc = "New worlds start with the sprinting game rule on", scope = Scope.CLIENT)
+		public Boolean sprintingInNewWorlds = false;
+
+		@Opt(name = "Enable Swimming in New Worlds", desc = "New worlds start with the swimming game rule on", scope = Scope.CLIENT)
+		public Boolean swimmingInNewWorlds = false;
 	}
 
 	/** From BetaTweaks and UniTweaks (Old Features). */
@@ -625,6 +647,14 @@ public final class Config {
 
 		@Opt(name = "Lava Fixes", desc = "Lava vanishes when its source is gone", source = Mods.UNITWEAKS)
 		public Boolean lavaFixes = true;
+
+		// Applied live by feature.render.OldCobblestone (client tick); only touches the default pack's tile.
+		@Opt(name = "Use Old Cobblestone Texture", desc = "The Beta 1.6 cobblestone, default pack only", scope = Scope.CLIENT)
+		public Boolean oldCobblestoneTexture = true;
+
+		// Read every frame by RetroAPI's ClassicSpawnEggs (hooked in RetroTweaksClient), so it applies live.
+		@Opt(name = "Classic Spawn Egg Textures", desc = "Two-colour eggs, as before 1.21.5", scope = Scope.CLIENT)
+		public Boolean classicSpawnEggTextures = false;
 	}
 
 	/** From AnnoyanceFix. */
@@ -688,6 +718,10 @@ public final class Config {
 
 		@Opt(name = "Expand Chicken Hitbox", desc = "Matches the modern hitbox", source = Mods.UNITWEAKS)
 		public Boolean expandChickenHitbox = true;
+
+		// Was "noWaterDarkening"; ConfigManager carries an old file's value over to this key.
+		@Opt(name = "Improve Entity Darkening in Water", desc = "Mobs at the water's surface stay lit; deeper ones still darken")
+		public Boolean improveEntityWaterDarkening = true;
 
 		@Opt(name = "Pig Saddle Drop Fix", source = Mods.UNITWEAKS)
 		public Boolean pigSaddleDropFix = true;
@@ -1050,6 +1084,9 @@ public final class Config {
 
 		@Opt(name = "Stats Checksum Fix", desc = "Lets mods reorganise the stats file")
 		public Boolean disableStatsChecksumVerification = true;
+
+		@Opt(name = "Powered Rail Placement Fix", desc = "A powered rail placed next to power turns on at once")
+		public Boolean poweredRailPlacementFix = true;
 	}
 
 	// ================================================================ Scoring
@@ -1191,8 +1228,14 @@ public final class Config {
 
 	// ================================================================ Particles
 
-	/** From UniTweaksTelsAddons. */
+	/** The two behaviour fixes are RetroTweaks' own; the per-type switches are from UniTweaksTelsAddons. */
 	public static final class Particles {
+		@Opt(name = "Particles Don't Darken Inside Blocks", desc = "Lit from the open side, as in modern versions")
+		public Boolean neighborLighting = true;
+
+		@Opt(name = "Particle Block Collision", desc = "Pushed out of blocks instead of drifting through")
+		public Boolean blockCollision = true;
+
 		@Opt(name = "Disable All Particles") public Boolean disableAll = false;
 		@Opt(name = "Disable Water Bubbles") public Boolean bubble = false;
 		@Opt(name = "Disable Smoke") public Boolean smoke = false;

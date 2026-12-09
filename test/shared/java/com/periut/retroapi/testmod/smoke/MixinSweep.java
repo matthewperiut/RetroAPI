@@ -168,7 +168,8 @@ public final class MixinSweep {
 		List<String> misfiled = new ArrayList<>();
 		for (String mixinClass : commonMixins) {
 			Set<String> own = byMixin.getOrDefault(mixinClass, Set.of());
-			if (!own.isEmpty() && absentTargets.containsAll(own)) {
+			// @Pseudo marks a target in an optional mod: absent whenever that mod is, on either side.
+			if (!own.isEmpty() && absentTargets.containsAll(own) && !isPseudo(mods, loader, mixinClass)) {
 				misfiled.add("    " + mixinClass.replace('/', '.') + "  ->  " + own);
 			}
 		}
@@ -176,6 +177,15 @@ public final class MixinSweep {
 	}
 
 	// --- reading the mixin metadata -----------------------------------------------------------------
+
+	private static boolean isPseudo(List<ModContainer> mods, ClassLoader loader, String mixinClass) {
+		byte[] bytes = bytes(mods, loader, mixinClass + ".class");
+		if (bytes == null) return false;
+		ClassNode node = new ClassNode();
+		new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		List<AnnotationNode> annotations = node.invisibleAnnotations;
+		return annotations != null && annotations.stream().anyMatch(a -> "Lorg/spongepowered/asm/mixin/Pseudo;".equals(a.desc));
+	}
 
 	/** Target classes named by one mixin's {@code @Mixin(value = ..., targets = ...)}. */
 	private static Set<String> targetsOf(List<ModContainer> mods, ClassLoader loader, String mixinClass) {

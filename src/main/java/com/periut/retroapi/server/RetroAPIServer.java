@@ -5,6 +5,7 @@ import com.periut.retroapi.commandblock.CommandBlockMode;
 import com.periut.retroapi.commandblock.CommandBlockNetworking;
 import com.periut.retroapi.commands.network.ServerCommandNetworking;
 import com.periut.retroapi.commands.util.ServerUtil;
+import com.periut.retroapi.component.ComponentWire;
 import com.periut.retroapi.config.ConfigSyncServer;
 import com.periut.retroapi.dimension.DimensionHelper;
 import com.periut.retroapi.dimension.DimensionRegistration;
@@ -27,6 +28,7 @@ import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.sound.sync.server.SoundSyncServer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
 import net.ornithemc.osl.entrypoints.api.server.ServerModInitializer;
 import net.ornithemc.osl.networking.api.server.ServerConnectionEvents;
 import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
@@ -125,9 +127,12 @@ public class RetroAPIServer implements ServerModInitializer {
 				int itemId = buffer.readVarInt();
 				int damage = buffer.readVarInt();
 				int count = buffer.readVarInt();
+				// The stack's components, sent after the stack by clients that know to.
+				NbtCompound components = buffer.isReadable() ? buffer.readNbtCompound() : null;
 				context.ensureOnMainThread();
-				CreativeGive.setSlot(context.player(), slot,
-					count <= 0 || itemId <= 0 ? null : new ItemStack(itemId, count, damage));
+				ItemStack stack = count <= 0 || itemId <= 0 ? null : new ItemStack(itemId, count, damage);
+				ComponentWire.applyBlob(stack, components);
+				CreativeGive.setSlot(context.player(), slot, stack);
 				return;
 			}
 

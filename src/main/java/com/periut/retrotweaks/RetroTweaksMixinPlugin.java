@@ -251,6 +251,8 @@ public class RetroTweaksMixinPlugin implements IMixinConfigPlugin {
 		// leave it running, but arsenic's @Overwrite bars it too. Under StationAPI the
 		// retroapi-stationapi module's ArsenicDroppedItemTintMixin carries that tint instead.
 		MIXIN_PACKAGE + "client.render.DroppedItemTintMixin",
+		// StationAPI's flattened chunks replace Chunk.setBlock and do their own lighting.
+		MIXIN_PACKAGE + "world.ChunkSameLightMixin",
 		// arsenic.client.class_556Mixin @Overwrites HeldItemRenderer.renderItem the same way.
 		MIXIN_PACKAGE + "client.render.HeldItemSpriteTintMixin"
 	);

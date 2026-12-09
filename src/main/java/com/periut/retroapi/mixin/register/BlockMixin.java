@@ -1,5 +1,6 @@
 package com.periut.retroapi.mixin.register;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.sound.BlockSoundGroup;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import com.periut.retroapi.register.block.RetroBlockAccess;
@@ -518,11 +519,10 @@ public abstract class BlockMixin implements RetroBlockAccess {
 		}
 	}
 
-	@Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true, require = 0)
-	private void retroapi$getRenderType(CallbackInfoReturnable<Integer> cir) {
-		if (this.retroapi$renderType != -1) {
-			cir.setReturnValue(this.retroapi$renderType);
-		}
+	// @ModifyReturnValue: the mesher asks this for every block, and an @Inject allocates per call.
+	@ModifyReturnValue(method = "getRenderType", at = @At("RETURN"), require = 0)
+	private int retroapi$getRenderType(int original) {
+		return this.retroapi$renderType != -1 ? this.retroapi$renderType : original;
 	}
 
 	/**

@@ -36,6 +36,8 @@ public class InventoryComponentMixin {
 
 	@Inject(method = "read", at = @At("TAIL"))
 	private void retroapi$readComponents(DataInputStream in, CallbackInfo ci) {
+		// A server without RetroAPI wrote the vanilla format: let vanilla read it (see RetroWire).
+		if (!com.periut.retroapi.network.RetroWire.serverExtended()) return;
 		if (this.contents != null) {
 			for (ItemStack stack : this.contents) {
 				ComponentWire.read(in, stack);

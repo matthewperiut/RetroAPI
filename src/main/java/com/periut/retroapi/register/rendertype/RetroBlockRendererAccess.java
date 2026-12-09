@@ -13,6 +13,12 @@ public interface RetroBlockRendererAccess {
 	void retroapi$setupSmoothFace(float v1, float v2, float v3, float v4, float shade);
 	void retroapi$cleanupSmoothFace();
 
+	/** As {@code retroapi$setupSmoothFace}, with a colour per channel (face shade and tint already multiplied in). */
+	void retroapi$setupSmoothFace(float v1, float v2, float v3, float v4, float red, float green, float blue);
+
+	/** The sprite forced on every face, or -1. */
+	int retroapi$getTextureOverride();
+
 	/** Forces one sprite on every face (-1 to clear). */
 	void retroapi$setTextureOverride(int sprite);
 

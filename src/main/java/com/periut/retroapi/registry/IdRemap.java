@@ -146,6 +146,8 @@ public final class IdRemap {
 		}
 		int stacks = fixCraftingRecipes() + fixSmelting() + fixAchievements();
 		RetroRecipes.remapFuelIds(this);
+		RetroRecipes.remapMetaSmelting(this);
+		com.periut.retroapi.oredict.OreDictionary.remap(this);
 
 		IdRemapCallback.EVENT.invoker().onIdsRemapped(this);
 
@@ -189,17 +191,22 @@ public final class IdRemap {
 
 	@SuppressWarnings("unchecked")
 	private int fixSmelting() {
-		Map<Integer, ItemStack> recipes =
+		// Raw: StationAPI swaps the Integer keys for its own key type; those entries are left alone.
+		Map<Object, Object> recipes = (Map<Object, Object>) (Map<?, ?>)
 			((SmeltingManagerAccessor) SmeltingRecipeManager.getInstance()).retroapi$getRecipes();
 		int fixed = 0;
 		// Inputs are map KEYS, so rebuild rather than mutate in place.
-		Map<Integer, ItemStack> rebuilt = new HashMap<>();
+		Map<Object, Object> rebuilt = new HashMap<>();
 		boolean keysMoved = false;
-		for (Map.Entry<Integer, ItemStack> entry : recipes.entrySet()) {
-			int input = map(entry.getKey());
-			keysMoved |= input != entry.getKey();
-			if (fix(entry.getValue())) fixed++;
-			rebuilt.put(input, entry.getValue());
+		for (Map.Entry<Object, Object> entry : recipes.entrySet()) {
+			Object key = entry.getKey();
+			if (key instanceof Integer id) {
+				int input = map(id);
+				keysMoved |= input != id;
+				key = input;
+			}
+			if (entry.getValue() instanceof ItemStack out && fix(out)) fixed++;
+			rebuilt.put(key, entry.getValue());
 		}
 		if (keysMoved) {
 			recipes.clear();

@@ -86,11 +86,12 @@ public abstract class AchievementsPageScreenMixin extends Screen {
 
 	@Inject(method = "renderIcons", at = @At("HEAD"))
 	private void retroapi$filterToCurrentPage(int mouseX, int mouseY, float delta, CallbackInfo ci) {
-		if (AchievementPage.getPageCount() <= 1) return;
+		// Not getPageCount() > 1: with every custom page hidden or disabled navigation has only the
+		// vanilla page, and skipping the filter then drew the custom pages' achievements on it.
+		if (!AchievementPage.hasCustomPages()) return;
 		AchievementPage page = AchievementPage.getCurrentPage();
-		if (page == null) return;
 		retroapi$savedAchievements = Achievements.ACHIEVEMENTS;
-		Achievements.ACHIEVEMENTS = new ArrayList<>(page.getAchievements());
+		Achievements.ACHIEVEMENTS = page == null ? new ArrayList<>() : new ArrayList<>(page.getAchievements());
 	}
 
 	@Inject(method = "renderIcons", at = @At("RETURN"))

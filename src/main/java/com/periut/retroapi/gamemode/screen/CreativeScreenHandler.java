@@ -39,6 +39,8 @@ public class CreativeScreenHandler extends ScreenHandler {
     /** Which player-inventory index each slot id maps to, or -1. Rebuilt with the slot list. */
     private int[] inventoryIndexBySlot = new int[0];
     private int destroySlotId = -1;
+    /** One past the last of the layout's own player slots: the hotbar ends here, before the bin and any mod's slots. */
+    private int playerSlotsEnd;
     private boolean inventoryTab;
 
     public CreativeScreenHandler(final PlayerEntity player) {
@@ -93,6 +95,7 @@ public class CreativeScreenHandler extends ScreenHandler {
 
     /** Adds the destroy slot where modern has one, and rebuilds the slot id -> inventory index table. */
     private void finishLayout() {
+        playerSlotsEnd = slots.size();
         // The bin exists only on the inventory tab, as in modern (the item panel's texture draws none).
         // A DestroySlot, not a plain Slot: a plain one refuses stacks it cannot stack onto, and the
         // bin must never refuse.
@@ -320,7 +323,9 @@ public class CreativeScreenHandler extends ScreenHandler {
         }
 
         // Hotbar <-> storage: the hotbar is the last nine player slots, everything from 4 up to it is storage.
-        final int firstHotbar = slots.size() - 1 - COLUMNS;
+        // Counted from the layout's own end, not the list's, so slots a mod appends after the bin (Simple
+        // Backpack's) do not shift it.
+        final int firstHotbar = playerSlotsEnd - COLUMNS;
         final ItemStack moving = slot.getStack();
         final ItemStack before = moving.copy();
 

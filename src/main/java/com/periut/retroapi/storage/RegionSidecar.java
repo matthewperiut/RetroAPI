@@ -223,7 +223,7 @@ public class RegionSidecar {
 			if (reg == null) {
 				// Mod currently missing - defer so the next save carries the entry forward.
 				defer(key, position, stringId, meta);
-				LOGGER.warn("Unknown block {} in sidecar for chunk {},{} - deferred (kept in sidecar)", stringId, chunkX, chunkZ);
+				MissingContent.report(MissingContent.Category.BLOCK, stringId);
 				continue;
 			}
 
@@ -285,6 +285,7 @@ public class RegionSidecar {
 					int blockId = resolveBlockRef(stringId);
 					if (blockId <= 0) {
 						// Owning mod missing: park the entry so the next save carries it forward.
+						MissingContent.report(MissingContent.Category.BLOCK, stringId);
 						deferredData.computeIfAbsent(chunkKey, k -> new ArrayList<>())
 							.add(new DeferredData(dataKey, positions[i], stringId, meta));
 						continue;

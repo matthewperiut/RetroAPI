@@ -43,6 +43,19 @@ public interface StationBridge {
 	/** @return sprite index allocated by StationAPI's GUI-items atlas. */
 	int addItemTexture(String namespace, String path);
 
+	/**
+	 * {@link #addTerrainTexture(String, String)}, placing the sprite at {@code wantedIndex} when that index
+	 * of StationAPI's terrain atlas is free, so a sprite index a mod captured before resolution stays valid.
+	 */
+	default int addTerrainTexture(String namespace, String path, int wantedIndex) {
+		return addTerrainTexture(namespace, path);
+	}
+
+	/** {@link #addTerrainTexture(String, String, int)} for the GUI-items atlas. */
+	default int addItemTexture(String namespace, String path, int wantedIndex) {
+		return addItemTexture(namespace, path);
+	}
+
 	void setItemTexture(Item item, String namespace, String path);
 
 	void addShapedRecipe(ItemStack output, Object... recipe);
@@ -50,6 +63,12 @@ public interface StationBridge {
 	void addShapelessRecipe(ItemStack output, Object... ingredients);
 
 	void addSmeltingRecipe(int inputId, ItemStack output);
+
+	/** Stack (id + metadata) smelting through StationAPI's {@code SmeltingRegistry}. */
+	default void addMetaSmeltingRecipe(ItemStack input, ItemStack output) {}
+
+	/** StationAPI's stack-aware smelting result, or null. */
+	default ItemStack smeltingResult(ItemStack input) { return null; }
 
 	/**
 	 * Mirror a RetroAPI teleport manager onto the player's StationAPI {@code TeleportationManager} slot so a
@@ -114,5 +133,24 @@ public interface StationBridge {
 	 */
 	default ItemStack pickMultipartStack() {
 		return null;
+	}
+
+	/**
+	 * Client: the sprite {@code id} (e.g. {@code "minecraft:block/cobblestone"}) in StationAPI's game atlas,
+	 * as an opaque handle, or null before the atlas exists. A rebuilt atlas (texture pack switch, resource
+	 * reload) hands out a new handle, so comparing handles detects a rebuild.
+	 */
+	default Object atlasSprite(String id) {
+		return null;
+	}
+
+	/** Client: the handle's base frame as row-major ARGB ({@code width * height} ints, square sprites only), or null. */
+	default int[] atlasSpritePixels(Object sprite) {
+		return null;
+	}
+
+	/** Client: overwrite the handle's base frame with ARGB pixels of the same size and upload it to the atlas. */
+	default boolean uploadAtlasSprite(Object sprite, int[] argb) {
+		return false;
 	}
 }

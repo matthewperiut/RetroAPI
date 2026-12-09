@@ -1,5 +1,6 @@
 package com.periut.retroapi.oredict;
 
+import com.periut.retroapi.registry.IdRemap;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -82,6 +83,17 @@ public final class OreDictionary {
 			}
 		}
 		return names;
+	}
+
+	/**
+	 * Repoints every entry at its content's new id after a world or server remap. Called by
+	 * {@link IdRemap#apply} before {@code IdRemapCallback} fires. Stacks handed to listeners earlier are copies
+	 * and are not touched: a listener that caches them must fix them itself.
+	 */
+	public static synchronized void remap(IdRemap remap) {
+		for (List<ItemStack> ores : ORES.values()) {
+			remap.fix(ores);
+		}
 	}
 
 	/** Replays every existing entry to the listener, then calls it for each later registration. */

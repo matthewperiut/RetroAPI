@@ -9,8 +9,11 @@ import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import com.periut.retroapi.storage.MissingContent;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -31,6 +34,13 @@ public class ItemStackMixin {
 	@Shadow public int count;
 	@Shadow public int damage;
 
+	/**
+	 * The string-id keys of a stack whose item's mod is not installed this session. Such a stack reads as an
+	 * empty id-0 stack; keeping its keys lets it write itself back unchanged, so a container that holds it
+	 * (a modded block entity, a mod's own save file) still has the item when the mod returns.
+	 */
+	@Unique private NbtCompound retroapi$missingItem;
+
 	@Inject(method = "writeNbt", at = @At("RETURN"))
 	private void retroapi$writeNbt(NbtCompound nbt, CallbackInfoReturnable<NbtCompound> cir) {
 		String stringId = resolveStringId(this.itemId);
@@ -42,6 +52,18 @@ public class ItemStackMixin {
 			// Clamp to empty so vanilla sees nothing (avoids stone appearing in inventories)
 			nbt.putShort("id", (short) 0);
 			nbt.putByte("Count", (byte) 0);
+		} else if (this.retroapi$missingItem != null && this.itemId == 0) {
+			for (NbtElement element : this.retroapi$missingItem.values()) {
+				nbt.put(element.getKey(), element);
+			}
+		}
+	}
+
+	/** copy()/split() make a fresh stack; a missing-mod stack must stay one. */
+	@Inject(method = {"copy", "split"}, at = @At("RETURN"))
+	private void retroapi$copyMissingItem(CallbackInfoReturnable<ItemStack> cir) {
+		if (this.retroapi$missingItem != null && cir.getReturnValue() != null) {
+			((ItemStackMixin) (Object) cir.getReturnValue()).retroapi$missingItem = this.retroapi$missingItem;
 		}
 	}
 
@@ -70,7 +92,20 @@ public class ItemStackMixin {
 			if (itemReg != null) {
 				this.itemId = itemReg.getItem().id;
 			} else {
-				// Not a RetroAPI item (could be vanilla stationapi:id like "minecraft:stone") - leave as-is
+				// Not a RetroAPI item. A vanilla stationapi:id like "minecraft:stone" is left as-is; a
+				// modded id whose mod is missing is kept so writeNbt can put it back unchanged.
+				if (this.itemId == 0 && !"minecraft".equals(parts[0])) {
+					NbtCompound kept = new NbtCompound();
+					for (NbtElement element : nbt.values()) {
+						String key = element.getKey();
+						if ("retroapi:id".equals(key) || "retroapi:count".equals(key)
+								|| "retroapi:damage".equals(key) || "stationapi:id".equals(key)) {
+							kept.put(key, element);
+						}
+					}
+					this.retroapi$missingItem = kept;
+					MissingContent.report(MissingContent.Category.ITEM, stringId);
+				}
 				return;
 			}
 		}

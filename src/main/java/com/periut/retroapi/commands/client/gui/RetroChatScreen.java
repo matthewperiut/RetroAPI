@@ -40,6 +40,11 @@ public class RetroChatScreen extends Screen {
     private String draft = "";
     /** Set while a left-drag that began in the input box is still going. */
     private boolean selecting;
+    /**
+     * Ticks during which a lone '/' character is the echo of the key that opened this screen. Under SDL
+     * the key and its character arrive as two events, and only the key was consumed by the game.
+     */
+    private int slashEchoTicks;
 
     public RetroChatScreen() {
         this("");
@@ -73,9 +78,19 @@ public class RetroChatScreen extends Screen {
         RetroChatHud.getInstance().resetScroll();
     }
 
+    /** Chat opened by the '/' key, modern style: the slash is already typed. */
+    public static RetroChatScreen openedBySlash() {
+        final RetroChatScreen screen = new RetroChatScreen("/");
+        screen.slashEchoTicks = 3;
+        return screen;
+    }
+
     @Override
     public void tick() {
         input.tick();
+        if (slashEchoTicks > 0) {
+            slashEchoTicks--;
+        }
     }
 
     @Override
@@ -85,6 +100,13 @@ public class RetroChatScreen extends Screen {
 
     @Override
     protected void keyPressed(final char typed, final int keyCode) {
+        if (slashEchoTicks > 0) {
+            slashEchoTicks = 0;
+            if (keyCode == 0 && typed == '/') {
+                return;
+            }
+        }
+
         if (suggestor.keyPressed(typed, keyCode)) {
             return;
         }

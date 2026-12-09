@@ -139,6 +139,8 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 
 	@Inject(method = "read(Ljava/io/DataInputStream;)V", at = @At("RETURN"))
 	private void retroapi$readExtended(DataInputStream input, CallbackInfo ci) throws IOException {
+		// A server without RetroAPI wrote the vanilla format: let vanilla read it (see RetroWire).
+		if (!com.periut.retroapi.network.RetroWire.serverExtended()) return;
 		retroapi$extCount = input.readShort() & 0xFFFF;
 		if (retroapi$extCount > 0) {
 			retroapi$extIndices = new int[retroapi$extCount];

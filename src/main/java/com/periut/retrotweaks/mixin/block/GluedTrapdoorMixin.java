@@ -64,12 +64,14 @@ public abstract class GluedTrapdoorMixin extends Block {
 
 	@Unique
 	private void retrotweaks$playRefusalSound(World world, PlayerEntity player, int x, int y, int z) {
+		// getSound(), not getBreakSound(): the latter is client-only and threw NoSuchMethodError on a dedicated server.
 		if (!Config.SOUNDS.trapdoorRefusalSound) return;
 		float pitch = ((world.random.nextFloat() - world.random.nextFloat()) * 0.2F + 1.0F) * 0.8F;
 		if (player != null) {
-			world.playSound(player, this.soundGroup.getBreakSound(), 1.0F, pitch);
+			world.playSound(player, this.soundGroup.getSound(), 1.0F, pitch);
 		} else {
-			world.playSound(x + 0.5F, y + 0.5F, z + 0.5F, this.soundGroup.getBreakSound(), 1.0F, pitch);
+			// Redstone runs on the server only: send it, or multiplayer clients never hear it.
+			com.periut.retroapi.sound.api.RetroWorldSounds.playToAll(world, x + 0.5F, y + 0.5F, z + 0.5F, this.soundGroup.getSound(), 1.0F, pitch);
 		}
 	}
 }

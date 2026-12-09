@@ -15,4 +15,7 @@ public interface SlotAccessor {
 
 	@Accessor("inventory")
 	Inventory retrotweaks$getInventory();
+
+	@Accessor("index")
+	int retrotweaks$getIndex();
 }

@@ -85,6 +85,7 @@ public class SidecarManager {
 		cache.clear();
 		inventoryCache.clear();
 		InventorySidecar.clearPending();
+		MissingContent.logSummary();
 		PlayerDimensionSidecar.reset();
 		PlayerItemSidecar.reset();
 		RetroDataSidecar.reset();

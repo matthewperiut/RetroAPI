@@ -27,6 +27,7 @@ import java.util.*;
 import com.periut.retroapi.component.ComponentNbt;
 import com.periut.retroapi.component.RetroComponentHolder;
 import net.minecraft.nbt.NbtDouble;
+import com.periut.retroapi.mixin.register.BlockEntityIdsAccessor;
 
 public class InventorySidecar {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/InventorySidecar");
@@ -58,10 +59,31 @@ public class InventorySidecar {
 	public static void clearPending() {
 		pendingBlockEntities.clear();
 		pendingFullEntities.clear();
+		pendingInventoryItems.clear();
+		pendingItemEntities.clear();
 	}
+
+	/**
+	 * Container stacks (sidecar {@code inventoryItems} entries) that could not go back into their
+	 * container at load: the item's mod is missing, or every slot is taken. Same PEEK semantics as
+	 * {@link #pendingFullEntities}: re-written on every save until a later load places them.
+	 */
+	private static final Map<String, NbtList> pendingInventoryItems = new HashMap<>();
+
+	/** Dropped-item entities whose item's mod is missing (sidecar {@code itemEntities}); PEEKED on save. */
+	private static final Map<String, NbtList> pendingItemEntities = new HashMap<>();
 
 	private final File file;
 	private NbtCompound root;
+
+	/**
+	 * Pending maps are static, so key them by this sidecar's file (one per region per dimension) as
+	 * well as the chunk: the overworld and the Nether both have a chunk "3,4", and on a dedicated
+	 * server both are loaded at once.
+	 */
+	private String pendingKey(String chunkKey) {
+		return file.getPath() + "|" + chunkKey;
+	}
 	private boolean dirty = false;
 
 	public InventorySidecar(File file) {
@@ -173,8 +195,9 @@ public class InventorySidecar {
 			}
 
 			nbt.put("TileEntities", filteredTEs);
-			// Merge in any pending (deferred) block entities that couldn't be restored
-			NbtList pending = pendingBlockEntities.remove(chunkKey);
+			// Merge in any pending (deferred) block entities that couldn't be restored. PEEK, not remove:
+			// a still-loaded chunk autosaves many times and every save must carry them again.
+			NbtList pending = pendingBlockEntities.get(pendingKey(chunkKey));
 			if (pending != null) {
 				for (int i = 0; i < pending.size(); i++) {
 					moddedBEs.add(pending.get(i));
@@ -183,6 +206,8 @@ public class InventorySidecar {
 			if (moddedBEs.size() > 0) {
 				chunkData.put("blockEntities", moddedBEs);
 			}
+			// Container stacks that could not be put back at load (mod missing / no free slot).
+			appendAll(inventoryItems, pendingInventoryItems.get(pendingKey(chunkKey)));
 			if (inventoryItems.size() > 0) {
 				chunkData.put("inventoryItems", inventoryItems);
 			}
@@ -226,12 +251,13 @@ public class InventorySidecar {
 			nbt.put("Entities", filteredEntities);
 			// Carry forward modded full-entities we couldn't reconstruct (mod removed) so they
 			// survive this save and restore when the mod returns. PEEK, do not remove (see field doc).
-			NbtList pendingFull = pendingFullEntities.get(chunkKey);
+			NbtList pendingFull = pendingFullEntities.get(pendingKey(chunkKey));
 			if (pendingFull != null) {
 				for (int i = 0; i < pendingFull.size(); i++) {
 					fullEntities.add(pendingFull.get(i));
 				}
 			}
+			appendAll(moddedEntities, pendingItemEntities.get(pendingKey(chunkKey)));
 			if (moddedEntities.size() > 0) {
 				chunkData.put("itemEntities", moddedEntities);
 			}
@@ -301,20 +327,32 @@ public class InventorySidecar {
 					Block.BLOCKS_WITH_ENTITY[blockId] = true;
 				}
 
+				// Block entity type from a mod that is not installed: keep it verbatim rather than let
+				// createFromNbt print a line and return null (which dropped it).
+				String beId = beNbt.getString("id");
+				if (!BlockEntityIdsAccessor.retroapi$getIdToClass().containsKey(beId)) {
+					MissingContent.report(MissingContent.Category.BLOCK_ENTITY, beId);
+					deferredBEs.add(beNbt);
+					continue;
+				}
+
 				BlockEntity be = BlockEntity.createFromNbt(beNbt);
 				if (be != null) {
 					chunk.addBlockEntity(be);
+				} else {
+					deferredBEs.add(beNbt);
 				}
 			}
 
 			if (deferredBEs.size() > 0) {
-				pendingBlockEntities.put(chunkKey, deferredBEs);
+				pendingBlockEntities.put(pendingKey(chunkKey), deferredBEs);
 			} else {
-				pendingBlockEntities.remove(chunkKey);
+				pendingBlockEntities.remove(pendingKey(chunkKey));
 			}
 		}
 
 		// 2. Restore RetroAPI items into vanilla block entity inventories
+		NbtList unplacedItems = new NbtList();
 		if (chunkData.contains("inventoryItems")) {
 			NbtList inventoryItems = chunkData.getList("inventoryItems");
 			for (int i = 0; i < inventoryItems.size(); i++) {
@@ -328,17 +366,29 @@ public class InventorySidecar {
 				int damage = entry.getShort("Damage");
 
 				int numericId = resolveNumericId(stringId);
-				if (numericId <= 0) continue;
-
-				int localX = bx & 15;
-				int localZ = bz & 15;
-				BlockEntity be = chunk.getBlockEntity(localX, by, localZ);
-				if (!(be instanceof Inventory inv)) continue;
+				if (numericId <= 0) {
+					// Mod missing: keep the entry for a later load instead of dropping it.
+					MissingContent.report(MissingContent.Category.ITEM, stringId);
+					unplacedItems.add(entry);
+					continue;
+				}
 
 				ItemStack stack = new ItemStack(numericId, count, damage);
 				// Restore data components saved alongside id/count/damage.
 				ComponentNbt.read(
 					(RetroComponentHolder) (Object) stack, entry);
+
+				int localX = bx & 15;
+				int localZ = bz & 15;
+				BlockEntity be = chunk.getBlockEntity(localX, by, localZ);
+				if (!(be instanceof Inventory inv)) {
+					// The container is gone (broken while this item's mod was absent): drop the stack
+					// where it stood, as breaking the container would have, instead of losing it.
+					ItemEntity dropped = new ItemEntity(world, bx + 0.5, by + 0.5, bz + 0.5, stack);
+					dropped.velocityX = dropped.velocityY = dropped.velocityZ = 0.0;
+					chunk.addEntity(dropped);
+					continue;
+				}
 
 				// Temporarily null out world to prevent markDirty from triggering
 				// recursive chunk loading during restore (b1.8+ markDirty accesses world)
@@ -359,7 +409,9 @@ public class InventorySidecar {
 							}
 						}
 						if (!placed) {
-							LOGGER.warn("No free slot for {} at {},{},{} - discarding", stringId, bx, by, bz);
+							// Every slot is in use: keep it recorded and retry on a later load.
+							LOGGER.warn("No free slot for {} at {},{},{} - kept for a later load", stringId, bx, by, bz);
+							unplacedItems.add(entry);
 						}
 					}
 				} finally {
@@ -368,7 +420,14 @@ public class InventorySidecar {
 			}
 		}
 
+		if (unplacedItems.size() > 0) {
+			pendingInventoryItems.put(pendingKey(chunkKey), unplacedItems);
+		} else {
+			pendingInventoryItems.remove(pendingKey(chunkKey));
+		}
+
 		// 3. Restore item entities by creating them directly (not via NBT deserialization)
+		NbtList unknownItemEntities = new NbtList();
 		if (chunkData.contains("itemEntities")) {
 			NbtList itemEntities = chunkData.getList("itemEntities");
 			for (int i = 0; i < itemEntities.size(); i++) {
@@ -380,7 +439,11 @@ public class InventorySidecar {
 				if (!itemTag.contains("retroapi:id")) continue;
 
 				int numericId = resolveNumericId(itemTag.getString("retroapi:id"));
-				if (numericId <= 0) continue;
+				if (numericId <= 0) {
+					MissingContent.report(MissingContent.Category.ITEM, itemTag.getString("retroapi:id"));
+					unknownItemEntities.add(entityNbt);
+					continue;
+				}
 
 				int count = itemTag.contains("retroapi:count")
 					? (itemTag.getByte("retroapi:count") & 0xFF)
@@ -420,6 +483,12 @@ public class InventorySidecar {
 			}
 		}
 
+		if (unknownItemEntities.size() > 0) {
+			pendingItemEntities.put(pendingKey(chunkKey), unknownItemEntities);
+		} else {
+			pendingItemEntities.remove(pendingKey(chunkKey));
+		}
+
 		// 4. Restore RetroAPI modded full entities via the vanilla NBT reconstructor.
 		//    RetroEntities.register inserted the class into EntityRegistry.idToClass keyed by
 		//    id.toString(), so getEntityFromNbt resolves it, runs the (World) ctor, and calls
@@ -436,6 +505,7 @@ public class InventorySidecar {
 				// mod returns. Never feed an unknown id to getEntityFromNbt (it would just drop it).
 				if (entityId == null || entityId.isEmpty()
 						|| RetroRegistry.getEntityByStringId(entityId) == null) {
+					MissingContent.report(MissingContent.Category.ENTITY, entityId);
 					deferredEntities.add(entityNbt);
 					continue;
 				}
@@ -453,9 +523,17 @@ public class InventorySidecar {
 			}
 
 			if (deferredEntities.size() > 0) {
-				pendingFullEntities.put(chunkKey, deferredEntities);
+				pendingFullEntities.put(pendingKey(chunkKey), deferredEntities);
 			} else {
-				pendingFullEntities.remove(chunkKey);
+				pendingFullEntities.remove(pendingKey(chunkKey));
+			}
+		}
+	}
+
+	private static void appendAll(NbtList into, NbtList from) {
+		if (from != null) {
+			for (int i = 0; i < from.size(); i++) {
+				into.add(from.get(i));
 			}
 		}
 	}

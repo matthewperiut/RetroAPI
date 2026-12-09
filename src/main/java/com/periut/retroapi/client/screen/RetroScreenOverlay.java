@@ -27,6 +27,15 @@ public interface RetroScreenOverlay {
         return false;
     }
 
+    /**
+     * A key with the pointer over an item (one of the overlay's, or a slot it acts on: a recipe key,
+     * a hotbar digit). Asked before any text box sees the key, so the hovered item wins over typing.
+     * True when the overlay used the key; the screen then drops it.
+     */
+    default boolean hoverKeyPressed(final Screen screen, final char typed, final int keyCode) {
+        return false;
+    }
+
     /** The screen's own text box took the keyboard: the overlay drops its focus. */
     default void releaseTextFocus(final Screen screen) {
     }

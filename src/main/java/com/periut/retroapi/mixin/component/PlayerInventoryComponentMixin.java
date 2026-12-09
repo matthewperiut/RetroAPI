@@ -10,6 +10,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.periut.retroapi.component.ComponentMerge;
+
 import java.util.HashMap;
 
 /**
@@ -35,5 +39,17 @@ public class PlayerInventoryComponentMixin {
 				.retroapi$setComponents(new HashMap<>(src.retroapi$components()));
 		}
 		return placed;
+	}
+
+	/**
+	 * Pickup merges into the first slot with the same id (and damage, for subtyped items). Also
+	 * require the same components, so a picked-up stack never vanishes into a stack with other data.
+	 */
+	@WrapOperation(
+		method = "indexOf(Lnet/minecraft/item/ItemStack;)I",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;isStackable()Z"))
+	private boolean retroapi$mergeOnlySameComponents(ItemStack slotStack, Operation<Boolean> original,
+			@Local(argsOnly = true) ItemStack incoming) {
+		return original.call(slotStack) && ComponentMerge.sameComponents(slotStack, incoming);
 	}
 }

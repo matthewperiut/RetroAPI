@@ -2,8 +2,7 @@ package com.periut.retroapi.fluid;
 
 import net.minecraft.world.World;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.periut.retroapi.registry.ContentKeyedMap;
 
 /**
  * Block id + side -> {@link FluidStorage}, the beta stand-in for Fabric's {@code BlockApiLookup}. Register
@@ -25,7 +24,8 @@ public final class FluidLookup {
 		FluidStorage find(World world, int x, int y, int z, int side);
 	}
 
-	private static final Map<Integer, Provider> PROVIDERS = new HashMap<>();
+	// Keyed by the Block behind the id, so a provider follows its block when a world remaps it.
+	private static final ContentKeyedMap<Provider> PROVIDERS = ContentKeyedMap.blocks();
 
 	private FluidLookup() {
 	}

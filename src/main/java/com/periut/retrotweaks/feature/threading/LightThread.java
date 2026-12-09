@@ -27,6 +27,12 @@ public final class LightThread {
 	public static volatile boolean stop;
 
 	/**
+	 * Main thread only: this frame already carries part of a tick, so the main thread's own lighting
+	 * budget steps aside for it. The light thread's share, during the swap, is unaffected.
+	 */
+	public static boolean tickFrame;
+
+	/**
 	 * Main thread: hands the worlds to the light thread if any has work. A true return MUST be paired with
 	 * {@link #reclaim} in a {@code finally}, before any other world access.
 	 */

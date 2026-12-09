@@ -1,5 +1,6 @@
 package com.periut.retroapi.mixin.storage;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
 import com.periut.retroapi.storage.ExtendedBlocksAccess;
@@ -49,12 +50,12 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		return retroapi$extendedBlocks;
 	}
 
-	@Inject(method = "getBlockId", at = @At("RETURN"), cancellable = true)
-	private void retroapi$getBlockAt(int x, int y, int z, CallbackInfoReturnable<Integer> cir) {
+	// @ModifyReturnValue, not a cancellable @Inject: this is the hottest method in the game, read from
+	// the mesher threads too, and an @Inject allocates a CallbackInfoReturnable on every call.
+	@ModifyReturnValue(method = "getBlockId", at = @At("RETURN"))
+	private int retroapi$getBlockAt(int original, int x, int y, int z) {
 		int index = ChunkExtendedBlocks.toIndex(x, y, z);
-		if (retroapi$extendedBlocks.hasEntry(index)) {
-			cir.setReturnValue(retroapi$extendedBlocks.getBlockId(index));
-		}
+		return retroapi$extendedBlocks.hasEntry(index) ? retroapi$extendedBlocks.getBlockId(index) : original;
 	}
 
 	@Inject(method = "setBlock(IIII)Z", at = @At("HEAD"), cancellable = true)

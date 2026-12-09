@@ -1,5 +1,8 @@
 package com.periut.retroapi.entity.spawnegg;
 
+import com.periut.retroapi.component.RetroLayeredTexture;
+import com.periut.retroapi.component.RetroTextureLayer;
+import com.periut.retroapi.entity.RetroAgeable;
 import com.periut.retroapi.gamemode.RetroGameMode;
 import com.periut.retroapi.gamemode.RetroGameModes;
 import net.minecraft.entity.Entity;
@@ -10,6 +13,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
+import java.util.List;
+
 /**
  * A spawn egg, ported from modern's {@code SpawnEggItem}.
  *
@@ -19,7 +24,7 @@ import net.minecraft.world.World;
  * <p>On use it is modern's {@code useOn}: place the mob in the block <em>against</em> the clicked
  * face, facing a random way, and take one off the stack unless the player is in creative. Server only.
  */
-public class SpawnEggItem extends Item {
+public class SpawnEggItem extends Item implements RetroLayeredTexture {
 
     private final String entityId;
 
@@ -31,6 +36,44 @@ public class SpawnEggItem extends Item {
     /** The vanilla {@code EntityRegistry} id this egg spawns, e.g. {@code "Pig"}. */
     public String getEntityId() {
         return entityId;
+    }
+
+    /** The classic two-colour look while {@link ClassicSpawnEggs#enabled} is on, else the normal sprite. */
+    @Override
+    public List<RetroTextureLayer> getTextureLayers(final ItemStack stack) {
+        return ClassicSpawnEggs.layersFor(entityId);
+    }
+
+    /**
+     * Modern's egg-on-mob: used on a grown mob of this egg's own kind that has a baby form
+     * ({@link RetroAgeable}), it hatches a baby there instead. Any other mob is left alone. Server only.
+     */
+    @Override
+    public void useOnEntity(final ItemStack stack, final LivingEntity target) {
+        final World world = target.world;
+        if (world == null || world.isRemote || !(target instanceof RetroAgeable parent) || parent.isBaby()
+            || !entityId.equals(EntityRegistry.getId(target))) {
+            return;
+        }
+
+        final LivingEntity baby = parent.createBaby(world);
+        if (baby == null) {
+            return;
+        }
+        baby.setPositionAndAnglesKeepPrevAngles(target.x, target.y, target.z, target.yaw, 0.0F);
+        if (!world.spawnEntity(baby)) {
+            return;
+        }
+
+        // useOnEntity is not told who used it: the user is whoever is holding this very stack.
+        for (final PlayerEntity player : world.players) {
+            if (player.getHand() == stack) {
+                if (!RetroGameModes.is(player, RetroGameMode.CREATIVE)) {
+                    stack.count--;
+                }
+                break;
+            }
+        }
     }
 
     @Override

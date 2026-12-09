@@ -2,8 +2,7 @@ package com.periut.retroapi.redstone;
 
 import net.minecraft.block.Block;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.periut.retroapi.registry.ContentKeyedMap;
 
 /**
  * Registry of {@link RedstoneConnectable}s by block id. For a registered block, its answer replaces vanilla's
@@ -11,7 +10,8 @@ import java.util.Map;
  * Register from {@code initRetro()} only. Applied by {@code mixin.redstone.RedstoneWireConnectMixin}.
  */
 public final class RedstoneConnect {
-	private static final Map<Integer, RedstoneConnectable> CONNECTABLES = new HashMap<>();
+	// Keyed by the Block behind the id, so a check follows its block when a world remaps it.
+	private static final ContentKeyedMap<RedstoneConnectable> CONNECTABLES = ContentKeyedMap.blocks();
 
 	private RedstoneConnect() {
 	}

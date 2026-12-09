@@ -7,8 +7,7 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.periut.retroapi.registry.ContentKeyedMap;
 import java.util.Objects;
 import java.util.function.Predicate;
 
@@ -38,7 +37,8 @@ public final class SidedInventories {
 		Inventory find(World world, int x, int y, int z, RetroDirection side);
 	}
 
-	private static final Map<Integer, Provider> PROVIDERS = new HashMap<>();
+	// Keyed by the Block behind the id, so a provider follows its block when a world remaps it.
+	private static final ContentKeyedMap<Provider> PROVIDERS = ContentKeyedMap.blocks();
 
 	private SidedInventories() {
 	}

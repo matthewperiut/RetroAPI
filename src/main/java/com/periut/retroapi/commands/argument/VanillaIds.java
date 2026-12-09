@@ -3,9 +3,11 @@ package com.periut.retroapi.commands.argument;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The mod's own {@code minecraft:} registry: every vanilla block and item, by name.
@@ -32,6 +34,8 @@ public final class VanillaIds {
     private static final Map<String, VanillaItem> CANONICAL = new LinkedHashMap<>();
     private static final Map<String, VanillaItem> ALIASES = new LinkedHashMap<>();
     private static final Map<Integer, String> BY_ID = new LinkedHashMap<>();
+    /** Aliases that name a subtype (red_wool, bone_meal...): suggested alongside the canonical names. */
+    private static final Set<String> VARIANTS = new LinkedHashSet<>();
 
     private VanillaIds() {
     }
@@ -279,18 +283,18 @@ public final class VanillaIds {
         alias("mob_spawner", 52, 0);
         alias("monster_spawner", 52, 0);
         alias("web", 30, 0);
-        alias("tall_grass", 31, 1);
+        variant("tall_grass", 31, 1);
         // Block 31's three metas, which vanilla never named apart. "dead_shrub" and not "dead_bush":
         // block 32 is a separate block that draws with the same sprite and already owns that name.
-        alias("dead_shrub", 31, 0);
-        alias("short_grass", 31, 1);
-        alias("fern", 31, 2);
+        variant("dead_shrub", 31, 0);
+        variant("short_grass", 31, 1);
+        variant("fern", 31, 2);
 
         // Wool: beta stores the colour as damage, modern gives each its own id.
         final String[] colors = {"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
             "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
         for (int meta = 0; meta < colors.length; meta++) {
-            alias(colors[meta] + "_wool", 35, meta);
+            variant(colors[meta] + "_wool", 35, meta);
         }
 
         // Dye, in beta's order, named the way modern names each dye.
@@ -298,16 +302,53 @@ public final class VanillaIds {
             "cyan_dye", "light_gray_dye", "gray_dye", "pink_dye", "lime_dye", "yellow_dye", "light_blue_dye",
             "magenta_dye", "orange_dye", "bone_meal"};
         for (int meta = 0; meta < dyes.length; meta++) {
-            alias(dyes[meta], 351, meta);
+            variant(dyes[meta], 351, meta);
         }
 
-        alias("spruce_log", 17, 1);
-        alias("birch_log", 17, 2);
-        alias("spruce_leaves", 18, 1);
-        alias("birch_leaves", 18, 2);
-        alias("sandstone_slab", 44, 1);
-        alias("oak_slab", 44, 2);
-        alias("cobblestone_slab", 44, 3);
+        variant("oak_log", 17, 0);
+        variant("spruce_log", 17, 1);
+        variant("birch_log", 17, 2);
+        variant("oak_leaves", 18, 0);
+        variant("spruce_leaves", 18, 1);
+        variant("birch_leaves", 18, 2);
+        variant("oak_sapling", 6, 0);
+        variant("spruce_sapling", 6, 1);
+        variant("birch_sapling", 6, 2);
+        variant("smooth_stone_slab", 44, 0);
+        variant("sandstone_slab", 44, 1);
+        variant("oak_slab", 44, 2);
+        variant("cobblestone_slab", 44, 3);
+        variant("charcoal", 263, 1);
+
+        // Beta's own names for the same subtypes: its display names (Rose Red, Cactus Green,
+        // Dandelion Yellow, Wooden Slab...) and its translation keys (dyePowder.silver, cloth.red,
+        // stoneSlab.cobble...), snake_cased.
+        final String[] dyeDisplay = {"ink_sac", "rose_red", "cactus_green", "cocoa_beans", "lapis_lazuli",
+            "purple_dye", "cyan_dye", "light_gray_dye", "gray_dye", "pink_dye", "lime_dye", "dandelion_yellow",
+            "light_blue_dye", "magenta_dye", "orange_dye", "bone_meal"};
+        final String[] dyeKeys = {"black", "red", "green", "brown", "blue", "purple", "cyan", "silver", "gray",
+            "pink", "lime", "yellow", "light_blue", "magenta", "orange", "white"};
+        for (int meta = 0; meta < 16; meta++) {
+            variant(dyeDisplay[meta], 351, meta);
+            alias("dye_powder_" + dyeKeys[meta], 351, meta);
+            alias(dyeKeys[meta] + "_dye", 351, meta);
+            // Wool keys run the other way round: damage 15 - i is the colour of dye i.
+            alias("cloth_" + dyeKeys[meta], 35, 15 - meta);
+            alias(dyeKeys[meta] + "_wool", 35, 15 - meta);
+        }
+        final String[] slabKeys = {"stone", "sand", "wood", "cobble"};
+        for (int meta = 0; meta < slabKeys.length; meta++) {
+            alias("stone_slab_" + slabKeys[meta], 44, meta);
+            alias(slabKeys[meta] + "_slab", 44, meta);
+        }
+        variant("wooden_slab", 44, 2);
+        alias("cobble_slab", 44, 3);
+        alias("spruce_wood", 17, 1);
+        alias("birch_wood", 17, 2);
+        alias("pine_log", 17, 1);
+        alias("pine_leaves", 18, 1);
+        alias("pine_sapling", 6, 1);
+        alias("shrub", 31, 0);
     }
 
     private static void block(final String name, final int id) {
@@ -322,7 +363,16 @@ public final class VanillaIds {
     }
 
     private static void alias(final String name, final int id, final int meta) {
-        ALIASES.put(name, new VanillaItem(id, meta));
+        // putIfAbsent: the first name registered for a subtype keeps it (aliasFor relies on order).
+        ALIASES.putIfAbsent(name, new VanillaItem(id, meta));
+    }
+
+    /** An alias that names a subtype, and is therefore suggested. */
+    private static void variant(final String name, final int id, final int meta) {
+        alias(name, id, meta);
+        if (!CANONICAL.containsKey(name)) {
+            VARIANTS.add(name);
+        }
     }
 
     /** Resolves a path with no namespace, or with the {@code minecraft} namespace. Null if unknown. */
@@ -336,9 +386,11 @@ public final class VanillaIds {
         return BY_ID.get(id);
     }
 
-    /** Canonical names only - the list the completion window shows. */
+    /** Canonical names plus the subtype names - the list the completion window shows. */
     public static List<String> names() {
-        return Collections.unmodifiableList(new ArrayList<>(CANONICAL.keySet()));
+        final List<String> names = new ArrayList<>(CANONICAL.keySet());
+        names.addAll(VARIANTS);
+        return Collections.unmodifiableList(names);
     }
 
     /**

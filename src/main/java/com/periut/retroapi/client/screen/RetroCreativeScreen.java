@@ -145,6 +145,11 @@ public class RetroCreativeScreen extends HandledScreen {
         }
     }
 
+    /** Whether the search box has the keyboard (search tab open and focused). See {@link RetroScreenOverlays#isTyping}. */
+    public boolean isSearchFocused() {
+        return isSearchTab() && searchFocused;
+    }
+
     /** The search box takes the keyboard from any overlay, so only one box ever has it. */
     private void focusSearch() {
         searchFocused = true;
@@ -465,6 +470,10 @@ public class RetroCreativeScreen extends HandledScreen {
             drawArmorSilhouettes(left, top);
             drawPlayer();
         }
+        // drawTabIcon leaves the depth test off; HandledScreen draws the slots right after this assuming it is on
+        // (vanilla only re-enables it after a hovered slot's highlight), so 3D items before the hovered slot would
+        // draw their back faces over their front ones.
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
     }
 
     /**
@@ -956,8 +965,33 @@ public class RetroCreativeScreen extends HandledScreen {
 
     @Override
     protected void keyPressed(final char typed, final int keyCode) {
-        // An overlay's text box has the keyboard: every key is its, none of the shortcuts below
-        // (hotbar swap, page keys, the inventory key) and not this screen's search box. The base
+        // A key aimed at the item under the pointer (NEI's recipe/usage keys, its panel's hotbar
+        // digits) comes before any text box, focused or not.
+        if (RetroScreenOverlays.hoverKeyPressed(this, typed, keyCode)) {
+            return;
+        }
+
+        // Modern's hotbar swap: a number key over any slot puts what is under the pointer into that
+        // hotbar slot. While a slot is hovered the number is always swallowed, whatever the swap did,
+        // because a key can arrive twice (the press, and on some backends a character-only echo);
+        // the same-tick guard stops the echo swapping a second time and undoing the first.
+        // The hovered slot wins over a focused search box (this one or an overlay's): over a slot the
+        // digit swaps, elsewhere it is text.
+        final int digit = retroapi$hotbarDigit(typed, keyCode);
+        if (digit >= 0) {
+            final int hovered = hoveredSlotId(lastMouseX, lastMouseY);
+            if (hovered >= 0) {
+                if (ticks != lastSwapTick || digit != lastSwapDigit) {
+                    creativeHandler.swapToHotbar(hovered, digit);
+                    lastSwapTick = ticks;
+                    lastSwapDigit = digit;
+                }
+                return;
+            }
+        }
+
+        // An overlay's text box has the keyboard: every other key is its, none of the shortcuts below
+        // (page keys, the inventory key) and not this screen's search box. The base
         // class is where the overlay reads keys.
         if (RetroScreenOverlays.hasTextFocus(this)) {
             searchFocused = false;
@@ -974,25 +1008,6 @@ public class RetroCreativeScreen extends HandledScreen {
             return;
         }
 
-        // Modern's hotbar swap: a number key over any slot puts what is under the pointer into that
-        // hotbar slot. While a slot is hovered the number is always swallowed, whatever the swap did,
-        // because a key can arrive twice (the press, and on some backends a character-only echo);
-        // the same-tick guard stops the echo swapping a second time and undoing the first.
-        // While the search box has the keyboard the digits are text, as in modern, so they fall
-        // through to it below.
-        final int digit = isSearchTab() && searchFocused ? -1 : retroapi$hotbarDigit(typed, keyCode);
-        if (digit >= 0) {
-            final int hovered = hoveredSlotId(lastMouseX, lastMouseY);
-            if (hovered >= 0) {
-                if (ticks != lastSwapTick || digit != lastSwapDigit) {
-                    creativeHandler.swapToHotbar(hovered, digit);
-                    lastSwapTick = ticks;
-                    lastSwapDigit = digit;
-                }
-                return;
-            }
-        }
-
         // The search field only exists on the search tab; elsewhere the keys belong to vanilla, so E
         // still closes the screen. Results are rebuilt only when the key actually changed the text.
         // Unfocused (an overlay's box took the keyboard and let go), the keys are vanilla's too.
@@ -1005,9 +1020,13 @@ public class RetroCreativeScreen extends HandledScreen {
                 return;
             }
 
-            // While searching, the inventory key must never close the screen, even when rebound to
-            // a key the box's character filter does not take. Escape still closes.
-            if (keyCode == minecraft.options.inventoryKey.code) {
+            // While searching, every key the box did not take is swallowed too; only Escape reaches
+            // the base class (it closes). Backends that split a press into a key-only event
+            // (code, '\0') and a character-only event (0, 'o') - RetroDragon's SDL window does -
+            // would otherwise hand the bare key code to every HandledScreen.keyPressed hook: NEI's
+            // hide key (O), its recipe/usage keys away from an item (over one they were taken above), the
+            // inventory key, any mod's keybind check.
+            if (keyCode != RetroKeys.ESCAPE) {
                 return;
             }
         }

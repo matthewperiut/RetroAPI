@@ -4,8 +4,7 @@ import com.periut.retroapi.util.RetroDirection;
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.periut.retroapi.registry.ContentKeyedMap;
 
 /**
  * Finds the {@link Peripheral} of a block in the world, keyed by block id and side. Same shape as
@@ -16,7 +15,8 @@ import java.util.Map;
  * Returning null for a side replaces CC's {@code canAttachToSide}.
  */
 public final class PeripheralLookup {
-	private static final Map<Integer, PeripheralProvider> PROVIDERS = new HashMap<>();
+	// Keyed by the Block behind the id, so a provider follows its block when a world remaps it.
+	private static final ContentKeyedMap<PeripheralProvider> PROVIDERS = ContentKeyedMap.blocks();
 
 	private PeripheralLookup() {
 	}

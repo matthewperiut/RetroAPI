@@ -62,6 +62,28 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 	}
 
 	@Override
+	public void retroapi$setupSmoothFace(float v1, float v2, float v3, float v4, float red, float green, float blue) {
+		this.useAo = true;
+		this.firstVertexRed = red * v1;
+		this.firstVertexGreen = green * v1;
+		this.firstVertexBlue = blue * v1;
+		this.secondVertexRed = red * v2;
+		this.secondVertexGreen = green * v2;
+		this.secondVertexBlue = blue * v2;
+		this.thirdVertexRed = red * v3;
+		this.thirdVertexGreen = green * v3;
+		this.thirdVertexBlue = blue * v3;
+		this.fourthVertexRed = red * v4;
+		this.fourthVertexGreen = green * v4;
+		this.fourthVertexBlue = blue * v4;
+	}
+
+	@Override
+	public int retroapi$getTextureOverride() {
+		return this.textureOverride;
+	}
+
+	@Override
 	public void retroapi$cleanupSmoothFace() {
 		this.useAo = false;
 	}

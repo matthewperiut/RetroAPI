@@ -115,8 +115,25 @@ public final class SliderPopup extends Popup {
 		changedSincePress = true;
 	}
 
+	/** The grid point (a whole number of {@link Model#step()}s from 0) nearest {@code fraction}. */
+	private float snap(float fraction) {
+		float step = model.step();
+		if (step <= 0.0F) return clamp(fraction);
+		return clamp(Math.round(fraction / step) * step);
+	}
+
 	private void nudge(int direction) {
-		model.setFraction(clamp(model.fraction() + direction * model.step()));
+		// From the grid point on the far side in that direction, so an off-grid value (e.g. 0.99 left by
+		// an old drag) lands on the next whole step (1.00) instead of staying off-grid.
+		float step = model.step();
+		float target;
+		if (step <= 0.0F) {
+			target = model.fraction();
+		} else {
+			double k = model.fraction() / step;
+			target = (float) ((direction > 0 ? Math.floor(k + 1e-3) + 1 : Math.ceil(k - 1e-3) - 1) * step);
+		}
+		model.setFraction(clamp(target));
 		// An arrow key never produces a mouse release, so the model is told right away. A -/+ tap does
 		// produce one, and is flagged as well so it gets the release too - the immediate call there
 		// lands while the button is still down, which is exactly the case the release is needed for.
@@ -162,6 +179,11 @@ public final class SliderPopup extends Popup {
 	@Override
 	public void mouseReleased(ListScreen screen, int mouseX, int mouseY, int button) {
 		if (button != 0) return;
+		if (dragging && changedSincePress) {
+			// Smooth while dragging; on release, settle onto the nearest whole step so exact values (1.00x)
+			// are always reachable with the mouse.
+			model.setFraction(snap(model.fraction()));
+		}
 		dragging = false;
 		if (changedSincePress) {
 			changedSincePress = false;

@@ -11,6 +11,9 @@ import net.minecraft.item.ItemStack;
 import net.modificationstation.stationapi.api.client.item.StationRendererItem;
 import net.modificationstation.stationapi.api.client.texture.atlas.Atlas;
 import net.modificationstation.stationapi.api.client.texture.atlas.Atlases;
+import net.modificationstation.stationapi.api.client.texture.atlas.ExpandableAtlas;
+import com.periut.retroapi.stationapi.mixin.AtlasAccessor;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.modificationstation.stationapi.api.recipe.CraftingRegistry;
 import net.modificationstation.stationapi.api.recipe.SmeltingRegistry;
 import net.modificationstation.stationapi.api.registry.BlockRegistry;
@@ -97,6 +100,58 @@ public final class StationBridgeImpl implements StationBridge {
 	}
 
 	@Override
+	public int addTerrainTexture(String namespace, String path, int wantedIndex) {
+		return place(Atlases.getTerrain(), Identifier.of(namespace + ":block/" + path), wantedIndex);
+	}
+
+	@Override
+	public int addItemTexture(String namespace, String path, int wantedIndex) {
+		return place(Atlases.getGuiItems(), Identifier.of(namespace + ":item/" + path), wantedIndex);
+	}
+
+	private static boolean unplacedWarned;
+
+	/**
+	 * Adds a sprite at {@code wanted}, the slot RetroAPI handed out at registration, when that index is free.
+	 *
+	 * <p>Mods read a texture's id at registration and keep the int: a block's {@code textureId}
+	 * ({@code BlockCustomFlower}), icon arrays, {@code super(id, tex.id)}. StationAPI's atlas numbers sprites
+	 * itself, in its own order and without RetroAPI's gaps (the 2x2 blocks flowing liquids reserve), so such an
+	 * int named another mod's sprite (RedPower's indigo drew marble brick). Placing the sprite at the same index
+	 * makes the early int and the resolved id agree. A texture registered twice under one name gets the one
+	 * sprite at both indices. If another mod already holds the index, StationAPI picks one as before.
+	 */
+	private static int place(ExpandableAtlas atlas, Identifier id, int wanted) {
+		AtlasAccessor access = (AtlasAccessor) atlas;
+		Int2ObjectMap<Atlas.Sprite> textures = access.retroapi$getTextures();
+		int size = access.retroapi$getSize();
+		boolean free = wanted >= 0 && !textures.containsKey(wanted);
+		Atlas.Sprite existing = atlas.idToTex.get(id);
+		if (existing != null) {
+			if (existing.index == wanted || !free) {
+				return existing.index;
+			}
+			textures.put(wanted, existing);
+			access.retroapi$setSize(Math.max(size, wanted + 1));
+			return wanted;
+		}
+		if (!free) {
+			if (!unplacedWarned) {
+				unplacedWarned = true;
+				LOGGER.warn("Sprite index {} for {} is already taken in StationAPI's {} atlas; RetroAPI textures "
+					+ "registered after another mod's may show the wrong sprite where a mod kept an early id",
+					wanted, id, atlas.id);
+			}
+			return atlas.addTexture(id).index;
+		}
+		access.retroapi$setSize(wanted);
+		Atlas.Sprite sprite = atlas.addTexture(id);
+		access.retroapi$setSize(Math.max(size, wanted + 1));
+		LOGGER.debug("Placed {} at sprite {}", id, sprite.index);
+		return sprite.index;
+	}
+
+	@Override
 	public void setItemTexture(Item item, String namespace, String path) {
 		Identifier texId = Identifier.of(namespace + ":item/" + path);
 		((StationRendererItem) item).setTexture(texId);
@@ -116,6 +171,16 @@ public final class StationBridgeImpl implements StationBridge {
 	@Override
 	public void addSmeltingRecipe(int inputId, ItemStack output) {
 		SmeltingRegistry.addSmeltingRecipe(inputId, output);
+	}
+
+	@Override
+	public void addMetaSmeltingRecipe(ItemStack input, ItemStack output) {
+		SmeltingRegistry.addSmeltingRecipe(input, output);
+	}
+
+	@Override
+	public ItemStack smeltingResult(ItemStack input) {
+		return SmeltingRegistry.getResultFor(input);
 	}
 
 	@Override
@@ -247,5 +312,21 @@ public final class StationBridgeImpl implements StationBridge {
 	public String itemIdentifier(Item item) {
 		Identifier id = ItemRegistry.INSTANCE.getId(item);
 		return id == null ? null : id.namespace.toString() + ":" + id.path;
+	}
+
+	// Client-only StationAPI renderer types live in StationAtlasSprites so this common class never links them.
+	@Override
+	public Object atlasSprite(String id) {
+		return StationAtlasSprites.sprite(id);
+	}
+
+	@Override
+	public int[] atlasSpritePixels(Object sprite) {
+		return StationAtlasSprites.pixels(sprite);
+	}
+
+	@Override
+	public boolean uploadAtlasSprite(Object sprite, int[] argb) {
+		return StationAtlasSprites.upload(sprite, argb);
 	}
 }

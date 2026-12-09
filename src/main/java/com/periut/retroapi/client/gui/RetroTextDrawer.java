@@ -58,12 +58,20 @@ public class RetroTextDrawer extends DrawContext {
             final int rgb = style.getColorOr(defaultColor);
             final int color = (Math.max(4, alpha) << 24) | (rgb & 0xFFFFFF);
 
-            textRenderer.drawWithShadow(content, cursor, y, color);
             if (style.isBold()) {
-                textRenderer.drawWithShadow(content, cursor + 1, y, color);
+                // As modern Minecraft: every glyph is drawn twice, 1px apart, and advances 1px further.
+                int glyph = cursor;
+                for (int i = 0; i < content.length(); i++) {
+                    final String c = String.valueOf(content.charAt(i));
+                    textRenderer.drawWithShadow(c, glyph, y, color);
+                    textRenderer.drawWithShadow(c, glyph + 1, y, color);
+                    glyph += textRenderer.getWidth(c) + 1;
+                }
+            } else {
+                textRenderer.drawWithShadow(content, cursor, y, color);
             }
 
-            final int width = textRenderer.getWidth(content) + (style.isBold() ? 1 : 0);
+            final int width = segmentWidth(textRenderer, content, style);
 
             if (style.isStrikethrough()) {
                 fill(cursor, y + 3, cursor + width, y + 4, color);
@@ -78,6 +86,11 @@ public class RetroTextDrawer extends DrawContext {
         return cursor;
     }
 
+    /** The drawn width of one run of text in a style: bold adds a pixel per character. */
+    public static int segmentWidth(final TextRenderer textRenderer, final String text, final Style style) {
+        return textRenderer.getWidth(text) + (style.isBold() ? text.length() : 0);
+    }
+
     public int width(final TextRenderer textRenderer, final Text text) {
         return width(textRenderer, flatten(text));
     }
@@ -85,7 +98,7 @@ public class RetroTextDrawer extends DrawContext {
     public int width(final TextRenderer textRenderer, final Line line) {
         int width = 0;
         for (final Texts.Segment segment : line.segments()) {
-            width += textRenderer.getWidth(segment.text()) + (segment.style().isBold() ? 1 : 0);
+            width += segmentWidth(textRenderer, segment.text(), segment.style());
         }
         return width;
     }
@@ -98,7 +111,7 @@ public class RetroTextDrawer extends DrawContext {
 
         int cursor = 0;
         for (final Texts.Segment segment : line.segments()) {
-            final int width = textRenderer.getWidth(segment.text()) + (segment.style().isBold() ? 1 : 0);
+            final int width = segmentWidth(textRenderer, segment.text(), segment.style());
             if (offsetX < cursor + width) {
                 return segment.style();
             }

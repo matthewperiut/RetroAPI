@@ -21,7 +21,8 @@
 		"ArsenicDroppedItemScaleMixin",
 		"ArsenicDroppedItemTintMixin",
 		"AchievementsScreenPagesMixin",
-		"BHCreativeTabsMixin"
+		"BHCreativeTabsMixin",
+		"AtlasAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

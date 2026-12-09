@@ -3,6 +3,9 @@ package com.periut.retrotweaks.client.gui.multiplayer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
+import com.periut.retroapi.client.gui.RetroTextField;
+import com.periut.retroapi.client.gui.RetroTextFieldHolder;
+
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -51,6 +54,8 @@ public class EditServerScreen extends Screen {
 		this.nameTextField = new TextFieldWidget(this, this.textRenderer, this.width / 2 - 100, 60, 200, 20,
 			this.server == null ? "" : this.server.getName());
 		this.nameTextField.setMaxLength(32);
+		// RetroAPI backs the widget with a RetroTextField, whose placeholder lines up with the text.
+		((RetroTextFieldHolder) this.nameTextField).retroapi$getRetroField().setHint(DEFAULT_SERVER_NAME);
 		// Focused on open, matching DirectConnectScreen's single field: typing works immediately
 		// without a click, and it gives Tab a defined starting point (name -> address -> name ...).
 		this.nameTextField.focused = true;
@@ -144,15 +149,12 @@ public class EditServerScreen extends Screen {
 		this.drawTextWithShadow(this.textRenderer, "Server Name:", this.width / 2 - 100, 47, 0xA0A0A0);
 		this.drawTextWithShadow(this.textRenderer, "Server Address:", this.width / 2 - 100, 94, 0xA0A0A0);
 		this.nameTextField.render();
-		if (this.nameTextField.getText().trim().length() == 0) {
-			// TextFieldWidget has no placeholder support and paints its own background in render(),
-			// so the hint is drawn after that call, where vanilla draws the field's real text, in
-			// vanilla's "disabled field" grey. While focused it is shifted right by one caret width
-			// (unconditionally, not with the blink) so vanilla's "_" caret sits beside it, not over it.
-			boolean focused = this.nameTextField.focused;
-			int caret = focused ? this.textRenderer.getWidth("_") : 0;
+		if (!RetroTextField.enhanceVanillaFields && !this.nameTextField.focused
+			&& this.nameTextField.getText().length() == 0) {
+			// Plain vanilla widget (RetroAPI's field turned off): the hint goes exactly where the text
+			// would start, and only while unfocused, where it cannot collide with the "_" caret.
 			this.drawTextWithShadow(this.textRenderer, DEFAULT_SERVER_NAME,
-				this.width / 2 - 100 + 4 + caret, 60 + (20 - 8) / 2, 0x707070);
+				this.width / 2 - 100 + 4, 60 + (20 - 8) / 2, 0x707070);
 		}
 		this.ipTextField.render();
 		super.render(mouseX, mouseY, delta);

@@ -112,9 +112,11 @@ public class ClientNetworkHandlerMixin {
 		// authoritative light the server sent (blocks flash bright in dark spaces).
 		chunk.populateHeightMapOnly();
 
-		// Re-render the chunk
-		int baseX = chunkX * 16;
-		int baseZ = chunkZ * 16;
-		world.setBlocksDirty(baseX, 0, baseZ, baseX + 15, 127, baseZ + 15);
+		// Re-render what the packet covers (the whole column for a full chunk), as vanilla does. Not the
+		// whole column for a region update: in a chunk holding modded blocks that put ~80 sections up
+		// for re-meshing on every 10+-block change (a quarry dig plus its light), which the renderer
+		// spreads over many frames, so a dug block's section and its neighbour's swapped in apart.
+		world.setBlocksDirty(packet.x, packet.y, packet.z,
+			packet.x + packet.sizeX - 1, packet.y + packet.sizeY - 1, packet.z + packet.sizeZ - 1);
 	}
 }

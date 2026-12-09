@@ -1,10 +1,13 @@
 package com.periut.retroapi.gamemode;
 
+import com.periut.retroapi.component.ComponentNbt;
+import com.periut.retroapi.component.RetroComponentHolder;
 import com.periut.retroapi.network.RetroAPINetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
 import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
 
 import java.util.HashMap;
@@ -103,7 +106,20 @@ public final class GameModeNetworking {
             buffer.writeVarInt(stack == null ? 0 : stack.itemId);
             buffer.writeVarInt(stack == null ? 0 : stack.getDamage());
             buffer.writeVarInt(stack == null ? 0 : stack.count);
+            // The stack's components too, or a creative move would strip them on the server (a backpack
+            // its storage, a charged item its charge). Trailing, so an older server just ignores them.
+            buffer.writeNbtCompound(components(stack));
         });
+    }
+
+    /** The stack's components compound, as {@code ComponentWire} puts it on the wire, or null. */
+    private static NbtCompound components(final ItemStack stack) {
+        if (stack == null) {
+            return null;
+        }
+        final NbtCompound nbt = new NbtCompound();
+        ComponentNbt.write((RetroComponentHolder) (Object) stack, nbt);
+        return nbt.contains("retroapi:components") ? nbt.getCompound("retroapi:components") : null;
     }
 
     private static PlayerEntity localPlayer() {

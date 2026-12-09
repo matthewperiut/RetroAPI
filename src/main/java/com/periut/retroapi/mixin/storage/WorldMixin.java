@@ -41,6 +41,15 @@ public abstract class WorldMixin {
 		return 0xFFFF;
 	}
 
+	// Vanilla saves level.dat (where AlphaWorldStorageMixin writes the sidecars) BEFORE the chunk
+	// pass, and each chunk save only updates the in-memory sidecar. Without this, the chunks saved by
+	// the LAST save of a session (save-and-quit, closing the game, save-all then a hard stop) never
+	// reach disk and their modded blocks vanish on reload. saveAll is a no-op when nothing is dirty.
+	@Inject(method = "saveWithLoadingDisplay", at = @At("TAIL"))
+	private void retroapi$saveSidecarsAfterChunks(CallbackInfo ci) {
+		com.periut.retroapi.storage.SidecarManager.saveAll();
+	}
+
 	@Inject(method = "manageChunkUpdatesAndEvents", at = @At("TAIL"))
 	private void retroapi$tickExtendedBlocks(CallbackInfo ci) {
 		// Vanilla random-ticks 80 positions per chunk from 32768 total (16*16*128).

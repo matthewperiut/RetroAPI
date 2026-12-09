@@ -83,6 +83,18 @@ public class CreativePickBlockMixin {
 
 		final int targeted = world.getBlockId(crosshairTarget.blockX, crosshairTarget.blockY, crosshairTarget.blockZ);
 
+		// A block that knows its own picked item (a pipe holds its pipe item in its block entity).
+		if (targeted > 0 && targeted < net.minecraft.block.Block.BLOCKS.length
+				&& net.minecraft.block.Block.BLOCKS[targeted] instanceof com.periut.retroapi.gamemode.PickableBlock pickable) {
+			final ItemStack picked = pickable.getPickedStack(world,
+				crosshairTarget.blockX, crosshairTarget.blockY, crosshairTarget.blockZ);
+			if (picked != null && picked.getItem() != null) {
+				retroapi$pick(player.inventory, picked);
+				ci.cancel();
+				return;
+			}
+		}
+
 		// What that block is HELD as, which is not always the block itself: a lit furnace picks as a
 		// furnace, a door block as its door item, a double slab as its slab. Same table the give command
 		// filters with, so pickable and givable cannot drift apart. Grass and bedrock are NOT swapped

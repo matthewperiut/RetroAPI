@@ -45,6 +45,20 @@ public abstract class ItemStackComponentMixin implements RetroComponentHolder {
 		this.retroapi$components = components;
 	}
 
+	/** Components of a mod that is not installed, kept verbatim (see RetroComponentHolder). */
+	@Unique
+	private NbtCompound retroapi$unknownComponents;
+
+	@Override
+	public NbtCompound retroapi$unknownComponents() {
+		return this.retroapi$unknownComponents;
+	}
+
+	@Override
+	public void retroapi$setUnknownComponents(NbtCompound unknown) {
+		this.retroapi$unknownComponents = unknown;
+	}
+
 	/** copy() makes a fresh stack; deep-copy the components onto it or they would be shared. */
 	@Inject(method = "copy", at = @At("RETURN"))
 	private void retroapi$copyComponents(CallbackInfoReturnable<ItemStack> cir) {
@@ -59,6 +73,10 @@ public abstract class ItemStackComponentMixin implements RetroComponentHolder {
 
 	@Unique
 	private void retroapi$copyComponentsTo(ItemStack target) {
+		if (target != null && this.retroapi$unknownComponents != null) {
+			// Never mutated after being set (read() builds a fresh compound), so sharing is safe.
+			((RetroComponentHolder) (Object) target).retroapi$setUnknownComponents(this.retroapi$unknownComponents);
+		}
 		if (target != null && this.retroapi$components != null && !this.retroapi$components.isEmpty()) {
 			((RetroComponentHolder) (Object) target)
 				.retroapi$setComponents(new HashMap<>(this.retroapi$components));

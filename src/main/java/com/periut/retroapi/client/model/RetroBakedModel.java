@@ -105,7 +105,8 @@ public final class RetroBakedModel {
 					applyElementRotation(quad, element.rotation);
 				}
 
-				// Variant rotation in 90-degree steps, about the block center.
+				// Variant rotation in 90-degree steps, about the block center. Vanilla semantics:
+				// x first, then y; "x":90 turns up->north, "y":90 turns north->east.
 				for (int i = 0; i < ((xRot % 360) + 360) % 360 / 90; i++) {
 					rotateQuadX(quad);
 				}
@@ -113,11 +114,11 @@ public final class RetroBakedModel {
 					rotateQuadY(quad);
 				}
 
-				// uvlock relocks EVERY face, not just rotated ones: a multipart block (a wall)
-				// mixes rotated and non-rotated parts, and they must share one world-aligned
-				// mapping or their textures disagree by the element's offset.
+				// uvlock (vanilla 1.9+): carry the face's own UVs through the variant rotation, so
+				// a UV that is the world projection on the original face stays the world projection
+				// on the rotated one. Custom UVs and face rotations keep their offset, as in vanilla.
 				if (uvlock) {
-					relockUvs(quad);
+					relockUvs(quad, face, xRot, yRot);
 				}
 
 				baked.quads.add(quad);
@@ -161,34 +162,58 @@ public final class RetroBakedModel {
 	}
 
 	/**
-	 * uvlock: re-derives each vertex's UV from its final position through the shared
-	 * world-aligned projection ({@code RetroFaceUv}), so the texture stays put while the
-	 * geometry rotates and shapes drawn through different paths line their textures up.
+	 * uvlock: maps each vertex's UV through the affine map that sends the world projection
+	 * ({@code RetroFaceUv}) of a point on the original face to the world projection of the
+	 * rotated point on the face it turned into. That is vanilla's uvlock transform: default
+	 * (projected) UVs stay world-aligned, an unrotated variant is left untouched.
 	 */
-	private static void relockUvs(BakedQuad quad) {
-		float[] uv = new float[2];
+	private static void relockUvs(BakedQuad quad, int originalFace, int xRot, int yRot) {
+		float[][] q = new float[3][2];
+		float[][] basis = {{0, 0}, {16, 0}, {0, 16}};
+		for (int i = 0; i < 3; i++) {
+			float[] p = unproject(originalFace, basis[i][0], basis[i][1]);
+			for (int s = 0; s < ((xRot % 360) + 360) % 360 / 90; s++) {
+				float y = p[1] - 8, z = p[2] - 8;
+				p[1] = z + 8;
+				p[2] = -y + 8;
+			}
+			for (int s = 0; s < ((yRot % 360) + 360) % 360 / 90; s++) {
+				float x = p[0] - 8, z = p[2] - 8;
+				p[0] = -z + 8;
+				p[2] = x + 8;
+			}
+			RetroFaceUv.project(quad.lightFace, p[0], p[1], p[2], q[i]);
+		}
 		for (int v = 0; v < 4; v++) {
-			RetroFaceUv.project(
-				quad.lightFace,
-				quad.positions[v * 3] * 16.0f,
-				quad.positions[v * 3 + 1] * 16.0f,
-				quad.positions[v * 3 + 2] * 16.0f,
-				uv);
-			quad.uvs[v * 2] = uv[0];
-			quad.uvs[v * 2 + 1] = uv[1];
+			float u = quad.uvs[v * 2] / 16.0f, w = quad.uvs[v * 2 + 1] / 16.0f;
+			quad.uvs[v * 2] = q[0][0] + u * (q[1][0] - q[0][0]) + w * (q[2][0] - q[0][0]);
+			quad.uvs[v * 2 + 1] = q[0][1] + u * (q[1][1] - q[0][1]) + w * (q[2][1] - q[0][1]);
+		}
+	}
+
+	/** Inverse of {@link RetroFaceUv#project}: a point on the face plane (through the center) for a UV. */
+	private static float[] unproject(int face, float u, float v) {
+		switch (face) {
+			case 0:  return new float[]{u, 8, 16 - v};
+			case 1:  return new float[]{u, 8, v};
+			case 2:  return new float[]{16 - u, 16 - v, 8};
+			case 3:  return new float[]{u, 16 - v, 8};
+			case 4:  return new float[]{8, 16 - v, u};
+			default: return new float[]{8, 16 - v, 16 - u};
 		}
 	}
 
 	// Face remap tables for 90-degree variant rotations.
-	private static final int[] X_FACE = {2, 3, 1, 0, 4, 5}; // down,up,north,south,west,east after +90 about X
+	// Vanilla "x":90 turns up to north (end rod facing=north is {"x":90}): down->south, up->north, north->down, south->up.
+	private static final int[] X_FACE = {3, 2, 0, 1, 4, 5}; // down,up,north,south,west,east after +90 about X
 	private static final int[] Y_FACE = {0, 1, 5, 4, 2, 3}; // after +90 about Y
 
 	private static void rotateQuadX(BakedQuad quad) {
 		for (int v = 0; v < 4; v++) {
 			float y = quad.positions[v * 3 + 1] - 0.5f;
 			float z = quad.positions[v * 3 + 2] - 0.5f;
-			quad.positions[v * 3 + 1] = -z + 0.5f;
-			quad.positions[v * 3 + 2] = y + 0.5f;
+			quad.positions[v * 3 + 1] = z + 0.5f;
+			quad.positions[v * 3 + 2] = -y + 0.5f;
 		}
 		if (quad.cullface >= 0) quad.cullface = X_FACE[quad.cullface];
 		quad.lightFace = X_FACE[quad.lightFace];

@@ -27,6 +27,9 @@ public abstract class HandledScreenButtonOrderMixin extends Screen {
 	@Inject(method = "render(IIF)V", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
 		target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;drawBackground(F)V"))
 	private void retroapi$drawButtonsEarly(int mouseX, int mouseY, float delta, CallbackInfo ci) {
+		// Another hook at this point (NEI's panel) may leave item lighting on, which shades the buttons.
+		// Vanilla turns its own lighting on right after this, so nothing needs restoring.
+		GL11.glDisable(GL11.GL_LIGHTING);
 		for (int i = 0; i < this.buttons.size(); i++) {
 			GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 			this.buttons.get(i).render(this.minecraft, mouseX, mouseY);

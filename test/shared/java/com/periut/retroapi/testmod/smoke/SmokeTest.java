@@ -133,6 +133,7 @@ public final class SmokeTest {
 		ok &= check(log, "legacyCommands", WorldCommandSmoke::legacyCommands);
 		ok &= check(log, "giveResolution", WorldCommandSmoke::giveResolution);
 		ok &= check(log, "commandBlocks", WorldCommandSmoke::commandBlocks);
+		ok &= check(log, "releaseStepSounds", StepSoundSmoke::run);
 		finish("server", ok, log);
 		return ok;
 	}

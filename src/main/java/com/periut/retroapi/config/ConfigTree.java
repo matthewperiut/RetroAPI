@@ -140,6 +140,14 @@ public abstract class ConfigTree {
 		/** Set while a server dictates this option's value; see {@link ConfigSync}. */
 		private Object serverValue;
 		private boolean serverControlled;
+		/**
+		 * True once the PLAYER has chosen this value - through the screen ({@link #set}), or by editing
+		 * the file to something other than what was last written for them. A pack default
+		 * ({@link #applyPackDefault}) never overrides an option that is user-set.
+		 */
+		private boolean userSet;
+		/** A modpack's default for this option, applied this session; null when there is none. */
+		private Object packDefault;
 
 		Option(String parentPath, String key, Opt meta, Field field, Object owner, Object defaultValue, Scope inherited) {
 			super(parentPath, key, meta.name(), meta.desc());
@@ -162,10 +170,63 @@ public abstract class ConfigTree {
 			return userValue;
 		}
 
-		/** Sets the user's value and pushes the resulting effective value into the backing field. */
+		/**
+		 * Sets the user's value and pushes the resulting effective value into the backing field. This
+		 * is the player's own choice, so the option becomes {@link #isUserSet() user-set}.
+		 */
 		public void set(Object value) {
 			userValue = value;
+			userSet = true;
 			push();
+		}
+
+		/** Sets the value as read back from the file: not, by itself, a choice the player just made. */
+		void load(Object value) {
+			userValue = value;
+			push();
+		}
+
+		/** Whether the player has ever chosen this option's value (see {@link #userSet}). */
+		public boolean isUserSet() {
+			return userSet;
+		}
+
+		void markUserSet() {
+			userSet = true;
+		}
+
+		/** A pack default read back from the file: what {@link #resetToDefault} returns to, nothing more. */
+		void rememberPackDefault(Object value) {
+			packDefault = value;
+		}
+
+		/** What the option reads as when the player has not chosen: the pack default, else the code default. */
+		public Object baseDefault() {
+			return packDefault != null ? packDefault : defaultValue;
+		}
+
+		/**
+		 * Back to {@link #baseDefault()}, and no longer user-set - so a pack default set later in the
+		 * session (or next launch) applies again.
+		 */
+		public void resetToDefault() {
+			userValue = baseDefault();
+			userSet = false;
+			push();
+		}
+
+		/**
+		 * A modpack's default: becomes the value unless the player has chosen one, and does NOT mark
+		 * the option user-set.
+		 *
+		 * @return true when the value changed
+		 */
+		public boolean applyPackDefault(Object value) {
+			packDefault = value;
+			if (userSet || Objects.deepEquals(userValue, value)) return false;
+			userValue = value;
+			push();
+			return true;
 		}
 
 		/**
@@ -522,11 +583,21 @@ public abstract class ConfigTree {
 			if (raw == null) continue;
 			Option option = (Option) child;
 			try {
-				option.set(decode(option, raw));
+				option.load(decode(option, raw));
 			} catch (RuntimeException e) {
 				RetroAPI.LOGGER.warn("Ignoring bad config value for '{}': {}", option.key, e.getMessage());
 			}
 		}
+	}
+
+	/** One JSON value back into what {@code option} holds; throws when it cannot be. */
+	static Object decodeJson(Option option, Object raw) {
+		return decode(option, raw);
+	}
+
+	/** One value into its JSON form. */
+	static Object encodeJson(Option option, Object value) {
+		return encode(option, value);
 	}
 
 	private static Object decode(Option option, Object raw) {

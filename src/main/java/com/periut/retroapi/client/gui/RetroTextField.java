@@ -14,9 +14,14 @@ import java.util.function.Consumer;
  * A text field: RetroAPI's backport of modern Minecraft's {@code EditBox}.
  *
  * <p>Beta's own text field is a single string with a cursor pinned to the end. This one has a cursor
- * and a selection anchor, {@code Ctrl+A/C/X/V}, word-wise movement and deletion with {@code Ctrl},
- * {@code Home} and {@code End}, shift-selection, a window that scrolls horizontally when the text
- * outruns the box, and grey ghost text for a suggested completion.
+ * and a selection anchor, {@code Ctrl+A/C/X/V} ({@code Cmd} on macOS), word-wise movement and deletion
+ * ({@code Ctrl}, or {@code Option} on macOS), {@code Home} and {@code End} ({@code Cmd+arrows} on
+ * macOS), shift-selection, click to place the cursor, drag to select, double-click to select a word,
+ * a window that scrolls horizontally when the text outruns the box, grey ghost text for a suggested
+ * completion and a grey placeholder for an empty box.
+ *
+ * <p>Beta's {@code TextFieldWidget} is backed by one of these too (see {@code TextFieldWidgetMixin}),
+ * so every vanilla and modded text box edits the same way.
  *
  * <p>Nothing about it is chat-specific: it is the field behind the chat bar, the command block
  * editor and the creative search box, and mods wanting a usable text box in beta should use it too.
@@ -37,8 +42,14 @@ public class RetroTextField extends DrawContext {
     private static final int TEXT_COLOR = 0xE0E0E0;
     private static final int SELECTION_COLOR = 0xFF3030C0;
 
+    /**
+     * Whether beta's {@code TextFieldWidget} is backed by a {@code RetroTextField} (selection, clipboard,
+     * mouse). A mod that draws its own fields over the vanilla widget can turn it off.
+     */
+    public static boolean enhanceVanillaFields = true;
+
     private final TextRenderer textRenderer;
-    private final int width;
+    private int width;
 
     /** Modern's {@code EditBox.setTextColor}: chat keeps the default, the creative search box is white. */
     private int textColor = TEXT_COLOR;
@@ -50,6 +61,14 @@ public class RetroTextField extends DrawContext {
     private int firstCharacterIndex;
     private int focusedTicks;
     private String suggestion = "";
+    /** Drawn in grey while the box is empty: modern's {@code EditBox.setHint}. */
+    private String hint = "";
+    private long lastClickTime;
+    private int lastClickIndex = -1;
+    /** After a double-click, dragging grows the selection a whole word at a time from this word. */
+    private boolean wordDrag;
+    private int wordStart;
+    private int wordEnd;
     /** Unfocused, the box draws no cursor. Focus is the owner's business; the box never changes it. */
     private boolean focused = true;
 
@@ -62,6 +81,12 @@ public class RetroTextField extends DrawContext {
     public RetroTextField(final TextRenderer textRenderer, final int width) {
         this.textRenderer = textRenderer;
         this.width = width;
+    }
+
+    /** The width of the text area in pixels, for a box that is laid out again. */
+    public void setWidth(final int width) {
+        this.width = width;
+        clampScroll();
     }
 
     public void setChangedListener(final Consumer<String> listener) {
@@ -116,6 +141,11 @@ public class RetroTextField extends DrawContext {
         this.suggestion = suggestion == null ? "" : suggestion;
     }
 
+    /** Grey text shown while the box is empty, as modern's {@code EditBox.setHint}. */
+    public void setHint(final String hint) {
+        this.hint = hint == null ? "" : hint;
+    }
+
     public void setFocused(final boolean focused) {
         this.focused = focused;
     }
@@ -156,8 +186,14 @@ public class RetroTextField extends DrawContext {
      * @return whether the field handled it
      */
     public boolean keyPressed(final char typed, final int keyCode) {
+        // Control, or Command on a Mac (both are accepted everywhere for the clipboard chords).
         final boolean control = RetroKeys.isControlDown();
+        // Word-wise: Control elsewhere, Option on macOS. Line-wise: Command on macOS.
+        final boolean word = RetroKeys.isWordModifierDown();
+        final boolean line = RetroKeys.isLineModifierDown();
         final boolean shift = RetroKeys.isShiftDown();
+        wordDrag = false;
+        focusedTicks = 0;
 
         if (control) {
             switch (keyCode) {
@@ -187,7 +223,9 @@ public class RetroTextField extends DrawContext {
 
         switch (keyCode) {
             case RetroKeys.BACKSPACE -> {
-                if (control) {
+                if (line && cursor == selectionAnchor) {
+                    erase(-cursor);
+                } else if (word) {
                     eraseWords(-1);
                 } else {
                     erase(-1);
@@ -195,7 +233,9 @@ public class RetroTextField extends DrawContext {
                 return true;
             }
             case RetroKeys.DELETE -> {
-                if (control) {
+                if (line && cursor == selectionAnchor) {
+                    erase(text.length() - cursor);
+                } else if (word) {
                     eraseWords(1);
                 } else {
                     erase(1);
@@ -203,22 +243,30 @@ public class RetroTextField extends DrawContext {
                 return true;
             }
             case RetroKeys.LEFT -> {
+                if (line) {
+                    moveCursor(-cursor, shift);
+                    return true;
+                }
                 // With a selection and no modifier, the arrow collapses the selection to its edge.
-                if (!shift && !control && cursor != selectionAnchor) {
+                if (!shift && !word && cursor != selectionAnchor) {
                     setCursor(Math.min(cursor, selectionAnchor));
                     setSelectionAnchor(cursor);
                     return true;
                 }
-                moveCursor(control ? wordSkipPosition(-1) - cursor : -1, shift);
+                moveCursor(word ? wordSkipPosition(-1) - cursor : -1, shift);
                 return true;
             }
             case RetroKeys.RIGHT -> {
-                if (!shift && !control && cursor != selectionAnchor) {
+                if (line) {
+                    moveCursor(text.length() - cursor, shift);
+                    return true;
+                }
+                if (!shift && !word && cursor != selectionAnchor) {
                     setCursor(Math.max(cursor, selectionAnchor));
                     setSelectionAnchor(cursor);
                     return true;
                 }
-                moveCursor(control ? wordSkipPosition(1) - cursor : 1, shift);
+                moveCursor(word ? wordSkipPosition(1) - cursor : 1, shift);
                 return true;
             }
             case RetroKeys.HOME -> {
@@ -230,7 +278,9 @@ public class RetroTextField extends DrawContext {
                 return true;
             }
             default -> {
-                if (CharacterUtils.VALID_CHARACTERS.indexOf(typed) >= 0) {
+                // Under SDL the letter of a chord can arrive as its own text event (key code 0)
+                // after the chord was handled above; it must not be typed as well.
+                if (CharacterUtils.VALID_CHARACTERS.indexOf(typed) >= 0 && !RetroKeys.isShortcutChord()) {
                     write(String.valueOf(typed));
                     return true;
                 }
@@ -298,14 +348,82 @@ public class RetroTextField extends DrawContext {
         return position;
     }
 
-    /** @param x the mouse position relative to the left edge of the field's text */
+    /**
+     * A press ({@code select} false, or true for a shift-click) or a drag with the button held
+     * ({@code select} true). Two presses on the same spot in quick succession select the word there;
+     * dragging after that grows the selection by whole words.
+     *
+     * @param x the mouse position relative to the left edge of the field's text
+     */
     public void click(final int x, final boolean select) {
         final String visible = visibleText();
         final int index = firstCharacterIndex + charIndexAt(visible, x);
+        focusedTicks = 0;
+
+        if (select && wordDrag) {
+            final int[] word = wordAt(index);
+            if (index < wordStart) {
+                setSelectionAnchor(wordEnd);
+                setCursor(word[0]);
+            } else {
+                setSelectionAnchor(wordStart);
+                setCursor(Math.max(wordEnd, word[1]));
+            }
+            return;
+        }
+
+        if (!select) {
+            final long now = System.currentTimeMillis();
+            final boolean doubleClick = now - lastClickTime < 400L && Math.abs(index - lastClickIndex) <= 1;
+            lastClickTime = doubleClick ? 0L : now;
+            lastClickIndex = index;
+            wordDrag = false;
+            if (doubleClick) {
+                final int[] word = wordAt(index);
+                wordStart = word[0];
+                wordEnd = word[1];
+                wordDrag = true;
+                setCursor(wordEnd);
+                setSelectionAnchor(wordStart);
+                return;
+            }
+        }
+
         setCursor(index);
         if (!select) {
             setSelectionAnchor(cursor);
         }
+    }
+
+    /** The run of letters and digits, of spaces, or of other symbols around a position, as [start, end). */
+    private int[] wordAt(final int index) {
+        if (text.isEmpty()) {
+            return new int[] {0, 0};
+        }
+        // A position between two characters belongs to the one on its left when the right one is
+        // the end of the text, or a space after a word.
+        int position = Math.min(index, text.length() - 1);
+        if (position > 0 && (index >= text.length()
+            || text.charAt(position) == ' ' && text.charAt(position - 1) != ' ')) {
+            position = index >= text.length() ? text.length() - 1 : position - 1;
+        }
+        final int kind = charKind(text.charAt(position));
+        int start = position;
+        int end = position + 1;
+        while (start > 0 && charKind(text.charAt(start - 1)) == kind) {
+            start--;
+        }
+        while (end < text.length() && charKind(text.charAt(end)) == kind) {
+            end++;
+        }
+        return new int[] {start, end};
+    }
+
+    private static int charKind(final char c) {
+        if (c == ' ') {
+            return 0;
+        }
+        return Character.isLetterOrDigit(c) || c == '_' ? 1 : 2;
     }
 
     private int charIndexAt(final String visible, final int x) {
@@ -325,11 +443,21 @@ public class RetroTextField extends DrawContext {
         final String visible = visibleText();
         final int cursorOffset = textRenderer.getWidth(text.substring(firstCharacterIndex, Math.max(firstCharacterIndex, cursor)));
 
-        if (cursor != selectionAnchor) {
+        if (focused && cursor != selectionAnchor) {
             renderSelection(x, y, visible);
         }
 
         RetroTextDrawer.INSTANCE.draw(textRenderer, renderTextProvider.apply(visible, firstCharacterIndex), x, y, textColor, 255);
+
+        if (text.isEmpty() && !hint.isEmpty()) {
+            // Drawn where the text would start, with the caret as a bar just left of it, so the hint
+            // lines up exactly with what typing will put there.
+            drawTextWithShadow(textRenderer, hint, x, y, 0x707070);
+            if (focused && focusedTicks / CURSOR_BLINK_TICKS % 2 == 0) {
+                fill(x - 1, y - 1, x, y + 9, 0xFFD0D0D0);
+            }
+            return;
+        }
 
         if (!suggestion.isEmpty()) {
             drawTextWithShadow(textRenderer, suggestion, x + textRenderer.getWidth(visible), y, 0x808080);

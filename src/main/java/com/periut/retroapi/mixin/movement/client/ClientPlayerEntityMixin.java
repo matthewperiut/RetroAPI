@@ -140,10 +140,59 @@ abstract public class ClientPlayerEntityMixin extends PlayerEntity {
                 && (!this.retroapi$isMovingSlowly() || this.retroapi$isUnderWater());
     }
 
-    /** LocalPlayer.shouldStopRunSprinting. Beta has no minor-collision concept, so any wall stops it. */
+    /**
+     * LocalPlayer.shouldStopRunSprinting: only a real wall ends a sprint, not a minor collision (see
+     * {@link #retroapi$trackMinorCollision}).
+     */
     @Unique
     private boolean retroapi$shouldStopRunSprinting(boolean hasForwardImpulse) {
-        return this.retroapi$isInShallowWater() || !hasForwardImpulse || this.horizontalCollision;
+        return this.retroapi$isInShallowWater() || !hasForwardImpulse
+                || this.horizontalCollision && !this.retroapi$minorHorizontalCollision;
+    }
+
+    @Unique
+    private double retroapi$moveStartX;
+
+    @Unique
+    private double retroapi$moveStartZ;
+
+    /** Entity.minorHorizontalCollision, for the move that set {@code horizontalCollision}. */
+    @Unique
+    private boolean retroapi$minorHorizontalCollision;
+
+    @Inject(method = "move", at = @At("HEAD"))
+    private void retroapi$captureMoveStart(double dx, double dy, double dz, CallbackInfo ci) {
+        this.retroapi$moveStartX = this.x;
+        this.retroapi$moveStartZ = this.z;
+    }
+
+    /**
+     * Entity.move / LocalPlayer.isHorizontalCollisionMinor: a collision is minor when the player still
+     * moved within 8 degrees of where the input points - clipping a corner or a post while running past
+     * it, which beta treats as hitting a wall and drops the sprint.
+     */
+    @Inject(method = "move", at = @At("TAIL"))
+    private void retroapi$trackMinorCollision(double dx, double dy, double dz, CallbackInfo ci) {
+        this.retroapi$minorHorizontalCollision = false;
+        if (!this.horizontalCollision) {
+            return;
+        }
+
+        double yaw = this.yaw * (Math.PI / 180.0);
+        double sin = Math.sin(yaw);
+        double cos = Math.cos(yaw);
+        double inputX = this.sidewaysSpeed * cos - this.forwardSpeed * sin;
+        double inputZ = this.forwardSpeed * cos + this.sidewaysSpeed * sin;
+        double movedX = this.x - this.retroapi$moveStartX;
+        double movedZ = this.z - this.retroapi$moveStartZ;
+        double inputLengthSq = inputX * inputX + inputZ * inputZ;
+        double movedLengthSq = movedX * movedX + movedZ * movedZ;
+        if (inputLengthSq < 1.0E-5F || movedLengthSq < 1.0E-5F) {
+            return;
+        }
+
+        double angle = Math.acos((inputX * movedX + inputZ * movedZ) / Math.sqrt(inputLengthSq * movedLengthSq));
+        this.retroapi$minorHorizontalCollision = angle < 0.13962634F;
     }
 
     /**

@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * Dedicated-server half of the disguised breaking speed. See {@code DisguisedHardnessMpMixin}, which is
@@ -32,23 +33,25 @@ public class DisguisedHardnessServerMixin {
 	@Shadow private int miningZ;
 
 	/** First click: decides whether the block goes instantly. */
-	@Redirect(method = "onBlockBreakingAction",
+	@WrapOperation(method = "onBlockBreakingAction",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getHardness(Lnet/minecraft/entity/player/PlayerEntity;)F"))
-	private float retroapi$startHardness(Block block, PlayerEntity player, int x, int y, int z, int side) {
+	private float retroapi$startHardness(Block block, PlayerEntity player, Operation<Float> original,
+			int x, int y, int z, int side) {
 		return retroapi$hardness(block, player, x, y, z);
 	}
 
 	/** Continued digging: decides whether the break finishes early. */
-	@Redirect(method = "continueMining",
+	@WrapOperation(method = "continueMining",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getHardness(Lnet/minecraft/entity/player/PlayerEntity;)F"))
-	private float retroapi$continueHardness(Block block, PlayerEntity player, int x, int y, int z) {
+	private float retroapi$continueHardness(Block block, PlayerEntity player, Operation<Float> original,
+			int x, int y, int z) {
 		return retroapi$hardness(block, player, x, y, z);
 	}
 
 	/** The tick timer, which is what actually breaks the block. */
-	@Redirect(method = "update",
+	@WrapOperation(method = "update",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getHardness(Lnet/minecraft/entity/player/PlayerEntity;)F"))
-	private float retroapi$updateHardness(Block block, PlayerEntity player) {
+	private float retroapi$updateHardness(Block block, PlayerEntity player, Operation<Float> original) {
 		return retroapi$hardness(block, player, this.miningX, this.miningY, this.miningZ);
 	}
 

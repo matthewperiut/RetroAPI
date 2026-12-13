@@ -65,6 +65,7 @@ public final class ConfigManager {
 		ConfigTree.install(UniTweaksBridge::isDelegated);
 
 		migrateRenamedKeys();
+		migrateNetworkingFiles();
 		config = RetroConfigs.register(RetroTweaks.MOD_ID, "RetroTweaks", Config.ROOT)
 			// Hung off the save (not screen close) so a toggle takes effect the moment it is clicked.
 			.onSaved(() -> {
@@ -72,6 +73,7 @@ public final class ConfigManager {
 				RecipeTweaks.apply();
 				StackSizes.apply();
 				UniTweaksBridge.push(ConfigManager.tree());
+				com.periut.retronetwork.debug.NetTrace.refresh();
 			});
 
 		// Pack defaults another mod set before this ran (see RetroTweaksConfig).
@@ -116,6 +118,68 @@ public final class ConfigManager {
 			}
 		} catch (Exception e) {
 			RetroTweaks.LOGGER.warn("Could not migrate renamed RetroTweaks options", e);
+		}
+	}
+
+	/**
+	 * RetroNetwork's options used to live in six files of their own; they are the "networking" section now.
+	 * Old file, then each of its sections and where that section went under {@code networking}.
+	 */
+	private static final String[][] NETWORKING_FILES = {
+		{"retronetwork", "transport", "transport", "display", "display", "server", "server", "debug", "debug"},
+		{"retronetwork_predict", "predict", "prediction"},
+		{"retronetwork_chunk", "server", "chunks.server", "client", "chunks.client"},
+		{"retronetwork_sync", "server", "sync.server", "client", "sync.client"},
+		{"retronetwork_tracking", "server", "tracking.server", "client", "tracking.client"},
+		{"retronetwork_modsync", "server", "modPackets"},
+	};
+
+	/**
+	 * Once, while {@code retrotweaks.json} has no "networking" section: copy the values (and which of them the
+	 * player set) from the old {@code retronetwork*.json} files into it. The old files are left as they were.
+	 */
+	@SuppressWarnings("unchecked")
+	private static void migrateNetworkingFiles() {
+		java.nio.file.Path dir = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir();
+		java.nio.file.Path file = dir.resolve(RetroTweaks.MOD_ID + ".json");
+		try {
+			java.util.Map<String, Object> json = java.nio.file.Files.exists(file)
+				? com.periut.retroapi.util.Json.parseObject(java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8))
+				: new java.util.LinkedHashMap<>();
+			if (json.containsKey("networking")) return;
+			java.util.Map<String, Object> networking = new java.util.LinkedHashMap<>();
+			java.util.List<Object> userSet = json.get("_userSet") instanceof java.util.List<?> list
+				? (java.util.List<Object>) list : new java.util.ArrayList<>();
+			boolean found = false;
+			for (String[] entry : NETWORKING_FILES) {
+				java.nio.file.Path old = dir.resolve(entry[0] + ".json");
+				if (!java.nio.file.Files.exists(old)) continue;
+				java.util.Map<String, Object> oldJson = com.periut.retroapi.util.Json.parseObject(
+					java.nio.file.Files.readString(old, java.nio.charset.StandardCharsets.UTF_8));
+				for (int i = 1; i + 1 < entry.length; i += 2) {
+					if (!(oldJson.get(entry[i]) instanceof java.util.Map<?, ?> section)) continue;
+					java.util.Map<String, Object> target = networking;
+					for (String part : entry[i + 1].split("\\.")) {
+						target = (java.util.Map<String, Object>) target.computeIfAbsent(part, k -> new java.util.LinkedHashMap<String, Object>());
+					}
+					target.putAll((java.util.Map<String, Object>) section);
+					if (oldJson.get("_userSet") instanceof java.util.List<?> oldUserSet) {
+						for (Object path : oldUserSet) {
+							String p = String.valueOf(path);
+							if (p.startsWith(entry[i] + ".")) userSet.add("networking." + entry[i + 1] + p.substring(entry[i].length()));
+						}
+					}
+					found = true;
+				}
+			}
+			if (!found) return;
+			json.put("networking", networking);
+			json.put("_userSet", userSet);
+			java.nio.file.Files.createDirectories(dir);
+			java.nio.file.Files.writeString(file, com.periut.retroapi.util.Json.write(json), java.nio.charset.StandardCharsets.UTF_8);
+			RetroTweaks.LOGGER.info("Moved RetroNetwork's settings into {} (Networking)", file.getFileName());
+		} catch (Exception e) {
+			RetroTweaks.LOGGER.warn("Could not move RetroNetwork's settings into RetroTweaks' config", e);
 		}
 	}
 

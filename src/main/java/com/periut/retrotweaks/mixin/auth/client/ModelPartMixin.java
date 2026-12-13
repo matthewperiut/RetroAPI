@@ -7,7 +7,8 @@ import net.minecraft.client.model.Vertex;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 @Mixin(ModelPart.class)
 public abstract class ModelPartMixin implements ModelPartData {
@@ -17,8 +18,8 @@ public abstract class ModelPartMixin implements ModelPartData {
     @Unique
     private int textureHeight = 32;
 
-    @Redirect(method = "addCuboid(FFFIIIF)V", at = @At(value = "NEW", target = "([Lnet/minecraft/client/model/Vertex;IIII)Lnet/minecraft/client/model/Quad;"))
-    private Quad redirectQuad(Vertex[] vertices, int u1, int v1, int u2, int v2) {
+    @WrapOperation(method = "addCuboid(FFFIIIF)V", at = @At(value = "NEW", target = "([Lnet/minecraft/client/model/Vertex;IIII)Lnet/minecraft/client/model/Quad;"))
+    private Quad redirectQuad(Vertex[] vertices, int u1, int v1, int u2, int v2, Operation<Quad> original) {
         Quad quad = new Quad(vertices);
 
         vertices[0] = vertices[0].remap((float) u2 / textureWidth, (float) v1 / textureHeight);

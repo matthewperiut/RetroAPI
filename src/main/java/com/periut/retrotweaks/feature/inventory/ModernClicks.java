@@ -132,6 +132,52 @@ public final class ModernClicks {
 		}
 	}
 
+	/**
+	 * MouseTweaks' left-drag pickup: the drag crossed {@code slot}, which holds the kind of stack the drag
+	 * started with ({@code template}); move as much of it onto the cursor as fits.
+	 */
+	public static void dragPickUp(Minecraft mc, ScreenHandler handler, Slot slot, ItemStack template) {
+		ItemStack cursorStack = mc.player.inventory.getCursorStack();
+		ItemStack slotItem = slot.getStack();
+		if (slotItem == null) return;
+		if (cursorStack == null) {
+			click(mc, handler, slot, false);
+		} else if (cursorStack.count < template.getMaxCount()) {
+			int amountAbleToPickUp = template.getMaxCount() - cursorStack.count;
+			int amountInSlot = slotItem.count;
+
+			if (amountInSlot <= amountAbleToPickUp) {
+				click(mc, handler, slot, false);
+				click(mc, handler, slot, false);
+			} else if (mc.world != null && mc.world.isRemote) {
+				// On a server the swap below would only happen on this screen: the server never hears of it,
+				// and the next click on either stack is rejected (whole window resent). Do it with clicks,
+				// parking the cursor in an empty slot: park, pick the slot up, top the parked stack up to
+				// full, drop the remainder back, pick the full stack up.
+				Slot park = null;
+				for (Object o : handler.slots) {
+					Slot s = (Slot) o;
+					if (!s.hasStack() && accepts(s, cursorStack)) { park = s; break; }
+				}
+				if (park == null) return; // nowhere to park: leave the slot alone rather than desync
+				click(mc, handler, park, false);
+				click(mc, handler, slot, false);
+				click(mc, handler, park, false);
+				if (mc.player.inventory.getCursorStack() != null) click(mc, handler, slot, false);
+				click(mc, handler, park, false);
+			} else {
+				click(mc, handler, slot, false);
+
+				slotItem = slot.getStack();
+				cursorStack = mc.player.inventory.getCursorStack();
+				amountInSlot = slotItem.count;
+
+				slot.setStack(new ItemStack(template.itemId, cursorStack.count, template.getDamage()));
+				mc.player.inventory.setCursorStack(new ItemStack(template.itemId, amountInSlot, template.getDamage()));
+			}
+		}
+	}
+
 	/** {@link PlayerScreenHandler}: 0 result, 1-4 grid, 5-8 armour, 9-35 main, 36-44 hotbar. */
 	private static int playerSection(int id) {
 		return id >= 36 ? 2 : id >= 9 ? 1 : 0;

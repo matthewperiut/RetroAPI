@@ -1,0 +1,26 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.chunk.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+	],
+	"client": [
+		"client.ClientChunkAckMixin",
+		"client.MinecraftChunkBenchMixin"
+	],
+	"server": [
+		"server.ChunkDataPacketAccessor",
+		"server.ChunkMapChunkMixin",
+		"server.ConnectionChunkAccessor",
+		"server.MinecraftServerChunkMixin",
+		"server.ServerPlayerChunkMixin",
+		"server.ServerChunkCacheDecorateMixin",
+		"server.ServerPlayerEntityInvoker",
+		"server.TrackedChunkMixin",
+		"server.WorldGenWriteMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

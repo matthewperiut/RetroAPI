@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -38,7 +39,7 @@ public abstract class TrackedEntityMixin {
 		}
 	}
 
-	@Redirect(
+	@WrapOperation(
 		method = "updateListener",
 		at = @At(
 			value = "INVOKE",
@@ -46,11 +47,12 @@ public abstract class TrackedEntityMixin {
 			target = "Lnet/minecraft/server/network/ServerPlayNetworkHandler;sendPacket(Lnet/minecraft/network/packet/Packet;)V"
 		)
 	)
-	private void retroapi$spawnViaOsl(ServerPlayNetworkHandler handler, Packet packet, ServerPlayerEntity player) {
+	private void retroapi$spawnViaOsl(ServerPlayNetworkHandler handler, Packet packet, Operation<Void> original,
+			ServerPlayerEntity player) {
 		if (RetroEntities.isRetroEntity(this.currentTrackedEntity)) {
 			EntitySpawnCodec.sendSpawn(player, this.currentTrackedEntity);
 		} else {
-			handler.sendPacket(packet);
+			original.call(handler, packet);
 		}
 	}
 }

@@ -28,6 +28,7 @@ public final class IntIntMapTest {
 				check(map.size() == truth.size(), "size");
 			}
 			check(new HashMap<>(map).equals(truth), "entrySet");
+			check(map.countValues(v -> (v & 1) == 0) == (int) truth.values().stream().filter(v -> (v & 1) == 0).count(), "countValues");
 			check(map.remove((Object) (-1)) == null && map.getOrDefault(-1, 5) == 5, "boxed view");
 		}
 		System.out.println("IntIntMapTest: PASS");

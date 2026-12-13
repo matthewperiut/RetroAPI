@@ -75,6 +75,9 @@ public class ChunkExtendedBlocks {
 	}
 
 	public void set(int index, int blockId, int meta) {
+		if (blockIds.get(index, 0) != blockId) {
+			idVersion++;
+		}
 		if (blockId == 0) {
 			blockIds.delete(index);
 			metadata.delete(index);
@@ -92,7 +95,9 @@ public class ChunkExtendedBlocks {
 	}
 
 	public void remove(int index) {
-		blockIds.delete(index);
+		if (blockIds.delete(index)) {
+			idVersion++;
+		}
 		mark(index, false);
 		metadata.delete(index);
 		xmeta.delete(index);
@@ -236,6 +241,37 @@ public class ChunkExtendedBlocks {
 	public boolean isEmpty() {
 		return blockIds.isEmpty() && xmeta.isEmpty() && data.isEmpty() && cubicBiomes.isEmpty()
 			&& extendedSections.isEmpty();
+	}
+
+	// --- random-tick bookkeeping ------------------------------------------------------------------
+
+	/**
+	 * Bumped whenever {@code Block.BLOCKS_RANDOM_TICK} changes meaning (an id remap); every chunk then
+	 * recounts its random-ticking blocks on its next tick.
+	 */
+	public static volatile int randomTickEpoch;
+
+	/** Bumped by {@link #set} and {@link #remove} whenever a position's block id changes. */
+	private int idVersion;
+	private int countedVersion = -1;
+	private int countedEpoch = -1;
+	private boolean[] countedTable;
+	private int randomTicking;
+
+	/**
+	 * How many of this chunk's extended blocks tick randomly according to {@code randomTick}
+	 * ({@code Block.BLOCKS_RANDOM_TICK}). Recounted only after a block id here changed, the table was
+	 * replaced, or {@link #randomTickEpoch} moved, so an unchanged chunk answers from a field. Main thread only.
+	 */
+	public int randomTickingCount(boolean[] randomTick) {
+		int epoch = randomTickEpoch;
+		if (countedVersion != idVersion || countedEpoch != epoch || countedTable != randomTick) {
+			randomTicking = blockIds.countValues(id -> id > 0 && id < randomTick.length && randomTick[id]);
+			countedVersion = idVersion;
+			countedEpoch = epoch;
+			countedTable = randomTick;
+		}
+		return randomTicking;
 	}
 
 	public Map<Integer, Integer> getBlockIds() {

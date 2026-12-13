@@ -6,7 +6,8 @@ import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import java.util.Collection;
 import java.util.Map;
@@ -20,13 +21,14 @@ import java.util.Map;
  */
 @Mixin(EntityRenderDispatcher.class)
 public class EntityRenderDispatcherMixin {
-	@Redirect(
+	@WrapOperation(
 		method = "<init>",
 		at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;")
 	)
 	private Collection<EntityRenderer<? extends Entity>> retroapi$registerModdedRenderers(
-			Map<Class<? extends Entity>, EntityRenderer<? extends Entity>> renderers) {
+			Map<Class<? extends Entity>, EntityRenderer<? extends Entity>> renderers,
+			Operation<Collection<EntityRenderer<? extends Entity>>> original) {
 		RetroEntityRenderers.applyTo(renderers);
-		return renderers.values();
+		return original.call(renderers);
 	}
 }

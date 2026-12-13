@@ -42,6 +42,18 @@ public abstract class ServerTeleportSyncMixin {
 				|| p.vehicle != null || p.isSleeping()) {
 			return;
 		}
+		// Got out of a vehicle since the last ack, without a teleport (RetroNetwork sync drops vanilla's): the client
+		// got out on its own copy of the vehicle, a tick or more behind, so its spot differs from the server's by up
+		// to a block or two. Not a server teleport: leave that spot to the ordinary move check (which still corrects
+		// a spot inside blocks). Further than 4 blocks is handled as below.
+		if (this.retroapi$ackRiding && packet.y == -999.0) return;   // a riding packet still in flight: vanilla ignores its position
+		if (this.retroapi$ackRiding && packet.changePosition) {
+			double cx = packet.x - p.x, cz = packet.z - p.z;
+			if (cx * cx + cz * cz < 16.0) {
+				this.retroapi$ack();
+				return;
+			}
+		}
 		double dx = p.x - this.retroapi$ackX, dy = p.y - this.retroapi$ackY, dz = p.z - this.retroapi$ackZ;
 		if (dx * dx + dy * dy + dz * dz > 1.0) {   // more than a block: not a piston nudge, a teleport
 			// A teleport is not a fall: without this, fall distance gathered before (or between) teleports
@@ -71,5 +83,8 @@ public abstract class ServerTeleportSyncMixin {
 		this.retroapi$ackX = this.player.x;
 		this.retroapi$ackY = this.player.y;
 		this.retroapi$ackZ = this.player.z;
+		this.retroapi$ackRiding = this.player.vehicle != null;
 	}
+
+	@Unique private boolean retroapi$ackRiding;
 }

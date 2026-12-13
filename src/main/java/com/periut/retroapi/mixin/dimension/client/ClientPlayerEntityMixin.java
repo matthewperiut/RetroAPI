@@ -7,7 +7,8 @@ import net.minecraft.entity.player.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * Client equivalent of {@link com.periut.retroapi.mixin.dimension.server.ServerPlayerEntityMixin}:
@@ -18,11 +19,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(ClientPlayerEntity.class)
 public class ClientPlayerEntityMixin {
-	@Redirect(
+	@WrapOperation(
 		method = "tickMovement",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;changeDimension()V")
 	)
-	private void retroapi$customDimensionChange(Minecraft minecraft) {
+	private void retroapi$customDimensionChange(Minecraft minecraft, Operation<Void> original) {
 		PlayerEntity self = (PlayerEntity) (Object) this;
 		HasTeleportationManager holder = (HasTeleportationManager) self;
 		TeleportationManager manager = holder.getTeleportationManager();
@@ -30,7 +31,7 @@ public class ClientPlayerEntityMixin {
 			holder.setTeleportationManager(null);
 			manager.switchDimension(self);
 		} else {
-			minecraft.changeDimension();
+			original.call(minecraft);
 		}
 	}
 }

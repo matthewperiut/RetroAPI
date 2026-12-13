@@ -33,6 +33,7 @@ public class ChunkStorageMixin {
 		if (sidecar != null) {
 			ChunkExtendedBlocks extended = ((ExtendedBlocksAccess) chunk).retroapi$getExtendedBlocks();
 			sidecar.loadChunkData(chunk, extended);
+			((ExtendedBlocksAccess) chunk).retroapi$repairExtendedHeight();
 		}
 
 		// Restore modded block entities, inventory items, and item entities from sidecar
@@ -44,6 +45,8 @@ public class ChunkStorageMixin {
 
 	@Inject(method = "saveChunkToNbt", at = @At("HEAD"))
 	private static void retroapi$sanitizeBeforeSave(Chunk chunk, World world, NbtCompound nbt, CallbackInfo ci) {
+		// Never write a block entity whose position lies outside this chunk (see WorldChunkMixin).
+		((ExtendedBlocksAccess) chunk).retroapi$dropStaleBlockEntities();
 		// Set extended block positions to air in the vanilla byte array
 		ChunkExtendedBlocks extended = ((ExtendedBlocksAccess) chunk).retroapi$getExtendedBlocks();
 		for (int index : extended.getBlockIds().keySet()) {

@@ -44,6 +44,14 @@ import net.minecraft.world.World;
 public class RetroAPIClient implements ClientModInitializer {
 	@Override
 	public void initClient() {
+		if (com.periut.retroapi.network.JoinTiming.ENABLED) {
+			net.ornithemc.osl.networking.api.client.ClientConnectionEvents.PLAY_READY.register(ctx ->
+				com.periut.retroapi.network.JoinTiming.mark("client", "osl play ready"));
+		}
+		if (com.periut.retroapi.network.client.JoinBench.ACTIVE) {
+			net.ornithemc.osl.lifecycle.api.client.MinecraftClientEvents.TICK_END.register(
+				com.periut.retroapi.network.client.JoinBench::tick);
+		}
 		boolean hasStationAPI = FabricLoader.getInstance().isModLoaded("stationapi");
 
 		// Referenced only from this client entrypoint, so the dedicated server never loads
@@ -76,6 +84,16 @@ public class RetroAPIClient implements ClientModInitializer {
 		// slot but no pixels. Rebuild the atlases on the next tick so it is drawn; RetroTextures logs who
 		// registered it late. Without StationAPI only: StationAPI owns its own atlas.
 		if (!hasStationAPI) {
+			// Composite both atlases while the game loads. Done lazily they were built on the first frame
+			// in a world (terrain) and the first item drawn (items), adding to the join hitch.
+			MinecraftClientEvents.READY.register(minecraft -> {
+				if (minecraft.textureManager != null) {
+					long start = System.nanoTime();
+					minecraft.textureManager.getTextureId("/terrain.png");
+					minecraft.textureManager.getTextureId("/gui/items.png");
+					RetroAPI.LOGGER.info("Texture atlases composited at load in {} ms", (System.nanoTime() - start) / 1_000_000L);
+				}
+			});
 			int[] lateRebuilds = {0};
 			MinecraftClientEvents.TICK_END.register(minecraft -> {
 				if (com.periut.retroapi.register.block.RetroTextures.consumeLateRegistration() && minecraft.textureManager != null) {
@@ -143,7 +161,9 @@ public class RetroAPIClient implements ClientModInitializer {
 				// the network thread before any subsequent packets (inventory, chunk data) are
 				// deserialized, or Item.BY_ID / Block.BY_ID lookups NPE for not-yet-remapped ids.
 				RetroAPI.LOGGER.debug("Received ID sync packet from server");
-				IdAssigner.applyFromNetwork(buffer);
+				java.util.Set<Integer> moved = new java.util.HashSet<>();
+				com.periut.retroapi.network.JoinTiming.timed("client", "id sync applied", () -> moved.addAll(IdAssigner.applyFromNetwork(buffer)));
+				dropStaleBlockEntities(ctx.minecraft().world, moved);
 			});
 
 			// Align our modded dimension serial ids with the server's so PlayerRespawnPacket dimension
@@ -310,5 +330,33 @@ public class RetroAPIClient implements ClientModInitializer {
 
 		// The `retroapi-client` entrypoint, last, so everything mods may touch exists.
 		RetroEntrypoints.invokeClient();
+	}
+
+	/**
+	 * After the server's id table: block entities the client made before it (a chunk or a block entity state
+	 * can arrive first, and the renderer makes a block entity for any block that has one) were made from this
+	 * client's provisional block at that id, so one sits in another mod's block with the wrong class - a
+	 * Nuclear Control panel given a force field upgrade's state. Drop each one standing on an id whose block
+	 * changed, and ask for its chunk's states again; the next lookup makes the right one.
+	 */
+	private static void dropStaleBlockEntities(World world, java.util.Set<Integer> movedBlockIds) {
+		if (world == null || movedBlockIds.isEmpty()) {
+			return;
+		}
+		java.util.Set<Long> chunks = new java.util.HashSet<>();
+		for (BlockEntity be : new java.util.ArrayList<>(world.blockEntities)) {
+			if (be.isRemoved() || !movedBlockIds.contains(world.getBlockId(be.x, be.y, be.z))) {
+				continue;
+			}
+			world.removeBlockEntity(be.x, be.y, be.z);
+			be.markRemoved();
+			world.setBlocksDirty(be.x, be.y, be.z, be.x, be.y, be.z);
+			if (chunks.add((long) (be.x >> 4) << 32 | (be.z >> 4) & 0xFFFFFFFFL)) {
+				com.periut.retroapi.register.blockentity.BlockEntitySyncRequest.request(be.x >> 4, be.z >> 4);
+			}
+		}
+		if (!chunks.isEmpty()) {
+			RetroAPI.LOGGER.info("Id sync: dropped block entities made before it in {} chunk(s)", chunks.size());
+		}
 	}
 }

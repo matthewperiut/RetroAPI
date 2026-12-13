@@ -11,7 +11,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -120,16 +121,16 @@ abstract public class ClientPlayerEntityMixin extends PlayerEntity {
      * within the player's own {@code boundingBox.minY..maxY}; for a 1.8 tall pose both probes still
      * overlap the box, so standing behaviour is unchanged.
      */
-    @Redirect(
+    @WrapOperation(
             method = "shouldSuffocate",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;shouldSuffocate(III)Z")
     )
-    private boolean retroapi$suffocatesWithinPose(World world, int x, int y, int z) {
+    private boolean retroapi$suffocatesWithinPose(World world, int x, int y, int z, Operation<Boolean> original) {
         if (y + 1 <= this.boundingBox.minY || y >= this.boundingBox.maxY) {
             return false;
         }
 
-        return world.shouldSuffocate(x, y, z);
+        return original.call(world, x, y, z);
     }
 
     @Unique

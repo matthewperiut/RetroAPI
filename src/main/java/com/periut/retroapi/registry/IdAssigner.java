@@ -312,6 +312,7 @@ public class IdAssigner {
 		Block.BLOCKS_ALLOW_VISION[newId] = !block.material.blocksVision();
 		Block.BLOCKS_WITH_ENTITY[newId] = hasBlockEntity;
 		Block.BLOCKS_RANDOM_TICK[newId] = ticksRandomly;
+		com.periut.retroapi.storage.ChunkExtendedBlocks.randomTickEpoch++;
 		Block.BLOCKS_LIGHT_LUMINANCE[newId] = lightValue;
 		Block.BLOCKS_IGNORE_META_UPDATE[newId] = snap != null && snap.ignoreMetaUpdate();
 		// Fire flammability registered via RetroFlammability follows the block to its new id
@@ -354,10 +355,16 @@ public class IdAssigner {
 		LOGGER.debug("Remapped item from {} to {}", oldId, newId);
 	}
 
-	public static void applyFromNetwork(PacketBuffer buffer) {
+	/**
+	 * Applies the server's id table. Returns every block id whose block changed (each moved block's old and
+	 * new id): anything the client already made from one of those ids, such as a block entity of a chunk
+	 * that arrived first, was made from the wrong block.
+	 */
+	public static Set<Integer> applyFromNetwork(PacketBuffer buffer) {
 		// Same story as assignIds: the server's table can move our content, and every ItemStack built at
 		// registration time still holds this client's provisional ids. Collect, then repair in one pass.
 		IdRemap remap = new IdRemap();
+		Set<Integer> movedBlockIds = new HashSet<>();
 		Map<Block, SlotProps> props = snapshotSlotProps();
 		int blockCount = buffer.readVarInt();
 		for (int i = 0; i < blockCount; i++) {
@@ -382,6 +389,8 @@ public class IdAssigner {
 			if (currentId != numericId) {
 				remapBlock(reg, currentId, numericId, props.get(block));
 				remap.record(currentId, numericId);
+				movedBlockIds.add(currentId);
+				movedBlockIds.add(numericId);
 				LOGGER.debug("Synced block {} -> ID {} (was {})", identifier, numericId, currentId);
 			}
 		}
@@ -413,6 +422,7 @@ public class IdAssigner {
 		}
 
 		remap.apply();
+		return movedBlockIds;
 	}
 }
 

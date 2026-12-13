@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * Puts a partial block's texture where a whole block's texture would be, on the two faces beta
@@ -43,19 +44,19 @@ public abstract class PartialFaceUvMixin {
 	@Shadow public int eastFaceRotation;
 	@Shadow public int southFaceRotation;
 
-	@Redirect(method = "renderEastFace",
+	@WrapOperation(method = "renderEastFace",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Tessellator;vertex(DDDDD)V"))
 	private void retroapi$alignEastFaceUv(Tessellator tessellator, double vx, double vy, double vz,
-			double u, double v, Block block, double x, double y, double z, int texture) {
-		tessellator.vertex(vx, vy, vz,
+			double u, double v, Operation<Void> original, Block block, double x, double y, double z, int texture) {
+		original.call(tessellator, vx, vy, vz,
 			retroapi$alignedU(u, vx - x, block.minX, block.maxX, texture, eastFaceRotation), v);
 	}
 
-	@Redirect(method = "renderSouthFace",
+	@WrapOperation(method = "renderSouthFace",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Tessellator;vertex(DDDDD)V"))
 	private void retroapi$alignSouthFaceUv(Tessellator tessellator, double vx, double vy, double vz,
-			double u, double v, Block block, double x, double y, double z, int texture) {
-		tessellator.vertex(vx, vy, vz,
+			double u, double v, Operation<Void> original, Block block, double x, double y, double z, int texture) {
+		original.call(tessellator, vx, vy, vz,
 			retroapi$alignedU(u, vz - z, block.minZ, block.maxZ, texture, southFaceRotation), v);
 	}
 

@@ -8,10 +8,10 @@ import net.minecraft.item.ItemStack;
 import net.modificationstation.stationapi.api.client.texture.SpriteAtlasTexture;
 import net.modificationstation.stationapi.impl.client.arsenic.renderer.render.ArsenicItemRenderer;
 
-import org.lwjgl.opengl.GL11;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * {@link RetroBlockAccess#droppedItemScale(float)} under StationAPI.
@@ -41,9 +41,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(ArsenicItemRenderer.class)
 public class ArsenicDroppedItemScaleMixin {
 
-	@Redirect(method = "renderVanilla",
+	@WrapOperation(method = "renderVanilla",
 		at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/GL11;glScalef(FFF)V", ordinal = 0))
-	private void retroapi$droppedItemScale(float x, float y, float z,
+	private void retroapi$droppedItemScale(float x, float y, float z, Operation<Void> original,
 			ItemEntity entity, float tickDelta, float rotation, float bob, float brightness,
 			ItemStack stack, float red, float green, byte count, SpriteAtlasTexture atlas) {
 		// The same answer the non-StationAPI path gives, from the same place: a block's declared size
@@ -53,9 +53,9 @@ public class ArsenicDroppedItemScaleMixin {
 		// targets), so before this it simply did not apply under StationAPI.
 		float scale = DroppedItemScale.override(stack);
 		if (scale > 0.0F) {
-			GL11.glScalef(scale, scale, scale);
+			original.call(scale, scale, scale);
 			return;
 		}
-		GL11.glScalef(x, y, z);
+		original.call(x, y, z);
 	}
 }

@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.tracking.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+	],
+	"client": [
+		"client.BoatRideMixin",
+		"client.MinecartRideMixin"
+	],
+	"server": [
+		"server.EntityTrackerEntryMixin",
+		"server.EntityTrackerStatsMixin",
+		"server.MinecraftServerTicksAccessor",
+		"server.ProjectileSpawnMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

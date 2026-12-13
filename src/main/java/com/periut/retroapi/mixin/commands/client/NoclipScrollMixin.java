@@ -8,14 +8,15 @@ import net.minecraft.entity.player.PlayerInventory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.entity.player.ClientPlayerEntity;
 
 /**
  * Makes the scroll wheel a throttle while noclip is on.
  *
- * <p>A {@link Redirect} on the hotbar scroll rather than an injection into the mouse loop: it takes over
+ * <p>A {@link WrapOperation} on the hotbar scroll rather than an injection into the mouse loop: it takes over
  * exactly the one thing the wheel does in beta and leaves the rest of that loop - the discrete-scroll option,
  * the button events - untouched. Scrolling still changes the held item as soon as flight is off.
  *
@@ -28,7 +29,7 @@ public abstract class NoclipScrollMixin {
     @Shadow public ClientPlayerEntity player;
     @Shadow public InGameHud inGameHud;
 
-    @Redirect(
+    @WrapOperation(
             method = "tick",
             at = @At(
                     value = "INVOKE",
@@ -36,11 +37,11 @@ public abstract class NoclipScrollMixin {
             ),
             require = 0
     )
-    private void retroapi$scrollSpeed(PlayerInventory inventory, int amount) {
+    private void retroapi$scrollSpeed(PlayerInventory inventory, int amount, Operation<Void> original) {
         // Creative flight deliberately does NOT take the wheel (it would make the hotbar unusable);
         // only spectator and /noclip use it as a throttle, as in modern.
         if (this.player == null || !RetroFlight.ignoresBlocks(this.player.name)) {
-            inventory.scrollInHotbar(amount);
+            original.call(inventory, amount);
             return;
         }
 

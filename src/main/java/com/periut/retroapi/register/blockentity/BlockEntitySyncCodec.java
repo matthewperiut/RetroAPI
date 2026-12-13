@@ -49,6 +49,10 @@ public final class BlockEntitySyncCodec {
 			RetroSyncedBlockEntity synced = (RetroSyncedBlockEntity) blockEntity;
 			synced.readSyncNbt(nbt);
 			synced.onSynced();
+			java.util.function.BiConsumer<BlockEntity, NbtCompound> hook = BlockEntitySyncHooks.decoded;
+			if (hook != null) {
+				hook.accept(blockEntity, nbt);
+			}
 		} catch (IOException e) {
 			// see encode()
 		}

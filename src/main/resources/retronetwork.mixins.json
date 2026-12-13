@@ -1,0 +1,29 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"ConnectionMixin",
+		"PacketArrivalMixin"
+	],
+	"client": [
+		"client.BenchDigHoldMixin",
+		"client.ClientNetworkHandlerAccessor",
+		"client.ClientWorldResetsMixin",
+		"client.ItemSnapTraceMixin",
+		"client.DebugStatsMixin",
+		"client.MinecraftFrameMixin",
+		"client.PerFrameInputMixin"
+	],
+	"server": [
+		"server.ConnectionListenerAccessor",
+		"server.ItemTrackingIntervalMixin",
+		"server.ServerPacketDrainMixin",
+		"server.ServerTickStatsMixin",
+		"server.ServerWakeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

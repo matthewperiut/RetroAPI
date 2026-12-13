@@ -19,14 +19,14 @@ group = project.maven_group
 
 apply from: 'gradle/common.gradle'
 
-// -Pstandalone: RetroAPI alone, without the bundled RetroTweaks half. RetroAPI holds no reference to
+// -Pstandalone: RetroAPI alone, without the bundled RetroTweaks and RetroNetwork halves. RetroAPI holds no reference to
 // RetroTweaks (it asks through hooks RetroTweaks sets), so dropping it is pure exclusion: its sources,
 // assets, mixin config, entrypoints and the `breaks` entry that exists only because it is bundled.
 // Jars are named retroapi-standalone-<version>[-babric].jar so both flavours can sit in build/libs.
 if (standalone) {
 	sourceSets.main {
-		java.exclude 'com/periut/retrotweaks/**'
-		resources.exclude 'retrotweaks.mixins.json', 'assets/retrotweaks/**'
+		java.exclude 'com/periut/retrotweaks/**', 'com/periut/retronetwork/**'
+		resources.exclude 'retrotweaks.mixins.json', 'assets/retrotweaks/**', 'assets/retronetwork/**', 'retronetwork*.mixins.json'
 	}
 }
 processResources {
@@ -35,8 +35,9 @@ processResources {
 		if (!standalone) return
 		def f = new File(destinationDir, 'fabric.mod.json')
 		def json = new groovy.json.JsonSlurper().parse(f)
-		json.entrypoints = json.entrypoints.findAll { key, classes -> !classes.any { it.startsWith('com.periut.retrotweaks.') } }
-		json.mixins.remove('retrotweaks.mixins.json')
+		def bundled = { String c -> c.startsWith('com.periut.retrotweaks.') || c.startsWith('com.periut.retronetwork.') }
+		json.entrypoints = json.entrypoints.collectEntries { key, classes -> [key, classes.findAll { !bundled(it) }] }.findAll { key, classes -> !classes.isEmpty() }
+		json.mixins.removeAll { it == 'retrotweaks.mixins.json' || it.startsWith('retronetwork') }
 		json.breaks.remove('retrotweaks')
 		f.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
 	}
@@ -135,6 +136,14 @@ def energyTest = tasks.register('energyTest', JavaExec) {
 }
 tasks.named('check') { dependsOn energyTest }
 
+def componentSyncTest = tasks.register('componentSyncTest', JavaExec) {
+	group = 'verification'
+	description = 'Slot-sync component comparison: equal fresh nbt matches, real changes do not.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.component.test.ComponentSyncTest'
+}
+tasks.named('check') { dependsOn componentSyncTest }
+
 def sidedInventoryTest = tasks.register('sidedInventoryTest', JavaExec) {
 	group = 'verification'
 	description = 'Offline sided-inventory suite: side slot ranges, insert/extract rules.'
@@ -227,6 +236,22 @@ def intIntMapTest = tasks.register('intIntMapTest', JavaExec) {
 	mainClass = 'com.periut.retroapi.storage.IntIntMapTest'
 }
 tasks.named('check') { dependsOn intIntMapTest }
+
+def chunkKeyMapTest = tasks.register('chunkKeyMapTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline check of the chunk caches\' map against java.util.HashMap.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.world.ChunkKeyMapTest'
+}
+tasks.named('check') { dependsOn chunkKeyMapTest }
+
+def retroWorldsSideTest = tasks.register('retroWorldsSideTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline check that RetroWorlds.unwrap never reaches client-only classes on a dedicated server.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.world.RetroWorldsSideTest'
+}
+tasks.named('check') { dependsOn retroWorldsSideTest }
 
 def missingContentTest = tasks.register('missingContentTest', JavaExec) {
 	group = 'verification'

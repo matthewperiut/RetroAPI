@@ -8,7 +8,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -25,27 +26,30 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class SpectatorHudMixin {
 	@Shadow private Minecraft minecraft;
 
-	@Redirect(method = "render", at = @At(value = "INVOKE",
+	@WrapOperation(method = "render", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/hud/InGameHud;drawTexture(IIIIII)V", ordinal = 0))
-	private void retroapi$hideHotbar(InGameHud hud, int x, int y, int u, int v, int width, int height) {
+	private void retroapi$hideHotbar(InGameHud hud, int x, int y, int u, int v, int width, int height,
+			Operation<Void> original) {
 		if (!retroapi$isSpectator()) {
-			hud.drawTexture(x, y, u, v, width, height);
+			original.call(hud, x, y, u, v, width, height);
 		}
 	}
 
-	@Redirect(method = "render", at = @At(value = "INVOKE",
+	@WrapOperation(method = "render", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/hud/InGameHud;drawTexture(IIIIII)V", ordinal = 1))
-	private void retroapi$hideSelectedSlot(InGameHud hud, int x, int y, int u, int v, int width, int height) {
+	private void retroapi$hideSelectedSlot(InGameHud hud, int x, int y, int u, int v, int width, int height,
+			Operation<Void> original) {
 		if (!retroapi$isSpectator()) {
-			hud.drawTexture(x, y, u, v, width, height);
+			original.call(hud, x, y, u, v, width, height);
 		}
 	}
 
-	@Redirect(method = "render", at = @At(value = "INVOKE",
+	@WrapOperation(method = "render", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/hud/InGameHud;drawTexture(IIIIII)V", ordinal = 2))
-	private void retroapi$hideCrosshair(InGameHud hud, int x, int y, int u, int v, int width, int height) {
+	private void retroapi$hideCrosshair(InGameHud hud, int x, int y, int u, int v, int width, int height,
+			Operation<Void> original) {
 		if (!retroapi$isSpectator()) {
-			hud.drawTexture(x, y, u, v, width, height);
+			original.call(hud, x, y, u, v, width, height);
 		}
 	}
 

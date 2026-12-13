@@ -73,7 +73,6 @@ public class ClientNetworkHandlerMixin {
 		WorldChunkPacketAccess access = (WorldChunkPacketAccess) packet;
 		int[] xPositions = access.retroapi$getXmetaPositions();
 		Map<String, Map<Integer, Integer>> blockData = access.retroapi$getBlockData();
-		if (access.retroapi$getExtCount() == 0 && xPositions == null && blockData == null) return;
 
 		int chunkX = packet.x >> 4;
 		int chunkZ = packet.z >> 4;
@@ -81,6 +80,17 @@ public class ClientNetworkHandlerMixin {
 		if (chunk == null) return;
 
 		ChunkExtendedBlocks extended = ((ExtendedBlocksAccess) chunk).retroapi$getExtendedBlocks();
+		// The packet is the whole truth for its block range: a modded block the server removed there (a
+		// quarry digging ore, 10+ changes in a tick arrive as one region packet) must not stay behind.
+		boolean cleared = retroapi$clearRange(extended, packet);
+		if (access.retroapi$getExtCount() == 0 && xPositions == null && blockData == null) {
+			if (cleared) {
+				chunk.populateHeightMapOnly();
+				world.setBlocksDirty(packet.x, packet.y, packet.z,
+					packet.x + packet.sizeX - 1, packet.y + packet.sizeY - 1, packet.z + packet.sizeZ - 1);
+			}
+			return;
+		}
 		int[] indices = access.retroapi$getExtIndices();
 		int[] blockIds = access.retroapi$getExtBlockIds();
 		int[] meta = access.retroapi$getExtMeta();
@@ -118,5 +128,24 @@ public class ClientNetworkHandlerMixin {
 		// spreads over many frames, so a dug block's section and its neighbour's swapped in apart.
 		world.setBlocksDirty(packet.x, packet.y, packet.z,
 			packet.x + packet.sizeX - 1, packet.y + packet.sizeY - 1, packet.z + packet.sizeZ - 1);
+	}
+
+	/** Drops the chunk's modded blocks inside the packet's block range; true if there were any. */
+	@org.spongepowered.asm.mixin.Unique
+	private static boolean retroapi$clearRange(ChunkExtendedBlocks extended, ChunkDataS2CPacket packet) {
+		if (extended.isEmpty()) return false;
+		int x0 = packet.x & 15, y0 = packet.y, z0 = packet.z & 15;
+		int x1 = x0 + packet.sizeX, y1 = y0 + packet.sizeY, z1 = z0 + packet.sizeZ;
+		java.util.List<Integer> gone = null;
+		for (Integer index : extended.getBlockIds().keySet()) {
+			int bx = ChunkExtendedBlocks.indexToX(index), by = ChunkExtendedBlocks.indexToY(index), bz = ChunkExtendedBlocks.indexToZ(index);
+			if (bx >= x0 && bx < x1 && by >= y0 && by < y1 && bz >= z0 && bz < z1) {
+				if (gone == null) gone = new java.util.ArrayList<>();
+				gone.add(index);
+			}
+		}
+		if (gone == null) return false;
+		for (int index : gone) extended.remove(index);
+		return true;
 	}
 }

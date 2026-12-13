@@ -53,13 +53,47 @@ public abstract class WorldThreadingMixin implements LightQueue, TickParts {
 	 */
 	@Unique private static final int RELIEF = 100_000;
 
+	/**
+	 * Dedicated server with "Server Chunk Queue": past {@link #RELIEF} the tick spends {@link #SERVER_RELIEF_NANOS}
+	 * instead of draining without limit (seconds, with every player packet waiting), and only gives up the
+	 * limit near vanilla's million, where it would throw the queue away. The queue that budgets chunk loads
+	 * also limits how fast light work arrives, and the light thread works through the rest between ticks.
+	 */
+	@Unique private static final int SERVER_RELIEF = 500_000;
+	@Unique private static final long SERVER_RELIEF_NANOS = 20_000_000L;
+
+	/**
+	 * Multiplayer client: past {@link #RELIEF} a frame spends 20 ms, rising with the backlog to this, and
+	 * never drains without limit. Light there is only what is drawn (the server's arrives with every
+	 * chunk), and a server whose light disagrees with the client's blocks (sky light 15 in caves under
+	 * modded blocks the server lit as air) has the client relight whole caves of every column it sends:
+	 * flying fast, half a million updates, drained in one frame, froze the game for up to 20 s. Vanilla's
+	 * million-update discard stays the backstop.
+	 */
+	@Unique private static final long CLIENT_RELIEF_MAX_NANOS = 50_000_000L;
+	@Unique private static final boolean DEDICATED = net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.SERVER;
+
+	@Unique
+	private int retrotweaks$relief() {
+		if (this.isRemote) {
+			return Integer.MAX_VALUE;
+		}
+		return DEDICATED && com.periut.retrotweaks.feature.threading.ServerChunkQueue.enabled() ? SERVER_RELIEF : RELIEF;
+	}
+
 	@Shadow private List<LightUpdate> lightingQueue;
+	@Shadow public boolean isRemote;
 
 	@Unique private boolean retrotweaks$draining;
 
 	@Override
 	public boolean retrotweaks$hasLight() {
 		return !this.lightingQueue.isEmpty();
+	}
+
+	@Override
+	public int retrotweaks$lightBacklog() {
+		return this.lightingQueue.size();
 	}
 
 	@Override
@@ -72,7 +106,7 @@ public abstract class WorldThreadingMixin implements LightQueue, TickParts {
 			List<LightUpdate> queue = this.lightingQueue;
 			for (int size = queue.size(); size > 0; size = queue.size()) {
 				queue.remove(size - 1).updateLight((World) (Object) this);
-				if (lent ? LightThread.stop : queue.size() <= RELIEF && System.nanoTime() >= deadlineNanos) {
+				if (lent ? LightThread.stop : queue.size() <= retrotweaks$relief() && System.nanoTime() >= deadlineNanos) {
 					break;
 				}
 			}
@@ -86,6 +120,12 @@ public abstract class WorldThreadingMixin implements LightQueue, TickParts {
 	private void retrotweaks$budgetLighting(CallbackInfoReturnable<Boolean> cir) {
 		if (Config.SYSTEM.threadedLighting) {
 			long budget = LightThread.tickFrame ? 0 : Config.SYSTEM.lightingBudget * 1_000_000L;
+			int backlog = this.lightingQueue.size();
+			if (this.isRemote && backlog > RELIEF) {
+				budget = Math.max(budget, Math.min(CLIENT_RELIEF_MAX_NANOS, SERVER_RELIEF_NANOS * backlog / RELIEF));
+			} else if (retrotweaks$relief() == SERVER_RELIEF && backlog > RELIEF) {
+				budget = Math.max(budget, SERVER_RELIEF_NANOS);
+			}
 			cir.setReturnValue(this.retrotweaks$drainLight(System.nanoTime() + budget, false));
 		}
 	}

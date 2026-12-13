@@ -24,7 +24,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
@@ -807,31 +808,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 							}
 						} else {
 							if (Config.INVENTORY.drag.lmbDragPickUp) {
-								ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
-
-								if (cursorStack == null) {
-									retrotweaks$click(slot.id, 0, false);
-								} else if (cursorStack.count < leftClickMouseTweaksPersistentStack.getMaxCount()) {
-									int amountAbleToPickUp = leftClickMouseTweaksPersistentStack.getMaxCount() - cursorStack.count;
-									int amountInSlot = slotItemToExamine.count;
-
-									if (amountInSlot <= amountAbleToPickUp) {
-										retrotweaks$click(slot.id, 0, false);
-										retrotweaks$click(slot.id, 0, false);
-									} else if (cursorStack.count == leftClickMouseTweaksPersistentStack.getMaxCount()) {
-										slot.setStack(new ItemStack(leftClickMouseTweaksPersistentStack.itemId, cursorStack.count, leftClickMouseTweaksPersistentStack.getDamage()));
-										minecraft.player.inventory.setCursorStack(new ItemStack(leftClickMouseTweaksPersistentStack.itemId, amountInSlot, leftClickMouseTweaksPersistentStack.getDamage()));
-									} else {
-										retrotweaks$click(slot.id, 0, false);
-
-										slotItemToExamine = slot.getStack();
-										cursorStack = minecraft.player.inventory.getCursorStack();
-										amountInSlot = slotItemToExamine.count;
-
-										slot.setStack(new ItemStack(leftClickMouseTweaksPersistentStack.itemId, cursorStack.count, leftClickMouseTweaksPersistentStack.getDamage()));
-										minecraft.player.inventory.setCursorStack(new ItemStack(leftClickMouseTweaksPersistentStack.itemId, amountInSlot, leftClickMouseTweaksPersistentStack.getDamage()));
-									}
-								}
+								ModernClicks.dragPickUp(minecraft, handler, slot, leftClickMouseTweaksPersistentStack);
 							}
 						}
 					}
@@ -998,26 +975,26 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	@Unique
 	private boolean drawingHoveredSlot;
 
-	@Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;isPointOverSlot(Lnet/minecraft/screen/slot/Slot;II)Z"))
-	private boolean retrotweaks$isMouseOverSlot(HandledScreen guiContainer, Slot slot, int x, int y) {
+	@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;isPointOverSlot(Lnet/minecraft/screen/slot/Slot;II)Z"))
+	private boolean retrotweaks$isMouseOverSlot(HandledScreen guiContainer, Slot slot, int x, int y, Operation<Boolean> original) {
 		if (Config.INVENTORY.drag.dragGraphics) {
 			return (  (drawingHoveredSlot = rightClickHoveredSlots.contains(slot))
 				   || (drawingHoveredSlot = leftClickHoveredSlots.contains(slot))
-				   || isPointOverSlot(slot, x, y)
+				   || original.call(guiContainer, slot, x, y)
 				   );
 		} else {
-			return isPointOverSlot(slot, x, y);
+			return original.call(guiContainer, slot, x, y);
 		}
 	}
 
-	@Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;fillGradient(IIIIII)V", ordinal = 0), require = 0)
-	private void retrotweaks$fillGradient(HandledScreen instance, int startX, int startY, int endX, int endY, int colorStart, int colorEnd) {
+	@WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;fillGradient(IIIIII)V", ordinal = 0), require = 0)
+	private void retrotweaks$fillGradient(HandledScreen instance, int startX, int startY, int endX, int endY, int colorStart, int colorEnd, Operation<Void> original) {
 		if (Config.INVENTORY.drag.dragGraphics) {
 			if (colorStart != colorEnd) throw new AssertionError();
 			int color = drawingHoveredSlot ? 0x20ffffff : colorStart;
-			this.fillGradient(startX, startY, endX, endY, color, color);
+			original.call(instance, startX, startY, endX, endY, color, color);
 		} else {
-			this.fillGradient(startX, startY, endX, endY, colorStart, colorEnd);
+			original.call(instance, startX, startY, endX, endY, colorStart, colorEnd);
 		}
 	}
 

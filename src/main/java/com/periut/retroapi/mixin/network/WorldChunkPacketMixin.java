@@ -25,6 +25,12 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 	@Unique private int[] retroapi$xmetaPositions;
 	@Unique private int[] retroapi$xmetaValues;
 	@Unique private Map<String, Map<Integer, Integer>> retroapi$blockData;
+	@Unique private boolean retroapi$populated;
+
+	@Override
+	public boolean retroapi$isExtendedPopulated() {
+		return retroapi$populated;
+	}
 
 	@Override
 	public int retroapi$getExtCount() {
@@ -61,23 +67,52 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 		return retroapi$blockData;
 	}
 
+	/** Whether a chunk-local index lies in the block range this packet carries. */
+	@Unique
+	private boolean retroapi$inBox(int index) {
+		int bx = ChunkExtendedBlocks.indexToX(index), by = ChunkExtendedBlocks.indexToY(index), bz = ChunkExtendedBlocks.indexToZ(index);
+		int x0 = ((ChunkDataS2CPacket) (Object) this).x & 15, y0 = ((ChunkDataS2CPacket) (Object) this).y, z0 = ((ChunkDataS2CPacket) (Object) this).z & 15;
+		return bx >= x0 && bx < x0 + ((ChunkDataS2CPacket) (Object) this).sizeX
+			&& by >= y0 && by < y0 + ((ChunkDataS2CPacket) (Object) this).sizeY
+			&& bz >= z0 && bz < z0 + ((ChunkDataS2CPacket) (Object) this).sizeZ;
+	}
+
+	/**
+	 * Fills the packet with the chunk's extended data inside the packet's own block range: everything for a
+	 * full column, only the changed box for a region update (packet 51 with 10 or more block changes). A
+	 * region update used to carry the whole column's modded blocks, uncompressed (7 bytes each, often several
+	 * KB on a packet of a few hundred bytes).
+	 */
 	@Override
 	public void retroapi$populateExtended(ChunkExtendedBlocks extended) {
+		retroapi$populated = true;
 		if (extended == null || extended.isEmpty()) {
 			retroapi$extCount = 0;
 			return;
 		}
+		ChunkDataS2CPacket self = (ChunkDataS2CPacket) (Object) this;
+		boolean full = self.sizeX >= 16 && self.sizeY >= 128 && self.sizeZ >= 16;
 
 		Map<Integer, Integer> blockIds = extended.getBlockIds();
 		Map<Integer, Integer> metadataMap = extended.getMetadataMap();
 
-		retroapi$extCount = blockIds.size();
-		retroapi$extIndices = new int[retroapi$extCount];
-		retroapi$extBlockIds = new int[retroapi$extCount];
-		retroapi$extMeta = new int[retroapi$extCount];
+		int count = 0;
+		if (full) {
+			count = blockIds.size();
+		} else {
+			for (Integer index : blockIds.keySet()) {
+				if (retroapi$inBox(index)) count++;
+			}
+		}
+		retroapi$extCount = count;
+		retroapi$extIndices = new int[count];
+		retroapi$extBlockIds = new int[count];
+		retroapi$extMeta = new int[count];
 
 		int i = 0;
 		for (Map.Entry<Integer, Integer> entry : blockIds.entrySet()) {
+			if (i == count) break;
+			if (!full && !retroapi$inBox(entry.getKey())) continue;
 			retroapi$extIndices[i] = entry.getKey();
 			retroapi$extBlockIds[i] = entry.getValue();
 			retroapi$extMeta[i] = metadataMap.getOrDefault(entry.getKey(), 0);
@@ -87,13 +122,21 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 		// Secondary meta (state index bits 4-11), for modded and vanilla-stored positions alike.
 		Map<Integer, Integer> xmeta = extended.getXmetaMap();
 		if (!xmeta.isEmpty()) {
-			retroapi$xmetaPositions = new int[xmeta.size()];
-			retroapi$xmetaValues = new int[xmeta.size()];
-			int j = 0;
-			for (Map.Entry<Integer, Integer> entry : xmeta.entrySet()) {
-				retroapi$xmetaPositions[j] = entry.getKey();
-				retroapi$xmetaValues[j] = entry.getValue();
-				j++;
+			int n = 0;
+			for (Integer index : xmeta.keySet()) {
+				if (full || retroapi$inBox(index)) n++;
+			}
+			if (n > 0) {
+				retroapi$xmetaPositions = new int[n];
+				retroapi$xmetaValues = new int[n];
+				int j = 0;
+				for (Map.Entry<Integer, Integer> entry : xmeta.entrySet()) {
+					if (j == n) break;
+					if (!full && !retroapi$inBox(entry.getKey())) continue;
+					retroapi$xmetaPositions[j] = entry.getKey();
+					retroapi$xmetaValues[j] = entry.getValue();
+					j++;
+				}
 			}
 		}
 
@@ -102,9 +145,13 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 		if (extended.hasAnyData()) {
 			Map<String, Map<Integer, Integer>> snapshot = new LinkedHashMap<>();
 			for (Map.Entry<String, Map<Integer, Integer>> section : extended.getDataMap().entrySet()) {
-				snapshot.put(section.getKey(), new LinkedHashMap<>(section.getValue()));
+				Map<Integer, Integer> values = new LinkedHashMap<>();
+				for (Map.Entry<Integer, Integer> entry : section.getValue().entrySet()) {
+					if (full || retroapi$inBox(entry.getKey())) values.put(entry.getKey(), entry.getValue());
+				}
+				if (!values.isEmpty()) snapshot.put(section.getKey(), values);
 			}
-			retroapi$blockData = snapshot;
+			if (!snapshot.isEmpty()) retroapi$blockData = snapshot;
 		}
 	}
 

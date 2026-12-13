@@ -1,5 +1,6 @@
 package com.periut.retroapi.mixin.storage;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
@@ -224,8 +225,23 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		}
 	}
 
+	@Unique
+	private static boolean retroapi$warnedOutside;
+
 	@Inject(method = "setBlockEntity", at = @At("HEAD"), cancellable = true)
 	private void retroapi$setBlockEntityAt(int x, int y, int z, BlockEntity be, CallbackInfo ci) {
+		// A block entity whose position is outside this chunk (a save that already holds one, see
+		// ChunkStorageMixin) would index the block array out of bounds and fail the whole chunk load,
+		// losing every other block entity in it. Skip just that one.
+		if (x < 0 || x > 15 || z < 0 || z > 15 || y < 0 || y > 127) {
+			if (!retroapi$warnedOutside) {
+				retroapi$warnedOutside = true;
+				com.periut.retroapi.RetroAPI.LOGGER.warn("Skipped a block entity {} at {},{},{} outside chunk {},{} (further ones are skipped silently)",
+					be == null ? null : be.getClass().getName(), be == null ? x : be.x, y, be == null ? z : be.z, this.x, this.z);
+			}
+			ci.cancel();
+			return;
+		}
 		int blockId = ((Chunk) (Object) this).getBlockId(x, y, z);
 		if (blockId <= 0 || blockId >= Block.BLOCKS.length) return;
 		Block block = Block.BLOCKS[blockId];
@@ -245,12 +261,52 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		}
 	}
 
+	/**
+	 * A block entity whose own position is not the map slot it sits in. Chunk.setBlockEntity always writes the
+	 * slot's position into the block entity, so this only happens when other code rewrites the x/y/z of a block
+	 * entity that is still in this map (seen: RedPower's moving-frame renderer wrote the old position into the
+	 * carried block entity after it had been dropped into the next chunk; World.setBlockEntity during the block
+	 * entity loop also rewrites the position before the move lands). Saving such an entry writes coordinates
+	 * that do not belong to this chunk, and vanilla then fails the whole chunk load on them.
+	 */
+	@Unique
+	private boolean retroapi$isStaleAlias(BlockEntity be, int localX, int y, int localZ) {
+		return be.x != this.x * 16 + localX || be.y != y || be.z != this.z * 16 + localZ;
+	}
+
+	/** Drops stale aliases (see {@link #retroapi$isStaleAlias}) before the chunk is saved. Called from ChunkStorageMixin. */
+	@Override
+	public void retroapi$dropStaleBlockEntities() {
+		if (blockEntities.isEmpty()) return;
+		java.util.Iterator<Map.Entry<BlockPos, BlockEntity>> it = blockEntities.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<BlockPos, BlockEntity> e = it.next();
+			BlockPos k = e.getKey();
+			BlockEntity be = e.getValue();
+			if (be != null && !retroapi$isStaleAlias(be, k.x, k.y, k.z)) continue;
+			it.remove();
+			if (be != null) retroapi$warnStale(be, k.x, k.y, k.z);
+		}
+	}
+
+	@Unique
+	private void retroapi$warnStale(BlockEntity be, int localX, int y, int localZ) {
+		if (retroapi$warnedStale) return;
+		retroapi$warnedStale = true;
+		com.periut.retroapi.RetroAPI.LOGGER.warn("Chunk {},{} held a stale entry for {} at {},{},{}, which has moved to {},{},{}; dropped it (further ones are dropped silently)",
+			this.x, this.z, be.getClass().getName(), this.x * 16 + localX, y, this.z * 16 + localZ, be.x, be.y, be.z);
+	}
+
+	@Unique
+	private static boolean retroapi$warnedStale;
+
 	@Inject(method = "getBlockEntity", at = @At("HEAD"), cancellable = true)
 	private void retroapi$getBlockEntityAt(int x, int y, int z, CallbackInfoReturnable<BlockEntity> cir) {
 		BlockPos pos = new BlockPos(x, y, z);
 		BlockEntity existing = blockEntities.get(pos);
 		if (existing != null) {
-			if (existing.isRemoved()) {
+			if (existing.isRemoved() || retroapi$isStaleAlias(existing, x, y, z)) {
+				if (!existing.isRemoved()) retroapi$warnStale(existing, x, y, z);
 				blockEntities.remove(pos);
 				cir.setReturnValue(null);
 			} else {
@@ -277,6 +333,20 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 
 	// --- Heightmap fixes for extended blocks ---
 
+	/**
+	 * Vanilla's {@code updateHeightMap} finds the new top of a column by scanning the raw byte array, where a
+	 * modded block reads as air. So when the block over a modded one goes (dirt dug over an ore, a block over
+	 * marble or rubber wood removed, also during world generation) the height map dropped through the modded
+	 * block and every cell down to the next vanilla opaque block got sky light 15: the server then sent caves
+	 * under modded blocks lit as open sky. Redo the column with the extended-aware scan; it does nothing when
+	 * vanilla's answer was right. Skipped while placing an extended block, which redoes the column itself.
+	 */
+	@Inject(method = "updateHeightMap", at = @At("TAIL"))
+	private void retroapi$extendedAwareHeight(int localX, int y, int localZ, CallbackInfo ci) {
+		if (retroapi$handlingExtended || retroapi$extendedBlocks.isEmpty() || world == null) return;
+		retroapi$updateHeightMapForColumn(localX, localZ);
+	}
+
 	@Inject(method = "populateHeightMapOnly", at = @At("RETURN"), require = 0)
 	private void retroapi$fixHeightMapOnly(CallbackInfo ci) {
 		retroapi$adjustHeightMapForExtendedBlocks();
@@ -285,6 +355,26 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 	@Inject(method = "populateHeightMap", at = @At("RETURN"))
 	private void retroapi$fixHeightMap(CallbackInfo ci) {
 		retroapi$adjustHeightMapForExtendedBlocks();
+	}
+
+	@Override
+	public void retroapi$repairExtendedHeight() {
+		if (retroapi$extendedBlocks.isEmpty() || world == null) return;
+		boolean[] columns = null;
+		for (Map.Entry<Integer, Integer> entry : retroapi$extendedBlocks.getBlockIds().entrySet()) {
+			int blockId = entry.getValue();
+			if (blockId <= 0 || blockId >= Block.BLOCKS_LIGHT_OPACITY.length || Block.BLOCKS_LIGHT_OPACITY[blockId] == 0) continue;
+			int index = entry.getKey();
+			int hmIndex = ChunkExtendedBlocks.indexToZ(index) << 4 | ChunkExtendedBlocks.indexToX(index);
+			if (ChunkExtendedBlocks.indexToY(index) + 1 > (heightmap[hmIndex] & 255)) {
+				if (columns == null) columns = new boolean[256];
+				columns[hmIndex] = true;
+			}
+		}
+		if (columns == null) return;
+		for (int hmIndex = 0; hmIndex < 256; hmIndex++) {
+			if (columns[hmIndex]) retroapi$updateHeightMapForColumn(hmIndex & 15, hmIndex >> 4);
+		}
 	}
 
 	@Unique
@@ -472,5 +562,15 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 		if (blockId <= 0 || blockId >= Block.BLOCKS_LIGHT_OPACITY.length) return 0;
 		return Block.BLOCKS_LIGHT_OPACITY[blockId];
 	}
-}
 
+	/**
+	 * Chunk.unload marks every block entity removed while iterating the live map. Some modded block
+	 * entities touch neighbours in markRemoved, which can create a block entity in this chunk and throw a
+	 * ConcurrentModificationException that takes the server down (seen with a dense field of Tekkit
+	 * machines when its players logged out). Walk a copy instead.
+	 */
+	@ModifyExpressionValue(method = "unload", at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;", remap = false))
+	private java.util.Collection<BlockEntity> retroapi$unloadSnapshot(java.util.Collection<BlockEntity> live) {
+		return live.isEmpty() ? live : new java.util.ArrayList<>(live);
+	}
+}

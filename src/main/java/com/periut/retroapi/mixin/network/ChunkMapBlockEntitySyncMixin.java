@@ -39,8 +39,23 @@ public class ChunkMapBlockEntitySyncMixin {
 	 */
 	@Unique private int[] retroapi$deltaPos;
 
+	/** A block was marked dirty this round other than by a light change (a block, meta or explicit update). */
+	@Unique private boolean retroapi$blockDirty;
+	/** This update is a region resend for light changes only: no block entity in it has anything new. */
+	@Unique private boolean retroapi$lightOnly;
+
+	@Inject(method = "updatePlayerChunks", at = @At("HEAD"))
+	private void retroapi$markSource(int x, int y, int z, CallbackInfo ci) {
+		if (!com.periut.retroapi.network.LightMarks.inLight()) {
+			this.retroapi$blockDirty = true;
+		}
+	}
+
 	@Inject(method = "updateChunk", at = @At("HEAD"))
 	private void retroapi$recordDelta(CallbackInfo ci) {
+		java.util.function.BooleanSupplier skip = com.periut.retroapi.register.blockentity.BlockEntitySyncHooks.skipLightOnlyResends;
+		this.retroapi$lightOnly = this.dirtyBlockCount >= 10 && !this.retroapi$blockDirty && skip != null && skip.getAsBoolean();
+		this.retroapi$blockDirty = false;
 		this.retroapi$deltaPos = null;
 		if (this.dirtyBlockCount < 2 || this.dirtyBlockCount >= 10 || this.players.isEmpty()) {
 			return;
@@ -75,6 +90,16 @@ public class ChunkMapBlockEntitySyncMixin {
 	@Inject(method = "sendBlockEntityUpdate", at = @At("HEAD"))
 	private void retroapi$syncBlockEntity(BlockEntity blockEntity, CallbackInfo ci) {
 		if (blockEntity instanceof RetroSyncedBlockEntity) {
+			if (this.retroapi$lightOnly) {
+				// Only light changed in this region: block ids, metas and block entities are as the client has them.
+				return;
+			}
+			// The resend's block data does not touch client block entities: one whose state the watchers have
+			// need not go again. The queue sends it after this tick's chunk updates, when it changed.
+			java.util.function.Predicate<BlockEntity> q = com.periut.retroapi.register.blockentity.BlockEntitySyncHooks.chunkResendQueue;
+			if (q != null && q.test(blockEntity)) {
+				return;
+			}
 			BlockEntitySyncServer.sendToAll(this.players, blockEntity);
 		}
 	}

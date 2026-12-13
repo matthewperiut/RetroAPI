@@ -4,6 +4,12 @@ import com.periut.retroapi.register.block.RetroTextures;
 import com.periut.retroapi.client.texture.AtlasExpander;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
@@ -72,17 +78,50 @@ public class ItemInHandRendererMixin {
 
 	// --- renderInWallEffect: always terrain atlas ---
 
+	@org.spongepowered.asm.mixin.Shadow private Minecraft minecraft;
+
+	@Unique
+	private int retroapi$wallSprite;
+
 	@Inject(method = "renderTexturedOverlay", at = @At("HEAD"))
 	private void retroapi$setTerrainAtlasForWall(float tickDelta, int sprite, CallbackInfo ci) {
 		retroapi$atlasSize = AtlasExpander.terrainAtlasSize;
+		retroapi$wallSprite = sprite;
 	}
 
-	@ModifyConstant(
-		method = "renderTexturedOverlay",
-		constant = @Constant(floatValue = 256.0F)
-	)
-	private float retroapi$fixWallEffectDivisor(float original) {
-		return (float) retroapi$atlasSize;
+	// Vanilla's UV is slot % 16 / 256 (a 256px, 16-column atlas). The expanded atlas keeps its sprite
+	// size, so the quad's UVs are recomputed from the slot and the sprite's real position in it.
+	@WrapOperation(method = "renderTexturedOverlay",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Tessellator;vertex(DDDDD)V"))
+	private void retroapi$wallUv(Tessellator t, double x, double y, double z, double u, double v, Operation<Void> original) {
+		int size = AtlasExpander.terrainSpriteSize;
+		double atlas = AtlasExpander.terrainAtlasSize;
+		double bias = 0.5 / atlas;
+		double u0 = (retroapi$wallSprite % 16) * size / atlas + bias;
+		double u1 = ((retroapi$wallSprite % 16) * size + size * 0.999) / atlas - bias;
+		double v0 = (retroapi$wallSprite / 16) * size / atlas + bias;
+		double v1 = ((retroapi$wallSprite / 16) * size + size * 0.999) / atlas - bias;
+		original.call(t, x, y, z, x < 0 ? u1 : u0, y < 0 ? v1 : v0);
+	}
+
+	// The overlay shows the block's texture for its actual metadata (side 2), not meta 0.
+	@WrapOperation(method = "renderScreenOverlays",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getTexture(I)I"))
+	private int retroapi$wallTextureForMeta(Block block, int side, Operation<Integer> original) {
+		Minecraft mc = this.minecraft;
+		int x = MathHelper.floor(mc.player.x), y = MathHelper.floor(mc.player.y), z = MathHelper.floor(mc.player.z);
+		for (int p = -1; p < 8; p++) {
+			int cx = x, cy = y, cz = z;
+			if (p >= 0) {
+				cx = MathHelper.floor(x + ((p >> 0) % 2 - 0.5F) * mc.player.width * 0.9F);
+				cy = MathHelper.floor(y + ((p >> 1) % 2 - 0.5F) * mc.player.height * 0.2F);
+				cz = MathHelper.floor(z + ((p >> 2) % 2 - 0.5F) * mc.player.width * 0.9F);
+			}
+			if (mc.world.getBlockId(cx, cy, cz) == block.id && mc.world.shouldSuffocate(cx, cy, cz)) {
+				return block.getTexture(side, mc.world.getBlockMeta(cx, cy, cz));
+			}
+		}
+		return original.call(block, side);
 	}
 
 	// --- renderOnFireEffect: always terrain atlas ---

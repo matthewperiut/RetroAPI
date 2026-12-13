@@ -1,6 +1,7 @@
 package com.periut.retroapi.storage;
 
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtIo;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -39,14 +40,23 @@ import java.util.zip.GZIPOutputStream;
 public final class SidecarIo {
 	private static final Logger LOGGER = LogManager.getLogger("RetroAPI/SidecarIo");
 
+	private static volatile Thread ioThread;
+
 	private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "RetroAPI-Sidecar-IO");
 		t.setDaemon(true);
+		ioThread = t;
 		return t;
 	});
 
 	static {
-		Runtime.getRuntime().addShutdownHook(new Thread(SidecarIo::drain, "RetroAPI-Sidecar-Drain"));
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			// Normal exits have saved and released everything already. Anything still held belongs to
+			// an exit that skipped the final save: the chunk data is worth more than waiting for a
+			// snapshot that is not coming.
+			releaseHeld();
+			drain();
+		}, "RetroAPI-Sidecar-Drain"));
 	}
 
 	private SidecarIo() {
@@ -69,6 +79,87 @@ public final class SidecarIo {
 		} catch (IOException e) {
 			logger.error("Failed to snapshot {}", file, e);
 		}
+	}
+
+	/**
+	 * Run {@code task} on the sidecar I/O thread, after every write queued before it. Other save
+	 * writers (RetroTweaks' background chunk saving) share this one queue, so a chunk and the
+	 * sidecar snapshot taken after it always reach disk in that order, and {@link #drain()}
+	 * waits for both.
+	 */
+	public static void execute(Runnable task) {
+		EXECUTOR.execute(task);
+	}
+
+	/** Writes held back until the next sidecar snapshot; see {@link #executeAfterSnapshot}. */
+	private static final java.util.List<Runnable> HELD = new java.util.ArrayList<>();
+	private static long heldSince;
+
+	/**
+	 * Queue {@code task} (a chunk write) to run only after the sidecar snapshot that covers it: the
+	 * next {@link SidecarManager#saveAll()} queues its sidecar writes and then releases every held task
+	 * behind them. A chunk's sidecar entry is updated in memory when the chunk's NBT is built, so on
+	 * disk the sidecar is then never older than a chunk it describes, whenever the process dies. (A
+	 * chunk older than its sidecar entry loads fine: RetroAPI's restore lets the chunk's real blocks
+	 * win. A chunk newer than its sidecar would lose its modded blocks.)
+	 */
+	public static void executeAfterSnapshot(Runnable task) {
+		synchronized (HELD) {
+			if (HELD.isEmpty()) {
+				heldSince = System.nanoTime();
+			}
+			HELD.add(task);
+		}
+	}
+
+	/** Number of writes waiting for the next sidecar snapshot. */
+	public static int held() {
+		synchronized (HELD) {
+			return HELD.size();
+		}
+	}
+
+	/** {@link System#nanoTime()} when the oldest held write was queued (meaningless when none are). */
+	public static long heldSince() {
+		synchronized (HELD) {
+			return heldSince;
+		}
+	}
+
+	/** Called by {@link SidecarManager#saveAll()} once its snapshots are queued. */
+	static void releaseHeld() {
+		synchronized (HELD) {
+			for (Runnable task : HELD) {
+				EXECUTOR.execute(task);
+			}
+			HELD.clear();
+		}
+	}
+
+	/** True on the I/O thread itself, where {@link #drain()} must not be called. */
+	public static boolean onIoThread() {
+		return Thread.currentThread() == ioThread;
+	}
+
+	/**
+	 * Queue an atomic gzip write of a tree that nothing mutates any more (see
+	 * {@code RegionSidecar.save}): serialized on the I/O thread rather than the caller's.
+	 */
+	public static void writeAsync(File file, NbtCompound frozen) {
+		EXECUTOR.execute(() -> {
+			try {
+				writeNow(file, snapshot(frozen));
+			} catch (IOException e) {
+				LOGGER.error("Failed to serialize sidecar {}", file, e);
+			}
+		});
+	}
+
+	/** A deep copy of an NBT element, through its own serialization. */
+	public static NbtElement deepCopy(NbtElement element) throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream(256);
+		NbtElement.writeTag(element, new DataOutputStream(bytes));
+		return NbtElement.readTag(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())));
 	}
 
 	/** Queue an atomic gzip write of a snapshot. Returns immediately. */
@@ -103,6 +194,9 @@ public final class SidecarIo {
 
 	/** Block until every queued write has reached disk (bounded; logs instead of hanging forever). */
 	public static void drain() {
+		if (onIoThread()) {
+			return;
+		}
 		try {
 			EXECUTOR.submit(() -> {
 			}).get(60, TimeUnit.SECONDS);

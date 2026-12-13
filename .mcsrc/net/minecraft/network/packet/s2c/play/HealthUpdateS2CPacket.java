@@ -1,0 +1,40 @@
+package net.minecraft.network.packet.s2c.play;
+
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.network.NetworkHandler;
+import net.minecraft.network.packet.Packet;
+
+public class HealthUpdateS2CPacket extends Packet {
+	public int health;
+
+	public HealthUpdateS2CPacket() {
+	}
+
+	@Environment(EnvType.SERVER)
+	public HealthUpdateS2CPacket(int health) {
+		this.health = health;
+	}
+
+	@Override
+	public void read(DataInputStream stream) {
+		this.health = stream.readShort();
+	}
+
+	@Override
+	public void write(DataOutputStream stream) {
+		stream.writeShort(this.health);
+	}
+
+	@Override
+	public void apply(NetworkHandler networkHandler) {
+		networkHandler.onHealthUpdate(this);
+	}
+
+	@Override
+	public int size() {
+		return 2;
+	}
+}

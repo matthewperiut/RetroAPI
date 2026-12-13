@@ -10,7 +10,8 @@ import net.minecraft.client.SingleplayerInteractionManager;
 import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * How fast a disguised block gives way: the worn block's speed, not the frame's. See
@@ -27,9 +28,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Environment(EnvType.CLIENT)
 public class DisguisedHardnessMixin {
 
-	@Redirect(method = "processBlockBreakingAction",
+	@WrapOperation(method = "processBlockBreakingAction",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getHardness(Lnet/minecraft/entity/player/PlayerEntity;)F"))
-	private float retroapi$disguisedHardness(Block block, PlayerEntity player, int x, int y, int z, int side) {
+	private float retroapi$disguisedHardness(Block block, PlayerEntity player, Operation<Float> original,
+			int x, int y, int z, int side) {
 		Minecraft minecraft = ((InteractionManagerAccessor) this).retroapi$minecraft();
 		Block worn = minecraft == null || minecraft.world == null
 			? null

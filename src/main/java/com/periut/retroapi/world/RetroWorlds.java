@@ -26,10 +26,22 @@ public final class RetroWorlds {
 		if (view == null) {
 			return null;
 		}
-		// WorldRegion is a client rendering class; keep its reference in a holder class
-		// that only loads when a non-World view actually shows up (never on a dedicated
-		// server, where every BlockView IS the World).
-		return RegionUnwrap.tryUnwrap(view);
+		// WorldRegion is a client rendering class that a dedicated server does not have; its
+		// reference lives in a holder class, and that class is only touched on the client. A
+		// server can still be handed a view that is not a World (a mod's own wrapper): that
+		// has no world to give, so null.
+		return CLIENT ? RegionUnwrap.tryUnwrap(view) : null;
+	}
+
+	/** True on the client. Asked of the loader, so this class never names a client class to find out. */
+	static final boolean CLIENT = isClient();
+
+	private static boolean isClient() {
+		try {
+			return net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType() == net.fabricmc.api.EnvType.CLIENT;
+		} catch (RuntimeException | LinkageError e) {
+			return false; // no running loader (offline tests): treat as a server, the side without client classes
+		}
 	}
 
 	/**

@@ -169,6 +169,15 @@ public final class ChunkPregen {
 		return job != null && !job.result.isDone();
 	}
 
+	/**
+	 * Main thread: whether a generation thread is building this chunk's terrain right now. Loading it
+	 * now would wait for that thread; a job still queued is simply taken over by {@link #take}.
+	 */
+	public boolean running(int x, int z) {
+		Job job = this.jobs.get(key(x, z));
+		return job != null && job.claimed.get() && !job.result.isDone();
+	}
+
 	/** Main thread: queues the unloaded neighbours of a chunk that just had to be generated. */
 	public void ahead(ChunkSource cache, int x, int z) {
 		if (this.twins == null || this.failed) {
@@ -184,6 +193,29 @@ public final class ChunkPregen {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Main thread: queues one chunk a player is waiting for ({@code ServerChunkQueue}), so its terrain is
+	 * built while the main thread works through nearer ones. Returns whether it queued a new job.
+	 */
+	public boolean request(ChunkSource cache, int x, int z) {
+		if (this.twins == null || this.failed) {
+			return false;
+		}
+		long key = key(x, z);
+		if (this.jobs.containsKey(key) || cache.isChunkLoaded(x, z)) {
+			return false;
+		}
+		Job job = new Job(x, z);
+		this.jobs.put(key, job);
+		EXECUTOR.execute(job);
+		return true;
+	}
+
+	/** Jobs queued and not yet started, across every world. Lets a caller avoid burying the pool. */
+	public static int backlog() {
+		return EXECUTOR.getQueue().size();
 	}
 
 	/**

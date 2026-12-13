@@ -133,6 +133,13 @@ public final class RetroResourceWalker {
 		while (rel.startsWith("/")) {
 			rel = rel.substring(1);
 		}
+		// file: URLs are percent-encoded ("Electro%20Furnace"), jar entry names are literal: always return decoded.
+		if (rel.indexOf('%') >= 0 && "file".equals(url.getProtocol())) {
+			try {
+				rel = new java.net.URI("file:///" + rel).getPath().substring(1);
+			} catch (java.net.URISyntaxException ignored) {
+			}
+		}
 		return rel;
 	}
 }

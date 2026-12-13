@@ -39,6 +39,7 @@ public final class Config {
 	public static final Sounds SOUNDS = new Sounds();
 	public static final Particles PARTICLES = new Particles();
 	public static final Multiplayer MULTIPLAYER = new Multiplayer();
+	public static final Networking NETWORKING = new Networking();
 
 	/** The object the config tree, the JSON file and the screen are all reflected out of. */
 	public static final class Root {
@@ -61,6 +62,7 @@ public final class Config {
 		@Cat(name = "Sounds", desc = "Extra sound effects", scope = Scope.CLIENT) public final Sounds sounds = SOUNDS;
 		@Cat(name = "Particles", desc = "Particle lighting, collision and types", scope = Scope.CLIENT) public final Particles particles = PARTICLES;
 		@Cat(name = "Multiplayer", desc = "Networking, skins and resources", scope = Scope.CLIENT) public final Multiplayer multiplayer = MULTIPLAYER;
+		@Cat(name = "Networking", desc = "RetroNetwork: packets, prediction, chunks, sync and tracking") public final Networking networking = NETWORKING;
 	}
 
 	public static final Root ROOT = new Root();
@@ -87,6 +89,9 @@ public final class Config {
 	public static final class Graphics {
 		@Cat(name = "Video Settings", desc = "Extra sliders in the video options screen")
 		public final VideoSettings video = new VideoSettings();
+
+		@Opt(name = "Light Entities Outside World Height", desc = "Entities and particles above y127 or below y0 are lit from the nearest in-world block instead of drawing black")
+		public Boolean lightOutsideWorldHeight = true;
 	}
 
 	// ================================================================ System
@@ -107,6 +112,15 @@ public final class Config {
 
 		@Opt(name = "Disabled Dimensions", desc = "Dimension ids the server will not load", source = Mods.UNITWEAKS)
 		public Integer[] disabledDimensions = new Integer[]{2};
+
+		@Opt(name = "Background Saving", desc = "Chunk compression and disk writes run on a save thread; explicit saves still wait for the disk")
+		public Boolean backgroundSaving = true;
+
+		@Opt(name = "Spread Autosave", desc = "The periodic save does its chunks a few per tick instead of all in one")
+		public Boolean spreadAutosave = true;
+
+		@Opt(name = "Fast Login", desc = "Server: a joining player's login packets are handled as they arrive, not at the next tick")
+		public Boolean fastLogin = true;
 
 		@Opt(name = "Threaded World Gen", desc = "Builds new terrain ahead on other threads")
 		public Boolean threadedWorldGen = true;
@@ -138,8 +152,26 @@ public final class Config {
 		@Opt(name = "Skip Unchanged Light", desc = "No relight when a block is swapped for one that lets the same light through")
 		public Boolean skipUnchangedLight = true;
 
+		@Opt(name = "No Join Catch-Up", desc = "The time spent loading into a world is not made up with extra ticks right after")
+		public Boolean noJoinCatchUp = true;
+
+		@Opt(name = "Skip Join GC", desc = "Joining a world skips vanilla's full garbage collection (50-275 ms in the join tick)")
+		public Boolean skipJoinGc = true;
+
 		@Opt(name = "Hitch Log", desc = "Logs what every frame over 25 ms was spent on")
 		public Boolean hitchLog = false;
+
+		@Opt(name = "Server Chunk Queue", desc = "Server: players' chunks load nearest first, on a time budget, between ticks")
+		public Boolean serverChunkQueue = true;
+
+		@Opt(name = "Server Tick Log", desc = "Server: logs tick times and chunk work every 10 s")
+		public Boolean serverTickLog = false;
+
+		@Opt(name = "Quiet Liquid Settling", desc = "Server: flowing lava or water turning still is not sent to players; nothing they see changes")
+		public Boolean quietLiquidSettling = true;
+
+		@Opt(name = "Random Tick Sections", desc = "Random ticks skip 16-block layers with nothing that ticks; same rates, a third of a busy server tick saved")
+		public Boolean randomTickSections = true;
 	}
 
 	// ================================================================ Interface
@@ -1224,6 +1256,14 @@ public final class Config {
 
 		@Opt(name = "Ambient Volume", desc = "Percent of the sound volume", min = 0, max = 100)
 		public Integer ambientVolume = 100;
+
+		// Beta's paulscode engine has 28 channels; once they are full every new sound cuts one that is still
+		// playing (machine loops are priority, so rain, steps and water fight over what is left).
+		@Opt(name = "More Sound Channels", desc = "247 sound + 8 streaming channels like modern, instead of 28 + 4: no more cut-off sounds near machines", restart = true)
+		public Boolean moreSoundChannels = true;
+
+		@Opt(name = "Merge Duplicate Sounds", desc = "The same sound at the same spot started twice within 50 ms plays once")
+		public Boolean mergeDuplicateSounds = true;
 	}
 
 	// ================================================================ Particles
@@ -1287,5 +1327,45 @@ public final class Config {
 
 		@Opt(name = "Alternate Resource URL", restart = true)
 		public String alternateResourcesDownloadUrl = "http://mcresources.modification-station.net/MinecraftResources/";
+	}
+
+	// ================================================================ Networking
+
+	/**
+	 * RetroNetwork's settings. The option classes stay in their packages
+	 * ({@link com.periut.retronetwork.NetConfig}, {@code PredictConfig}, {@code ChunkConfig}, {@code SyncConfig},
+	 * {@code TrackingConfig}, {@code ModSyncConfig}) and are read there as plain fields; this section only hangs
+	 * them on the RetroTweaks tree, so they show on one page and save to {@code retrotweaks.json} under
+	 * {@code "networking"}. Each subsection keeps its own scope: "Server" sections are read only by a dedicated
+	 * server (and sent to joining players like any other {@link Scope#WORLD} option), the rest by the client.
+	 * Values from the old {@code config/retronetwork*.json} files are carried over once by {@link ConfigManager}.
+	 */
+	public static final class Networking {
+		@Cat(name = "Transport", desc = "When packets leave and are handled", scope = Scope.CLIENT)
+		public final com.periut.retronetwork.NetConfig.Transport transport = com.periut.retronetwork.NetConfig.TRANSPORT;
+
+		@Cat(name = "Server", desc = "Dedicated server packet handling", scope = Scope.WORLD)
+		public final com.periut.retronetwork.NetConfig.Server server = com.periut.retronetwork.NetConfig.SERVER;
+
+		@Cat(name = "Display", desc = "On-screen network information", scope = Scope.CLIENT)
+		public final com.periut.retronetwork.NetConfig.Display display = com.periut.retronetwork.NetConfig.DISPLAY;
+
+		@Cat(name = "Prediction", desc = "Show your own actions before the server answers", scope = Scope.CLIENT)
+		public final com.periut.retronetwork.predict.PredictConfig.Predict prediction = com.periut.retronetwork.predict.PredictConfig.PREDICT;
+
+		@Cat(name = "Chunks", desc = "How chunks stream to players")
+		public final com.periut.retronetwork.chunk.ChunkConfig.Root chunks = com.periut.retronetwork.chunk.ChunkConfig.ROOT;
+
+		@Cat(name = "Movement & Inventory Sync", desc = "Move checks, vehicle enter/exit and click corrections")
+		public final com.periut.retronetwork.sync.SyncConfig.Root sync = com.periut.retronetwork.sync.SyncConfig.ROOT;
+
+		@Cat(name = "Entity Tracking", desc = "How often entity positions are sent")
+		public final com.periut.retronetwork.tracking.TrackingConfig.Root tracking = com.periut.retronetwork.tracking.TrackingConfig.ROOT;
+
+		@Cat(name = "Mod Packets", desc = "Mod block entity updates from a dedicated server", scope = Scope.WORLD)
+		public final com.periut.retronetwork.modsync.ModSyncConfig.Server modPackets = com.periut.retronetwork.modsync.ModSyncConfig.SERVER;
+
+		@Cat(name = "Debug", desc = "Simulated latency and timing log", scope = Scope.CLIENT)
+		public final com.periut.retronetwork.NetConfig.Debug debug = com.periut.retronetwork.NetConfig.DEBUG;
 	}
 }

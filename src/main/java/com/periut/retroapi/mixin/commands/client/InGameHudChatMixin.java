@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Collections;
@@ -32,12 +33,12 @@ public class InGameHudChatMixin {
      * Every read of the message list inside {@code render} sees nothing, so vanilla's chat block
      * draws nothing and computes no background for it.
      */
-    @Redirect(
+    @WrapOperation(
         method = "render",
         at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/hud/InGameHud;messages:Ljava/util/List;", opcode = Opcodes.GETFIELD),
         require = 0
     )
-    private List<ChatHudLine> retroapi$hideVanillaChat(final InGameHud hud) {
+    private List<ChatHudLine> retroapi$hideVanillaChat(final InGameHud hud, final Operation<List<ChatHudLine>> original) {
         return Collections.emptyList();
     }
 

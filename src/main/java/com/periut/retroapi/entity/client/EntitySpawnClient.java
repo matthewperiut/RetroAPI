@@ -28,6 +28,16 @@ import java.io.IOException;
 public final class EntitySpawnClient {
 	private EntitySpawnClient() {}
 
+	/** Told about every modded entity the server spawns, once it is fully set up (owner, tracker, extra data). */
+	@FunctionalInterface
+	public interface SpawnListener {
+		/** @param ownerId the owner's entity id from the packet, or 0 when it has none */
+		void onSpawn(ClientWorld world, Entity entity, int ownerId);
+	}
+
+	/** Set by RetroNetwork's prediction (hands a locally predicted ghost over to the server's entity); null otherwise. */
+	public static volatile SpawnListener spawnListener;
+
 	public static void handleEntitySpawn(ClientPacketListener.Context ctx, PacketBuffer buf) throws IOException {
 		ctx.ensureOnMainThread(); // reschedules onto the main thread, then re-runs here
 
@@ -81,6 +91,10 @@ public final class EntitySpawnClient {
 		}
 		if (e instanceof RetroEntitySpawnData provider) {
 			provider.readExtra(buf);
+		}
+		SpawnListener listener = spawnListener;
+		if (listener != null) {
+			listener.onSpawn(world, e, ownerId > 0 && ownerId != id ? ownerId : 0);
 		}
 	}
 

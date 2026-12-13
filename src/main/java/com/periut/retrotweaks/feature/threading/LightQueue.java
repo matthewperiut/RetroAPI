@@ -5,6 +5,11 @@ public interface LightQueue {
 
 	boolean retrotweaks$hasLight();
 
+	/** Light updates waiting. */
+	default int retrotweaks$lightBacklog() {
+		return this.retrotweaks$hasLight() ? 1 : 0;
+	}
+
 	/**
 	 * Runs queued light updates, newest first like vanilla, and returns whether any are left.
 	 *

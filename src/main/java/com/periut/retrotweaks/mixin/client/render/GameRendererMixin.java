@@ -26,6 +26,11 @@ public class GameRendererMixin {
 		target = "Lnet/minecraft/entity/player/ClientPlayerEntity;changeLookDirection(FF)V"))
 	private void retrotweaks$disableTurning(ClientPlayerEntity instance, float cursorDeltaX, float cursorDeltaY,
 			Operation<Void> original) {
+		// The mouse can still be grabbed for a frame after the world (and with it the player) is gone,
+		// as when the client leaves a world without opening a screen. There is nothing to turn then.
+		if (instance == null) {
+			return;
+		}
 		if (!instance.isSleeping() || !Config.BUGFIXES.sleepingCameraRotationFix) {
 			original.call(instance, cursorDeltaX, cursorDeltaY);
 			return;

@@ -104,11 +104,29 @@ public class RegionSidecar {
 	public void save() {
 		if (!dirty) return;
 		try {
-			// Serialize on this (main) thread - the tree keeps being mutated by chunk saves -
-			// then hand the immutable snapshot to the background gzip+atomic-write thread.
-			byte[] payload = SidecarIo.snapshot(root);
+			// A region holds up to 1024 chunk entries (megabytes of NBT), and a busy server dirties
+			// several regions between saves, so serializing the whole tree here cost the main thread
+			// tens of ms per save. Instead copy only the tree's spine: every entry under "chunks" is
+			// built whole by saveChunkData and replaced, never edited, once it is in the map, so the
+			// copied map is a consistent snapshot the I/O thread can serialize while chunk saves keep
+			// replacing entries in the live one. "custom" is live mod data, so it is copied in full.
+			NbtCompound snapshot = new NbtCompound();
+			for (NbtElement element : root.values()) {
+				String key = element.getKey();
+				if ("chunks".equals(key) && element instanceof NbtCompound chunks) {
+					NbtCompound copy = new NbtCompound();
+					for (NbtElement entry : chunks.values()) {
+						copy.put(entry.getKey(), entry);
+					}
+					snapshot.put(key, copy);
+				} else if (element instanceof NbtCompound || element instanceof net.minecraft.nbt.NbtList) {
+					snapshot.put(key, SidecarIo.deepCopy(element));
+				} else {
+					snapshot.put(key, element);
+				}
+			}
 			dirty = false;
-			SidecarIo.writeAsync(file, payload);
+			SidecarIo.writeAsync(file, snapshot);
 		} catch (IOException e) {
 			LOGGER.error("Failed to snapshot region sidecar {}", file, e);
 		}

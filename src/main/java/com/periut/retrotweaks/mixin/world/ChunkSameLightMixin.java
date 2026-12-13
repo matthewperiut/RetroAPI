@@ -10,7 +10,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -23,8 +22,6 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Chunk.class)
 public class ChunkSameLightMixin {
 
-	@Shadow public byte[] blocks;
-
 	/** Whether the block change in progress leaves light alone. Saved and restored, as onBreak can nest. */
 	@Unique private boolean retrotweaks$sameLight;
 
@@ -33,7 +30,12 @@ public class ChunkSameLightMixin {
 		if (!Config.SYSTEM.skipUnchangedLight || rawId < 0 || rawId > 255) {
 			return false;
 		}
-		int old = this.blocks[x << 11 | z << 7 | y] & 255;
+		// The block being replaced, read through getBlockId: a RetroAPI extended block (id > 255) is 0 in the raw
+		// byte array, so reading the array took removing modded stone for air -> air, and the opening stayed dark.
+		int old = ((Chunk) (Object) this).getBlockId(x, y, z);
+		if (old < 0 || old >= Block.BLOCKS_LIGHT_OPACITY.length) {
+			return false;
+		}
 		return Block.BLOCKS_LIGHT_OPACITY[old] == Block.BLOCKS_LIGHT_OPACITY[rawId]
 			&& Block.BLOCKS_LIGHT_LUMINANCE[old] == 0 && Block.BLOCKS_LIGHT_LUMINANCE[rawId] == 0
 			&& !(Block.BLOCKS[old] instanceof RetroPositionalLuminance) && !(Block.BLOCKS[rawId] instanceof RetroPositionalLuminance);

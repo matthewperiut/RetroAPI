@@ -8,7 +8,6 @@ import net.minecraft.item.ItemStack;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -27,12 +26,12 @@ import java.util.HashMap;
 @Mixin(PlayerInventory.class)
 public class PlayerInventoryComponentMixin {
 
-	@Redirect(
+	@WrapOperation(
 		method = "combineStacks",
 		at = @At(value = "NEW", target = "(III)Lnet/minecraft/item/ItemStack;"))
 	private ItemStack retroapi$pickUpWithComponents(int id, int count, int damage,
-			@Local(argsOnly = true) ItemStack source) {
-		ItemStack placed = new ItemStack(id, count, damage);
+			Operation<ItemStack> original, @Local(argsOnly = true) ItemStack source) {
+		ItemStack placed = original.call(id, count, damage);
 		RetroComponentHolder src = (RetroComponentHolder) (Object) source;
 		if (!src.retroapi$components().isEmpty()) {
 			((RetroComponentHolder) (Object) placed)

@@ -6,7 +6,8 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.server.PlayerManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * When a server player's portal timer fires, vanilla calls
@@ -18,18 +19,19 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(ServerPlayerEntity.class)
 public class ServerPlayerEntityMixin {
-	@Redirect(
+	@WrapOperation(
 		method = "playerTick",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/server/PlayerManager;changePlayerDimension(Lnet/minecraft/entity/player/ServerPlayerEntity;)V")
 	)
-	private void retroapi$customDimensionChange(PlayerManager playerManager, ServerPlayerEntity player) {
+	private void retroapi$customDimensionChange(PlayerManager playerManager, ServerPlayerEntity player,
+			Operation<Void> original) {
 		HasTeleportationManager holder = (HasTeleportationManager) player;
 		TeleportationManager manager = holder.getTeleportationManager();
 		if (manager != null) {
 			holder.setTeleportationManager(null);
 			manager.switchDimension(player);
 		} else {
-			playerManager.changePlayerDimension(player);
+			original.call(playerManager, player);
 		}
 	}
 }

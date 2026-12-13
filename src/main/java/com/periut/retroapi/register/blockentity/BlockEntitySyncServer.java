@@ -83,6 +83,10 @@ public final class BlockEntitySyncServer {
 		if (data == null) {
 			return;
 		}
+		java.util.function.BiConsumer<BlockEntity, byte[]> sent = BlockEntitySyncHooks.sentToWatchers;
+		if (sent != null) {
+			sent.accept(blockEntity, data);
+		}
 		for (Object player : players) {
 			if (player instanceof ServerPlayerEntity) {
 				send((ServerPlayerEntity) player, blockEntity, data);
@@ -90,7 +94,11 @@ public final class BlockEntitySyncServer {
 		}
 	}
 
-	private static void send(ServerPlayerEntity player, BlockEntity blockEntity, byte[] data) {
+	public static void send(ServerPlayerEntity player, BlockEntity blockEntity, byte[] data) {
+		BlockEntitySyncHooks.SentTo hook = BlockEntitySyncHooks.sentTo;
+		if (hook != null) {
+			hook.sent(player, blockEntity, data);
+		}
 		ServerPlayNetworking.send(player, RetroAPINetworking.BLOCK_ENTITY_SYNC_CHANNEL, buf -> {
 			buf.writeInt(blockEntity.x);
 			buf.writeInt(blockEntity.y);

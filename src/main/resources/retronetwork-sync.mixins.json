@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.sync.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+	],
+	"client": [
+		"client.ClientNetworkHandlerSyncMixin",
+		"client.MinecraftSyncBenchMixin",
+		"client.MultiplayerInteractionManagerSyncMixin"
+	],
+	"server": [
+		"server.ServerClickSyncMixin",
+		"server.ServerMoveSyncMixin",
+		"server.ServerVehicleSyncMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

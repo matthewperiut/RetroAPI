@@ -51,6 +51,13 @@ public final class RetroBlockEntities {
 		// through a setter), which recursed forever (IC2 Nuclear Control remote thermo: StackOverflowError).
 		blockEntity.world.updateBlockEntity(blockEntity.x, blockEntity.y, blockEntity.z, blockEntity);
 
+		// A dedicated server with RetroNetwork's mod-packet module sends the state itself, once per tick,
+		// to the players watching the chunk, and only when it differs from what they were last sent.
+		java.util.function.Predicate<BlockEntity> queue = BlockEntitySyncHooks.serverQueue;
+		if (queue != null && queue.test(blockEntity)) {
+			return;
+		}
+
 		// blockUpdateEvent, NOT setBlockDirty. They look interchangeable and are not: on a server
 		// ServerWorldEventListener.setBlocksDirty is an EMPTY method - it exists for the client, which
 		// uses it to re-mesh a chunk - so a change announced that way reached nobody at all. blockUpdate

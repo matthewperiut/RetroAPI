@@ -14,7 +14,8 @@ import net.minecraft.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import java.util.List;
 
@@ -25,13 +26,14 @@ public abstract class VoxelMoveCheckMixin {
     @Shadow
     private MinecraftServer server;
 
-    @Redirect(method = "onPlayerMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayNetworkHandler;teleport(DDDFF)V", ordinal = 0))
-    private void retroapi$verifyBlockIntersectionForBlockVoxelShapes(ServerPlayNetworkHandler instance, double e, double f, double g, float h, float v) {
+    @WrapOperation(method = "onPlayerMove", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/network/ServerPlayNetworkHandler;teleport(DDDFF)V", ordinal = 0))
+    private void retroapi$verifyBlockIntersectionForBlockVoxelShapes(ServerPlayNetworkHandler instance, double e, double f, double g, float h, float v,
+            Operation<Void> original) {
         // A noclip-flying player is INSIDE blocks on purpose; the server's rubber-band check never
         // consults noClip, so suppress the correction while they are flying.
         //
-        // This gate lives here rather than in the commands mixin because two @Redirects on the SAME
-        // teleport() call conflict, and mixin silently drops one of them. One redirect, both concerns.
+        // This gate lives here rather than in the commands mixin so both concerns share one wrapper of
+        // the SAME teleport() call.
         if (RetroFlight.ignoresBlocks(this.player.name)) {
             return;
         }
@@ -84,7 +86,7 @@ public abstract class VoxelMoveCheckMixin {
         }
 
         if (collisionVerified) {
-            instance.teleport(e, f, g, h, v);
+            original.call(instance, e, f, g, h, v);
         }
     }
 }

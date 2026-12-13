@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import static com.periut.retroapi.movement.RetroMovement.lastMovementFovMultiplier;
@@ -37,16 +38,16 @@ public abstract class GameRendererMixin {
      * height turns the correction into a no-op, which puts the camera on the swimming eye at 0.4
      * above the feet, where modern Minecraft has it.
      */
-    @Redirect(
+    @WrapOperation(
             method = "applyCameraTransform",
             at = @At(value = "FIELD", target = "Lnet/minecraft/entity/LivingEntity;standingEyeHeight:F", opcode = Opcodes.GETFIELD)
     )
-    private float retroapi$swimCameraEyeHeight(LivingEntity camera) {
-        return ((EntitySwimming) camera).isVisuallySwimming() ? 1.62F : camera.standingEyeHeight;
+    private float retroapi$swimCameraEyeHeight(LivingEntity camera, Operation<Float> original) {
+        return ((EntitySwimming) camera).isVisuallySwimming() ? 1.62F : original.call(camera);
     }
 
-    @Redirect(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;getFov(F)F"), require = 0)
-    public float redirectToCustomFov(GameRenderer instance, float value) {
+    @WrapOperation(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;getFov(F)F"), require = 0)
+    public float redirectToCustomFov(GameRenderer instance, float value, Operation<Float> original) {
         return getFovMultiplier(value, false);
     }
 

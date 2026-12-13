@@ -25,7 +25,8 @@ public class ChunkSendMixin {
 	private void retroapi$populateExtendedData(Packet packet, CallbackInfo ci) {
 		if (packet instanceof ChunkDataS2CPacket wcp) {
 			WorldChunkPacketAccess access = (WorldChunkPacketAccess) wcp;
-			if (access.retroapi$getExtCount() > 0) return;
+			// Filled already: by an earlier player of a broadcast, or when the chunk sender took its snapshot.
+			if (access.retroapi$isExtendedPopulated() || access.retroapi$getExtCount() > 0) return;
 
 			int chunkX = wcp.x >> 4;
 			int chunkZ = wcp.z >> 4;

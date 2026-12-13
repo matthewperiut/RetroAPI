@@ -17,4 +17,6 @@ public interface WorldChunkPacketAccess {
 	 */
 	Map<String, Map<Integer, Integer>> retroapi$getBlockData();
 	void retroapi$populateExtended(ChunkExtendedBlocks extended);
+	/** Whether {@link #retroapi$populateExtended} already ran (possibly finding nothing): the send path leaves it alone. */
+	boolean retroapi$isExtendedPopulated();
 }

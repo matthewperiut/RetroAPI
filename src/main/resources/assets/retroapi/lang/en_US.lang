@@ -189,3 +189,6 @@ tile.tallgrass.name=Tall Grass
 gui.stationapi.achievementPage.retrotweaks.waysbasic=WAYS: Basic
 gui.stationapi.achievementPage.retrotweaks.waysdays=WAYS: Days
 gui.stationapi.achievementPage.retrotweaks.ways404=WAYS: 404
+
+key.categories.retronetwork=RetroNetwork
+key.retronetwork.player_list=Player List

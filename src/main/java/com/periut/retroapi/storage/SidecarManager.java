@@ -67,7 +67,11 @@ public class SidecarManager {
 		});
 	}
 
+	/** Main-thread time of the last {@link #saveAll()} (diagnostics). */
+	public static long lastSaveNanos;
+
 	public static void saveAll() {
+		long start = System.nanoTime();
 		for (RegionSidecar region : cache.values()) {
 			region.save();
 		}
@@ -75,6 +79,9 @@ public class SidecarManager {
 			inv.save();
 		}
 		RetroDataSidecar.save();
+		// Chunk writes made since the last snapshot follow the snapshot that covers them.
+		SidecarIo.releaseHeld();
+		lastSaveNanos = System.nanoTime() - start;
 	}
 
 	public static void flush() {

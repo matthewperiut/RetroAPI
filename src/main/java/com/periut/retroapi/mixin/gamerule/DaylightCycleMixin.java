@@ -5,7 +5,8 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldProperties;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 /**
  * {@code doDaylightCycle}: the sun stops moving.
@@ -18,13 +19,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(World.class)
 public class DaylightCycleMixin {
 
-	@Redirect(
+	@WrapOperation(
 		method = "tick",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/WorldProperties;setTime(J)V")
 	)
-	private void retroapi$doDaylightCycle(WorldProperties properties, long time) {
+	private void retroapi$doDaylightCycle(WorldProperties properties, long time, Operation<Void> original) {
 		if (RetroGameRules.getBoolean(RetroGameRules.DO_DAYLIGHT_CYCLE)) {
-			properties.setTime(time);
+			original.call(properties, time);
 		}
 	}
 }

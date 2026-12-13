@@ -24,8 +24,18 @@ public class SlotUpdateComponentMixin {
 	@Shadow
 	public ItemStack stack;
 
+	/** Debug: log every slot update written ({@code -Dretroapi.debug.slotSync=true}), to count resends. */
+	@org.spongepowered.asm.mixin.Unique
+	private static final boolean retroapi$LOG = Boolean.getBoolean("retroapi.debug.slotSync");
+
+	@Shadow
+	public int slot;
+
 	@Inject(method = "write", at = @At("TAIL"))
 	private void retroapi$writeComponents(DataOutputStream out, CallbackInfo ci) {
+		if (retroapi$LOG) {
+			com.periut.retroapi.RetroAPI.LOGGER.info("[SLOTSYNC] slot {} stack {}", this.slot, this.stack);
+		}
 		ComponentWire.write(out, this.stack);
 	}
 

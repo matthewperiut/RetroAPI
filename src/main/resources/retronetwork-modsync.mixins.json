@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.modsync.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+	],
+	"server": [
+		"server.ChunkMapModSyncAccessor",
+		"server.MinecraftServerModSyncMixin",
+		"server.PlayerManagerModSyncInvoker",
+		"server.TrackedChunkModSyncAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

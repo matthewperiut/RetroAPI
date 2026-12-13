@@ -1,0 +1,53 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.predict.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [],
+	"client": [
+		"client.AdaptiveLerpLivingMixin",
+		"client.AdaptiveLerpOtherPlayerMixin",
+		"client.BoatItemGhostMixin",
+		"client.BowItemGhostMixin",
+		"client.ChestBlockPredictMixin",
+		"client.ClientNetworkHandlerPredictMixin",
+		"client.ClientPlayerHurtMixin",
+		"client.SoundManagerAccessor",
+		"client.SoundBenchMixin",
+		"client.ClientWorldMixin",
+		"client.EggItemGhostMixin",
+		"client.EntitySmoothingMixin",
+		"client.FishingBobberReelGhostMixin",
+		"client.FishingRodItemGhostMixin",
+		"client.GameRendererAccessor",
+		"client.GameRendererMixin",
+		"client.LivingEntityInvoker",
+		"client.LivingEntityStatusMixin",
+		"client.MinecartItemGhostMixin",
+		"client.MinecraftBenchMixin",
+		"client.MinecraftSetScreenPredictMixin",
+		"client.MultiplayerClientPlayerEntityMixin",
+		"client.RetroMinecartItemGhostMixin",
+		"client.MultiplayerInteractionManagerInvoker",
+		"client.MultiplayerInteractionManagerMixin",
+		"client.OtherPlayerEntityAccessor",
+		"client.ScreenInputPredictMixin",
+		"client.ServerBlockDataSyncMixin",
+		"client.ServerDataSyncMixin",
+		"client.SnowballItemGhostMixin",
+		"client.WorldUpdateEntityMixin"
+	],
+	"server": [
+		"server.PlayerManagerMixin",
+		"server.PlayerTrackingIntervalMixin",
+		"server.ServerInteractEntityMixin",
+		"server.EntityTrackerCostMixin",
+		"server.PlayerHurtDirectionMixin",
+		"server.PlayerSpawnItemMixin",
+		"server.ServerPlayerInteractionManagerAccessor",
+		"server.ServerPlayerInteractionManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -139,6 +139,18 @@ public final class IntIntMap extends AbstractMap<Integer, Integer> {
 		this.table = t;
 	}
 
+	/** How many values match, without boxing or allocating. */
+	public int countValues(java.util.function.IntPredicate test) {
+		int[] t = this.table;
+		int n = 0;
+		for (int i = 0; t != null && i < t.length; i += 2) {
+			if (t[i] != EMPTY && test.test(t[i + 1])) {
+				n++;
+			}
+		}
+		return n;
+	}
+
 	/** Every key, in no particular order. */
 	public int[] keys() {
 		int[] keys = new int[this.size];

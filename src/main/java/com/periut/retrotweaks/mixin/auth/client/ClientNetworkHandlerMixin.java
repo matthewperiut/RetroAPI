@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.net.HttpURLConnection;
@@ -31,10 +32,10 @@ public abstract class ClientNetworkHandlerMixin {
     @Shadow
     public abstract void sendPacket(Packet arg);
 
-    @Redirect(method = "onHandshake", at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"))
-    private boolean checkServerId(String serverId, Object offline) {
+    @WrapOperation(method = "onHandshake", at = @At(value = "INVOKE", target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"))
+    private boolean checkServerId(String serverId, Object offline, Operation<Boolean> original) {
         if (!Config.MULTIPLAYER.modernAuthentication) {
-            return serverId.equals(offline);
+            return original.call(serverId, offline);
         }
         return serverId.trim().isEmpty() || serverId.equals(offline) || this.minecraft.session.sessionId.trim().isEmpty() || this.minecraft.session.sessionId.equals(offline);
     }

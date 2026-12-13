@@ -30,6 +30,9 @@ public class RetroTweaks implements ModInitializer {
 		// transformer was not live that early; register() is idempotent.
 		MixinVeto.register();
 		ConfigManager.load();
+		// StationAPI stores sections its own way; the empty-section skip reads RetroAPI chunk data it lacks.
+		boolean stationApi = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("stationapi");
+		com.periut.retroapi.world.RandomTicks.skipEmptySections = () -> !stationApi && com.periut.retrotweaks.config.Config.SYSTEM.randomTickSections;
 		UniTweaksCompat.onInitialize();
 
 		if (Mods.HAS_UNITWEAKS) {

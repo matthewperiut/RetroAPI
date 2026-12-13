@@ -7,12 +7,17 @@ import net.minecraft.item.Item;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class RetroRegistry {
 	private static final List<BlockRegistration> BLOCKS = new ArrayList<>();
 	private static final List<ItemRegistration> ITEMS = new ArrayList<>();
 	private static final List<EntityRegistration> ENTITIES = new ArrayList<>();
+	/** By id, first registration wins (as the old linear scan did); a join's id sync looks up every entry. */
+	private static final Map<NamespacedIdentifier, BlockRegistration> BLOCKS_BY_ID = new HashMap<>();
+	private static final Map<NamespacedIdentifier, ItemRegistration> ITEMS_BY_ID = new HashMap<>();
 
 	/**
 	 * Blocks and items together, interleaved in the order they were registered (what an automatic
@@ -22,11 +27,13 @@ public class RetroRegistry {
 
 	public static void registerBlock(BlockRegistration registration) {
 		BLOCKS.add(registration);
+		BLOCKS_BY_ID.putIfAbsent(registration.getId(), registration);
 		REGISTRATION_ORDER.add(registration);
 	}
 
 	public static void registerItem(ItemRegistration registration) {
 		ITEMS.add(registration);
+		ITEMS_BY_ID.putIfAbsent(registration.getId(), registration);
 		REGISTRATION_ORDER.add(registration);
 	}
 
@@ -62,21 +69,11 @@ public class RetroRegistry {
 	}
 
 	public static BlockRegistration getBlockById(NamespacedIdentifier id) {
-		for (BlockRegistration reg : BLOCKS) {
-			if (reg.getId().equals(id)) {
-				return reg;
-			}
-		}
-		return null;
+		return id == null ? null : BLOCKS_BY_ID.get(id);
 	}
 
 	public static ItemRegistration getItemById(NamespacedIdentifier id) {
-		for (ItemRegistration reg : ITEMS) {
-			if (reg.getId().equals(id)) {
-				return reg;
-			}
-		}
-		return null;
+		return id == null ? null : ITEMS_BY_ID.get(id);
 	}
 
 	public static void registerEntity(EntityRegistration registration) {

@@ -28,7 +28,27 @@
 			"com.periut.retrotweaks.client.RetroTweaksClient"
 		],
 		"retroapi": [
-			"com.periut.retrotweaks.compat.retroapi.RetroTweaksRetroInitializer"
+			"com.periut.retrotweaks.compat.retroapi.RetroTweaksRetroInitializer",
+			"com.periut.retronetwork.RetroNetwork",
+			"com.periut.retronetwork.predict.RetroPredict",
+			"com.periut.retronetwork.chunk.RetroChunks",
+			"com.periut.retronetwork.sync.RetroSync",
+			"com.periut.retronetwork.modsync.RetroModSync"
+		],
+		"retroapi-client": [
+			"com.periut.retronetwork.predict.client.PredictClient",
+			"com.periut.retronetwork.chunk.client.RetroChunksClient",
+			"com.periut.retronetwork.stats.client.StatsClient",
+			"com.periut.retronetwork.playerlist.client.PlayerListClient",
+			"com.periut.retronetwork.modsync.client.ModSyncClient"
+		],
+		"retroapi-server": [
+			"com.periut.retronetwork.predict.server.PredictServer",
+			"com.periut.retronetwork.chunk.server.RetroChunksServer",
+			"com.periut.retronetwork.stats.server.StatsServer",
+			"com.periut.retronetwork.playerlist.server.PlayerListServer",
+			"com.periut.retronetwork.sync.server.ClickCorrection",
+			"com.periut.retronetwork.modsync.server.ModSyncServer"
 		],
 		"stationapi:event_bus_client": [
 			"com.periut.retrotweaks.compat.stationapi.StationApiItemColors"
@@ -37,7 +57,14 @@
 	"accessWidener": "retroapi.accesswidener",
 	"mixins": [
 		"retroapi.mixins.json",
-		"retrotweaks.mixins.json"
+		"retrotweaks.mixins.json",
+		"retronetwork.mixins.json",
+		"retronetwork-predict.mixins.json",
+		"retronetwork-chunk.mixins.json",
+		"retronetwork-sync.mixins.json",
+		"retronetwork-modsync.mixins.json",
+		"retronetwork-playerlist.mixins.json",
+		"retronetwork-tracking.mixins.json"
 	],
 	"custom": {
 		"//": "Interface injection: consumers see Block/Item already implementing the RetroAPI access interfaces, so `block.strength(...)` / `item.tool(...)` work WITHOUT casting to (RetroBlockAccess)/(RetroItemAccess). The mixins supply the implementations at runtime; this only teaches the compiler.",

@@ -1,5 +1,6 @@
 package com.periut.retrotweaks.mixin.server;
 
+import com.periut.retroapi.register.block.RetroSneakUse;
 import com.periut.retrotweaks.config.Config;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -33,6 +34,7 @@ public class ShiftPlacingServerMixin {
 		if (this.player == null || this.player.getHand() == null) return blockId;
 		if (!this.player.isSneaking()) return blockId;
 		if (retrotweaks$isBlacklisted(blockId)) return blockId;
+		if (RetroSneakUse.wants(world, blockId, x, y, z, this.player)) return blockId;
 		return 0;
 	}
 

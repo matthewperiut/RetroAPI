@@ -138,6 +138,7 @@ public final class ChunkSender {
 		mainThread = Thread.currentThread();
 		for (Object[] d; (d = DECORATED_ELSEWHERE.poll()) != null; ) rewritten((ServerWorld) d[0], (Long[]) d[1]);
 		if (server.playerManager == null) return;
+		if (!RESEND.isEmpty()) resend();
 		completeJobs();
 		List<ServerPlayerEntity> players = server.playerManager.players;
 		boolean on = active();
@@ -271,6 +272,31 @@ public final class ChunkSender {
 		state.ackedPending.addAndGet(count);
 	}
 
+	/** Chunks clients asked for again (network thread in, main thread out): {player, x, z}. */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<Object[]> RESEND = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+	/** Resend listener (network thread). */
+	public static void resendAsked(ServerPlayerEntity player, int x, int z) {
+		RESEND.add(new Object[] {player, x, z});
+	}
+
+	/**
+	 * A client still has only the empty column of packet 50 for a chunk it was told to load: put the chunk back
+	 * at the front of its send list, unless it is not tracked any more or is already on its way.
+	 */
+	private static void resend() {
+		for (Object[] r; (r = RESEND.poll()) != null; ) {
+			ServerPlayerEntity player = (ServerPlayerEntity) r[0];
+			ChunkPos pos = new ChunkPos((Integer) r[1], (Integer) r[2]);
+			if (player.networkHandler.disconnected) continue;
+			if (!((ChunkPlayer) player).retronetwork$chunkState().tracked.contains(key(0, pos.x, pos.z))) continue;
+			if (player.pendingChunkUpdates.contains(pos) || inFlight(player, pos)) continue;
+			player.pendingChunkUpdates.add(0, pos);
+			ChunkStats.resent++;
+			RetroChunks.LOGGER.info("Chunk {}, {} sent again: {} still had it empty", pos.x, pos.z, player.name);
+		}
+	}
+
 	// ------------------------------------------------------------------ sending
 
 	private static void startJobs(ServerPlayerEntity player, PlayerChunkState state) {
@@ -301,7 +327,7 @@ public final class ChunkSender {
 					break;
 				}
 			}
-			ChunkPos pos = pick(pending, state, world, cx, cz, ChunkConfig.on(ChunkConfig.SERVER.nearestFirst));
+			ChunkPos pos = pick(player, pending, state, world, cx, cz, ChunkConfig.on(ChunkConfig.SERVER.nearestFirst));
 			if (pos == null) break;
 			submit(player, state, world, pos, async);
 		}
@@ -336,7 +362,7 @@ public final class ChunkSender {
 	 * chunk generation will still write into (see {@link #decorated}) waits up to {@link #UNDECORATED_WAIT}
 	 * ticks for its neighbours to load, unless the player is right there: sent now it would be sent again.
 	 */
-	private static ChunkPos pick(List<ChunkPos> pending, PlayerChunkState state, ServerWorld world, int cx, int cz, boolean nearest) {
+	private static ChunkPos pick(ServerPlayerEntity player, List<ChunkPos> pending, PlayerChunkState state, ServerWorld world, int cx, int cz, boolean nearest) {
 		boolean decoratedFirst = ChunkConfig.on(ChunkConfig.SERVER.decoratedFirst) && ChunkConfig.on(ChunkConfig.SERVER.resendDecorated);
 		if (state.undecoratedSince.size() > 2 * pending.size() + 64) state.undecoratedSince.keySet().retainAll(new java.util.HashSet<>(pending));
 		ChunkPos best = null, bestUnloaded = null;
@@ -359,7 +385,11 @@ public final class ChunkSender {
 				bestUnloaded = pos;
 			}
 		}
-		// RetroTweaks' Server Chunk Queue loads tracked chunks between ticks: wait for it rather than load here.
+		// RetroTweaks' Server Chunk Queue loads tracked chunks between ticks: wait for it rather than load here,
+		// but make sure it knows about this one (see ServerChunkQueue.want).
+		if (best == null && bestUnloaded != null && com.periut.retrotweaks.feature.threading.ServerChunkQueue.enabled()) {
+			((com.periut.retrotweaks.feature.threading.ServerChunkQueue.Host) (Object) world.chunkCache).retrotweaks$chunkQueue().want(player, bestUnloaded);
+		}
 		if (best == null && loadOnMainThread && !com.periut.retrotweaks.feature.threading.ServerChunkQueue.enabled()) best = bestUnloaded;
 		if (best != null) {
 			pending.remove(best);

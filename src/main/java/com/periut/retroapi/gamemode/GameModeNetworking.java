@@ -52,11 +52,13 @@ public final class GameModeNetworking {
         ClientPlayNetworking.registerListener(RetroAPINetworking.FLIGHT_CHANNEL, (context, buffer) -> {
             final boolean mayFly = buffer.readBoolean();
             final boolean flying = buffer.readBoolean();
+            // The last flight change of ours this answers; absent from an older server.
+            final int ack = buffer.isReadable() ? buffer.readVarInt() : -1;
             context.ensureOnMainThread();
             final PlayerEntity player = localPlayer();
             if (player != null) {
                 // May-fly is applied with it: "flying" alone is refused for a player believed wingless.
-                RetroGameModes.applyFlightFromServer(player.name, mayFly, flying);
+                FlightPrediction.onServer(player.name, mayFly, flying, ack);
             }
         });
     }
@@ -64,14 +66,11 @@ public final class GameModeNetworking {
     /**
      * Double-tapped jump in creative. In singleplayer there is nobody to ask, so just do it.
      *
-     * <p>On a server it is asked AND done, so taking off does not wait a round trip. The server's
-     * answer arrives on the same channel and overwrites this, grounding a client that was not entitled.
+     * <p>On a server it is decided here and the server is told the new state (see FlightPrediction), so
+     * taking off does not wait a round trip; the server's answer grounds a client that was not entitled.
      */
     public static void requestFlightToggle() {
-        if (ClientPlayNetworking.isPlayReady(RetroAPINetworking.FLIGHT_CHANNEL)) {
-            ClientPlayNetworking.send(RetroAPINetworking.FLIGHT_CHANNEL, buffer -> buffer.writeBoolean(true));
-        }
-        RetroGameModes.toggleFlying(localPlayerName());
+        FlightPrediction.toggle(localPlayerName());
     }
 
     /** Clicked an item in the creative screen. */

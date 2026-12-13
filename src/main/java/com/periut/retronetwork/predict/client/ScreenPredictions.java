@@ -83,6 +83,17 @@ public final class ScreenPredictions {
 		track(mc, mc.currentScreen, "chest");
 	}
 
+	/**
+	 * A container screen built by the caller (warm inventories: a furnace or dispenser filled from the cache),
+	 * shown now and handled like {@link #openChest}: the server's open of the same screen class is adopted.
+	 */
+	public static boolean openPrepared(PlayerEntity player, Screen screen, String what) {
+		Minecraft mc = minecraft();
+		if (!usable(mc, player)) return false;
+		mc.setScreen(screen);
+		return track(mc, screen, what);
+	}
+
 	private static boolean track(Minecraft mc, Screen screen, String what) {
 		if (screen == null || mc.currentScreen != screen) return false;
 		pending = screen;

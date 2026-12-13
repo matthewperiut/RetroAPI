@@ -1,0 +1,22 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.light.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+	],
+	"client": [
+		"client.ChunkPlaceholderMixin",
+		"client.LightUpdatePlaceholderMixin",
+		"client.MultiplayerChunkCachePlaceholderMixin",
+		"client.WorldPlaceholderMixin"
+	],
+	"server": [
+		"server.ChunkLightDirtyMixin",
+		"server.LightPacketOrderMixin",
+		"server.MinecraftServerLightMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -140,7 +140,15 @@ public class RetroAPIServer implements ServerModInitializer {
 		// mode - a client that says it is in creative is not evidence that it is.
 		ServerPlayNetworking.registerListener(RetroAPINetworking.FLIGHT_CHANNEL, (context, buffer) -> {
 			buffer.readBoolean();
+			// A current client sends the state it decided on, numbered; an older one only "toggle".
+			final boolean explicit = buffer.isReadable();
+			final int seq = explicit ? buffer.readVarInt() : 0;
+			final boolean flying = explicit && buffer.readBoolean();
 			context.ensureOnMainThread();
+			if (explicit) {
+				GameModeSync.onClientFlight(context.player(), seq, flying);
+				return;
+			}
 			RetroGameModes.toggleFlying(context.player().name);
 			// Answer with what the server decided: the client asked, and it is the client's own
 			// movement code that has to act on it.

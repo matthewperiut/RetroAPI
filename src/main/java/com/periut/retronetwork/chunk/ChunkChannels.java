@@ -21,6 +21,13 @@ public final class ChunkChannels {
 	public static final NamespacedIdentifier ACK =
 		ChannelRegistry.register(ChannelIdentifiers.from("retronetwork", "chunk_ack"), true, true);
 
+	/**
+	 * Client to server: chunks told to load (packet 50) whose data never came, {@code varint n, n x (int x, int z)}.
+	 * The server sends each again if the player still tracks it. See {@code ChunkResendClient}.
+	 */
+	public static final NamespacedIdentifier RESEND =
+		ChannelRegistry.register(ChannelIdentifiers.from("retronetwork", "chunk_resend"), true, true);
+
 	/** Force class init (channel registration) from the common entrypoint. */
 	public static void init() {}
 }

@@ -1,0 +1,20 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.periut.retronetwork.warm.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"FurnaceModelInvoker",
+		"RetroGuisWarmMixin"
+	],
+	"client": [
+		"client.FurnaceScreenHandlerWarmMixin",
+		"client.InteractionManagerWarmMixin",
+		"client.ScreenKeyInvoker"
+	],
+	"server": [
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

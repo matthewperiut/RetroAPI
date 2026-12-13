@@ -140,6 +140,9 @@ public final class RetroGameModes {
         }
     }
 
+    /** Debug ({@code -Dretroapi.flightbench.log=true}): a server logs every flight change. */
+    private static final boolean DEBUG_LOG = Boolean.getBoolean("retroapi.flightbench.log");
+
     private static boolean isServer() {
         return FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER;
     }
@@ -180,7 +183,10 @@ public final class RetroGameModes {
         if (!mayFly(playerName)) {
             return;
         }
-        FLYING.put(playerName, flying);
+        final Boolean before = FLYING.put(playerName, flying);
+        if (DEBUG_LOG && isServer() && !Boolean.valueOf(flying).equals(before)) {
+            com.periut.retroapi.RetroAPI.LOGGER.info("[FBENCH-S] " + playerName + " flying=" + flying);
+        }
         notifyFlight(playerName);
         if (remote == null) {
             // Whoever owns the world persists it - as LIFE data, so it survives a rejoin but not a death.

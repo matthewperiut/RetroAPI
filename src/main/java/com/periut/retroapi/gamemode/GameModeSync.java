@@ -35,6 +35,9 @@ public final class GameModeSync {
             }
         }
 
+        // A new connection: whether it reports its own flight is learnt from its first message.
+        FlightAuthority.forget(player.name);
+
         final Map<String, RetroGameMode> modes = RetroGameModes.snapshot(names);
         ServerPlayNetworking.send(player, RetroAPINetworking.GAMEMODE_CHANNEL, buffer -> {
             buffer.writeVarInt(modes.size());
@@ -59,10 +62,26 @@ public final class GameModeSync {
         }
         final boolean mayFly = RetroGameModes.mayFly(player.name);
         final boolean flying = RetroGameModes.isFlying(player.name);
+        final int ack = FlightAuthority.lastSeq(player.name);
         ServerPlayNetworking.send(player, RetroAPINetworking.FLIGHT_CHANNEL, buffer -> {
             buffer.writeBoolean(mayFly);
             buffer.writeBoolean(flying);
+            // The last client change this answers (see FlightPrediction). Trailing: older clients stop reading before it.
+            buffer.writeVarInt(ack);
         });
+    }
+
+    /**
+     * A client's explicit flight state ({@link FlightPrediction}). Accepted when the player may fly, and
+     * always answered, so the client learns what the server decided and which change that answers.
+     */
+    public static void onClientFlight(final ServerPlayerEntity player, final int seq, final boolean flying) {
+        FlightAuthority.received(player.name, seq);
+        if (RetroGameModes.mayFly(player.name)) {
+            RetroGameModes.setFlying(player.name, flying);   // answers through notifyFlight
+        } else {
+            sendFlight(player);
+        }
     }
 
     /** By name, for callers in common code that only have one - see RetroGameModes.notifyFlight. */

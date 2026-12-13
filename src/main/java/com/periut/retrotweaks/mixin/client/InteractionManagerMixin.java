@@ -1,5 +1,6 @@
 package com.periut.retrotweaks.mixin.client;
 
+import com.periut.retroapi.register.block.RetroSneakUse;
 import com.periut.retrotweaks.config.Config;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -35,6 +36,7 @@ public class InteractionManagerMixin {
 		if (this.minecraft.player == null || this.minecraft.player.getHand() == null) return blockId;
 		if (!this.minecraft.player.isSneaking()) return blockId;
 		if (retrotweaks$isBlacklisted(blockId)) return blockId;
+		if (RetroSneakUse.wants(world, blockId, x, y, z, this.minecraft.player)) return blockId;
 		return 0;
 	}
 

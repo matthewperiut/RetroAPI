@@ -22,7 +22,7 @@ public final class ChunkStats {
 	public static final boolean FORMAT_STATS = Boolean.getBoolean("retronetwork.chunk.formatstats");
 
 	static long mainNanos, workerNanos;
-	static int dropped, restarted, redecorated;
+	static int dropped, restarted, redecorated, resent;
 	private static long vanillaNanos;
 	private static int chunks;
 	private static long bytes;

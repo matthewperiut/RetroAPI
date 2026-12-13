@@ -1119,6 +1119,9 @@ public final class Config {
 
 		@Opt(name = "Powered Rail Placement Fix", desc = "A powered rail placed next to power turns on at once")
 		public Boolean poweredRailPlacementFix = true;
+
+		@Opt(name = "Chunk Border Light Fix", desc = "Light cut off by a chunk not loaded yet is finished when it loads; no black overhangs")
+		public Boolean chunkBorderLightFix = true;
 	}
 
 	// ================================================================ Scoring
@@ -1356,6 +1359,9 @@ public final class Config {
 		@Cat(name = "Chunks", desc = "How chunks stream to players")
 		public final com.periut.retronetwork.chunk.ChunkConfig.Root chunks = com.periut.retronetwork.chunk.ChunkConfig.ROOT;
 
+		@Cat(name = "Light", desc = "Server light sent to RetroNetwork clients")
+		public final com.periut.retronetwork.light.LightConfig.Root light = com.periut.retronetwork.light.LightConfig.ROOT;
+
 		@Cat(name = "Movement & Inventory Sync", desc = "Move checks, vehicle enter/exit and click corrections")
 		public final com.periut.retronetwork.sync.SyncConfig.Root sync = com.periut.retronetwork.sync.SyncConfig.ROOT;
 
@@ -1364,6 +1370,9 @@ public final class Config {
 
 		@Cat(name = "Mod Packets", desc = "Mod block entity updates from a dedicated server", scope = Scope.WORLD)
 		public final com.periut.retronetwork.modsync.ModSyncConfig.Server modPackets = com.periut.retronetwork.modsync.ModSyncConfig.SERVER;
+
+		@Cat(name = "Warm Inventories", desc = "Nearby inventories, machine progress and computer terminals ahead of the server")
+		public final com.periut.retronetwork.warm.WarmConfig.Root warm = com.periut.retronetwork.warm.WarmConfig.ROOT;
 
 		@Cat(name = "Debug", desc = "Simulated latency and timing log", scope = Scope.CLIENT)
 		public final com.periut.retronetwork.NetConfig.Debug debug = com.periut.retronetwork.NetConfig.DEBUG;

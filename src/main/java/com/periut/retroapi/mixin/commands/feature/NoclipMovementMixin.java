@@ -1,5 +1,6 @@
 package com.periut.retroapi.mixin.commands.feature;
 
+import com.periut.retroapi.gamemode.FlightAuthority;
 import com.periut.retroapi.gamemode.RetroFlight;
 import com.periut.retroapi.gamemode.RetroGameModes;
 import com.periut.retroapi.mixin.commands.access.EntityAccessor;
@@ -89,8 +90,10 @@ public abstract class NoclipMovementMixin {
         retroapi$updateWalkAnimation(self);
 
         // Touching down ends flight, as in modern (also for a survival player given /fly). Spectator
-        // and /noclip are unaffected.
-        if (!ghost && self.onGround) {
+        // and /noclip are unaffected. A server leaves this to a client that reports its own landings: its
+        // replay of the tick runs on packet-delayed positions and would ground a player who just took off.
+        // (Only a dedicated server ever fills FlightAuthority, so singleplayer and clients land here as before.)
+        if (!ghost && self.onGround && !FlightAuthority.clientDecides(player.name)) {
             RetroGameModes.setFlying(player.name, false);
         }
 

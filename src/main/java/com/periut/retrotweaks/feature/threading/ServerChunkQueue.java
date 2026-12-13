@@ -92,6 +92,21 @@ public final class ServerChunkQueue {
 		return true;
 	}
 
+	/**
+	 * A chunk on the player's send list that is not loaded and that nothing is loading (unloaded after it was
+	 * listed, or listed past {@link #hold}): the sender never loads one itself while the queue is on, so
+	 * without this it waited forever and the client kept the empty column of packet 50.
+	 */
+	public void want(ServerPlayerEntity player, ChunkPos pos) {
+		if (this.cache.isChunkLoaded(pos.x, pos.z)) {
+			return;
+		}
+		List<ServerPlayerEntity> players = this.waiting.computeIfAbsent(key(pos.x, pos.z), k -> new ArrayList<>(1));
+		if (!players.contains(player)) {
+			players.add(player);
+		}
+	}
+
 	/** {@code TrackedChunk.removePlayer}: the player no longer wants it; nobody left means nothing to load. */
 	public void release(ServerPlayerEntity player, ChunkPos pos) {
 		long key = key(pos.x, pos.z);
@@ -175,8 +190,10 @@ public final class ServerChunkQueue {
 				break;
 			}
 			this.cache.loadChunk((int) (best >> 32), (int) best);
-			// The loadChunk hook settled it; if that hook is missing, do not try the same chunk forever.
-			this.waiting.remove(best);
+			// The loadChunk hook settled it; if it did not, settle it here (dropping the players left their
+			// client with the empty column of packet 50 for good) and do not try the same chunk forever.
+			List<ServerPlayerEntity> unsettled = this.waiting.remove(best);
+			if (unsettled != null) this.loadedWaiting(unsettled, (int) (best >> 32), (int) best);
 			loaded++;
 			if (bestDistance <= URGENT) {
 				loadedUrgent++;

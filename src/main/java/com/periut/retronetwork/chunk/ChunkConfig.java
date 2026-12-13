@@ -68,6 +68,9 @@ public final class ChunkConfig {
 	public static final class Client {
 		@Opt(name = "Acknowledge Chunks", desc = "Let the server pace chunks to this client")
 		public Boolean acks = true;
+
+		@Opt(name = "Repair Missing Chunks", desc = "Ask the server again for a chunk still empty after 5 s")
+		public Boolean resend = true;
 	}
 
 	private static final boolean LOG_PROPERTY = Boolean.getBoolean("retronetwork.chunk.log");

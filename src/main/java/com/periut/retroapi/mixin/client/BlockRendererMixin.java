@@ -139,10 +139,17 @@ public class BlockRendererMixin implements RetroBlockRendererAccess {
 		}
 	}
 
+	/** {@link RenderType#setItemRenderType}: the item form takes the vanilla branch of the mapped type. */
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "render(Lnet/minecraft/block/Block;IF)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/block/Block;getRenderType()I"))
+	private int retroapi$itemRenderType(int type) {
+		return RenderType.itemType(type);
+	}
+
 	@Inject(method = "render(Lnet/minecraft/block/Block;IF)V", at = @At("HEAD"), cancellable = true)
 	private void retroapi$handleCustomRenderAsItem(Block block, int metadata, float brightness, CallbackInfo ci) {
 		int type = block.getRenderType();
-		if (RenderType.isCustom(type)) {
+		if (RenderType.isCustom(type) && RenderType.itemType(type) == type) {
 			// Model blocks render their baked model in inventory/hand instead of a plain cube.
 			if (BlockstateLoader.tableFor(block) != null) {
 				GL11.glTranslatef(-0.5F, -0.5F, -0.5F);

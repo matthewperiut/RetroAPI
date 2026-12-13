@@ -183,6 +183,25 @@ public class RetroTextures {
 		return existing != null ? existing : addBlockTexture(id);
 	}
 
+	/** The block/terrain sprite registered under an id, or null; never registers one. */
+	public static RetroTexture findBlockTexture(NamespacedIdentifier id) {
+		return findByIdentifier(terrainTextures, id);
+	}
+
+	/**
+	 * Internal, for the atlas compositor's own suppliers (connected-texture tiles): registers a terrain sprite
+	 * while the atlas is being composited, before its sprites are drawn, so it is drawn in that composite and
+	 * is not a "late" registration.
+	 */
+	public static RetroTexture addBlockTextureForAtlas(NamespacedIdentifier id) {
+		while (reservedTerrainSlots.contains(nextTerrainSlot)) {
+			nextTerrainSlot++;
+		}
+		RetroTexture tex = new RetroTexture(id, nextTerrainSlot++);
+		terrainTextures.add(tex);
+		return tex;
+	}
+
 	private static RetroTexture findByIdentifier(List<RetroTexture> pool, NamespacedIdentifier id) {
 		if (id == null) {
 			return null;
@@ -315,6 +334,15 @@ public class RetroTextures {
 	 */
 	public static boolean hasOwnItemSprite(int itemId) {
 		return ownSprite(itemId);
+	}
+
+	/**
+	 * Internal, for the item renderers: the atlas path to bind for an item's flat icon. An item with its own
+	 * sprite reads items.png even where a block check (vanilla's, or osl-items') picked terrain.png.
+	 * ponytail: assumes own-sprite items are always drawn flat (doors, panes); a side-lit 3D one would need a guard.
+	 */
+	public static String ownSpriteAtlas(int itemId, String path) {
+		return "/terrain.png".equals(path) && ownSprite(itemId) ? "/gui/items.png" : path;
 	}
 
 	/**

@@ -38,6 +38,22 @@ public final class RetroItemGroup {
     /** Extra entries other mods asked to add to this group. */
     private final List<EntryCollector> additions = new ArrayList<>();
 
+    /** Runs other mods asked to put after an anchor; see {@link RetroItemGroups#addAfter}. */
+    private final List<Placement> placements = new ArrayList<>();
+
+    /** One {@link RetroItemGroups#addAfter} call: the anchor is looked up when the tab is built. */
+    static final class Placement {
+        final String modId;
+        final Supplier<ItemStack> anchor;
+        final EntryCollector stacks;
+
+        Placement(final String modId, final Supplier<ItemStack> anchor, final EntryCollector stacks) {
+            this.modId = modId;
+            this.anchor = anchor;
+            this.stacks = stacks;
+        }
+    }
+
     private RetroItemGroup(final NamespacedIdentifier id, final Text displayName,
                            final Supplier<ItemStack> icon, final EntryCollector entries) {
         this.id = id;
@@ -74,7 +90,15 @@ public final class RetroItemGroup {
         additions.add(collector);
     }
 
-    /** Everything in the tab right now, in order: the group's own entries, then any additions. */
+    /** Another mod's run; see {@link RetroItemGroups#addAfter}. */
+    void addPlacement(final Placement placement) {
+        placements.add(placement);
+    }
+
+    /**
+     * Everything in the tab right now, in order: the group's own entries, then any additions, then
+     * {@link RetroItemGroups#addAfter} runs slotted in after their anchors (missing anchors go last).
+     */
     public List<ItemStack> collect() {
         final ItemGroupEntries collector = new ItemGroupEntries();
         if (entries != null) {
@@ -83,9 +107,23 @@ public final class RetroItemGroup {
         for (final EntryCollector addition : additions) {
             addition.collect(collector);
         }
+        List<ItemStack> stacks = collector.getStacks();
+        if (!placements.isEmpty()) {
+            final List<ItemGroupPlacement.Run<ItemStack>> runs = new ArrayList<>();
+            for (final Placement placement : placements) {
+                final ItemGroupEntries run = new ItemGroupEntries();
+                placement.stacks.collect(run);
+                final ItemStack anchor = placement.anchor == null ? null : placement.anchor.get();
+                final Long anchorKey = anchor == null ? null
+                    : ItemGroupPlacement.key(anchor.itemId, anchor.getDamage());
+                runs.add(new ItemGroupPlacement.Run<>(placement.modId, anchorKey, run.getStacks()));
+            }
+            stacks = ItemGroupPlacement.place(stacks,
+                stack -> ItemGroupPlacement.key(stack.itemId, stack.getDamage()), runs);
+        }
         // Technical blocks/items a mod declared with ObtainableItems.hide never show in a tab.
-        collector.getStacks().removeIf(com.periut.retroapi.register.item.ObtainableItems::isHidden);
-        return collector.getStacks();
+        stacks.removeIf(com.periut.retroapi.register.item.ObtainableItems::isHidden);
+        return stacks;
     }
 
     public static final class Builder {

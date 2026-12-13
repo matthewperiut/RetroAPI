@@ -15,14 +15,14 @@ import java.util.Map;
  * differs, the historical flattening name are registered. Unknown names fall through to
  * the normal mod-file path and warn there, so coverage gaps are loud, not invisible.</p>
  */
-final class VanillaTextureNames {
+public final class VanillaTextureNames {
 
 	private static Map<String, Integer> sprites = null;
 
 	private VanillaTextureNames() {}
 
 	/** The terrain sprite for a path like {@code block/cobblestone}, or null when unknown. */
-	static Integer blockSprite(String path) {
+	public static Integer blockSprite(String path) {
 		if (path.startsWith("block/")) {
 			path = path.substring("block/".length());
 		} else if (path.startsWith("blocks/")) {

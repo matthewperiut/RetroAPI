@@ -48,6 +48,9 @@ public class AtlasExpander {
 	}
 
 	public static BufferedImage expandTerrainAtlas(BufferedImage original) {
+		// Connected-texture rules (mods and the selected pack) register their tile sprites now, so this
+		// composite draws them.
+		com.periut.retroapi.client.ctm.CtmLoader.reload();
 		return expandAtlas(original, RetroTextures.getTerrainTextures(), "block", true);
 	}
 
@@ -109,6 +112,13 @@ public class AtlasExpander {
 			}
 
 			String texturePath = folder + "/" + tex.getIdentifier().identifier();
+			BufferedImage ctmTile = isTerrain ? com.periut.retroapi.client.ctm.CtmLoader.tileImage(tex) : null;
+			if (ctmTile != null) {
+				int slot = tex.id;
+				atlas.getGraphics().drawImage(ctmTile, (slot % ATLAS_COLUMNS) * spriteSize,
+					(slot / ATLAS_COLUMNS) * spriteSize, spriteSize, spriteSize, null);
+				continue;
+			}
 			BufferedImage texture = loadTexture(tex.getIdentifier().namespace(), texturePath);
 			if (texture == null) {
 				missingTextures.add(folder + "/" + tex.getIdentifier());

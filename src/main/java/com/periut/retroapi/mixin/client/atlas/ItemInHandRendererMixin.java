@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -57,7 +58,21 @@ public class ItemInHandRendererMixin {
 		if (RetroTextures.drawsFromTerrainAtlas(retroapi$currentItemId)) {
 			return retroapi$currentItemId + 1;
 		}
+		// A block item with its own item-atlas sprite (setItemSprite) is drawn like an item even when its
+		// block id is below 256: vanilla's "id < 256" read it as a block and bound terrain.png.
+		if (RetroTextures.hasOwnItemSprite(retroapi$currentItemId)) {
+			return Integer.MIN_VALUE;
+		}
 		return original;
+	}
+
+	// osl-items' own "id < 256" ModifyConstant can win over the one above: settle own sprites at the path.
+	@ModifyArg(
+		method = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/texture/TextureManager;getTextureId(Ljava/lang/String;)I")
+	)
+	private String retroapi$ownSpriteAtlas(String path) {
+		return RetroTextures.ownSpriteAtlas(retroapi$currentItemId, path);
 	}
 
 	@ModifyConstant(

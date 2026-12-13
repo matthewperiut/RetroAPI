@@ -65,6 +65,7 @@ public final class ConfigManager {
 		ConfigTree.install(UniTweaksBridge::isDelegated);
 
 		migrateRenamedKeys();
+		migrateMovedKeys();
 		migrateNetworkingFiles();
 		config = RetroConfigs.register(RetroTweaks.MOD_ID, "RetroTweaks", Config.ROOT)
 			// Hung off the save (not screen close) so a toggle takes effect the moment it is clicked.
@@ -118,6 +119,51 @@ public final class ConfigManager {
 			}
 		} catch (Exception e) {
 			RetroTweaks.LOGGER.warn("Could not migrate renamed RetroTweaks options", e);
+		}
+	}
+
+	/**
+	 * Options that moved to another section, as {old section, old key, new section, new key}. A value moves
+	 * only if the player had set it (it is in {@code _userSet}); otherwise the new default applies, which is
+	 * how "Old Spawn Egg Textures" comes on for everyone who never touched the old "Classic" toggle.
+	 */
+	private static final String[][] MOVED = {
+		{"blocks", "oldCobblestoneTexture", "textures", "oldCobblestoneTexture"},
+		{"blocks", "classicSpawnEggTextures", "textures", "oldSpawnEggTextures"},
+	};
+
+	@SuppressWarnings("unchecked")
+	private static void migrateMovedKeys() {
+		java.nio.file.Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve(RetroTweaks.MOD_ID + ".json");
+		if (!java.nio.file.Files.exists(file)) return;
+		try {
+			java.util.Map<String, Object> json = com.periut.retroapi.util.Json.parseObject(
+				java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8));
+			java.util.List<Object> userSet = json.get("_userSet") instanceof java.util.List<?> list
+				? (java.util.List<Object>) list : new java.util.ArrayList<>();
+			boolean changed = false;
+			for (String[] move : MOVED) {
+				if (!(json.get(move[0]) instanceof java.util.Map<?, ?> raw)) continue;
+				java.util.Map<String, Object> from = (java.util.Map<String, Object>) raw;
+				if (!from.containsKey(move[1])) continue;
+				Object value = from.remove(move[1]);
+				changed = true;
+				int i = userSet.indexOf(move[0] + "." + move[1]);
+				if (i < 0) continue;
+				userSet.remove(i);
+				java.util.Map<String, Object> to = (java.util.Map<String, Object>) json.computeIfAbsent(move[2],
+					k -> new java.util.LinkedHashMap<String, Object>());
+				if (!to.containsKey(move[3])) {
+					to.put(move[3], value);
+					userSet.add(move[2] + "." + move[3]);
+				}
+			}
+			if (changed) {
+				json.put("_userSet", userSet);
+				java.nio.file.Files.writeString(file, com.periut.retroapi.util.Json.write(json), java.nio.charset.StandardCharsets.UTF_8);
+			}
+		} catch (Exception e) {
+			RetroTweaks.LOGGER.warn("Could not move RetroTweaks options to their new section", e);
 		}
 	}
 

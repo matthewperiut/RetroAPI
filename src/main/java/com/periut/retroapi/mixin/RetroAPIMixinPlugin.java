@@ -22,7 +22,9 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 		"com.periut.retroapi.mixin.client.atlas.EntityRendererAtlasMixin",
 		"com.periut.retroapi.mixin.client.atlas.ItemInHandRendererMixin",
 		"com.periut.retroapi.mixin.client.atlas.ItemRendererMixin",
-		"com.periut.retroapi.mixin.client.atlas.TextureManagerMixin"
+		"com.periut.retroapi.mixin.client.atlas.TextureManagerMixin",
+		// Connected textures swap sprite indices of RetroAPI's own atlas (RetroCtm is off under StationAPI too).
+		"com.periut.retroapi.mixin.client.ctm.CtmFaceMixin"
 		// NOTE: client.PlayerArmorTextureMixin is NOT here. It only swaps the worn-armor texture PATH (no
 		// atlas/UV math) and composes with StationAPI's station-armor-api wrap; disabling it under
 		// StationAPI makes custom armor render as vanilla leather.

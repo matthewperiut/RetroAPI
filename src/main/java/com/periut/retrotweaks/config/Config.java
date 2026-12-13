@@ -38,12 +38,14 @@ public final class Config {
 	public static final FishingAndFood FISHING = new FishingAndFood();
 	public static final Sounds SOUNDS = new Sounds();
 	public static final Particles PARTICLES = new Particles();
+	public static final Textures TEXTURES = new Textures();
 	public static final Multiplayer MULTIPLAYER = new Multiplayer();
 	public static final Networking NETWORKING = new Networking();
 
 	/** The object the config tree, the JSON file and the screen are all reflected out of. */
 	public static final class Root {
 		@Cat(name = "Graphics", desc = "Render scale, resample filter and video settings", scope = Scope.CLIENT) public final Graphics graphics = GRAPHICS;
+		@Cat(name = "Textures", desc = "Connected textures and which textures blocks and items use", scope = Scope.CLIENT) public final Textures textures = TEXTURES;
 		@Cat(name = "System", desc = "Startup, saving and input", scope = Scope.CLIENT) public final System system = SYSTEM;
 		@Cat(name = "Interface", desc = "Menus, options screens and title screen", scope = Scope.CLIENT) public final Interface ui = INTERFACE;
 		@Cat(name = "HUD", desc = "In-game overlay and debug screen", scope = Scope.CLIENT) public final Hud hud = HUD;
@@ -679,14 +681,6 @@ public final class Config {
 
 		@Opt(name = "Lava Fixes", desc = "Lava vanishes when its source is gone", source = Mods.UNITWEAKS)
 		public Boolean lavaFixes = true;
-
-		// Applied live by feature.render.OldCobblestone (client tick); only touches the default pack's tile.
-		@Opt(name = "Use Old Cobblestone Texture", desc = "The Beta 1.6 cobblestone, default pack only", scope = Scope.CLIENT)
-		public Boolean oldCobblestoneTexture = true;
-
-		// Read every frame by RetroAPI's ClassicSpawnEggs (hooked in RetroTweaksClient), so it applies live.
-		@Opt(name = "Classic Spawn Egg Textures", desc = "Two-colour eggs, as before 1.21.5", scope = Scope.CLIENT)
-		public Boolean classicSpawnEggTextures = false;
 	}
 
 	/** From AnnoyanceFix. */
@@ -1267,6 +1261,26 @@ public final class Config {
 
 		@Opt(name = "Merge Duplicate Sounds", desc = "The same sound at the same spot started twice within 50 ms plays once")
 		public Boolean mergeDuplicateSounds = true;
+	}
+
+	// ================================================================ Textures
+
+	/**
+	 * Options purely about how things are textured. The cobblestone and spawn-egg options lived under Blocks
+	 * until connected textures arrived; ConfigManager moves a value the player had set.
+	 */
+	public static final class Textures {
+		// Pushed to RetroAPI's RetroCtm each client tick (RetroTweaksClient); a change re-meshes the world.
+		@Opt(name = "Connected Textures", desc = "Glass, panes, bookshelves and sandstone join up; OptiFine CTM packs too", scope = Scope.CLIENT)
+		public Boolean connectedTextures = true;
+
+		// Applied live by feature.render.OldCobblestone (client tick); only touches the default pack's tile.
+		@Opt(name = "Use Old Cobblestone Texture", desc = "The Beta 1.6 cobblestone, default pack only", scope = Scope.CLIENT)
+		public Boolean oldCobblestoneTexture = true;
+
+		// Read every frame by RetroAPI's ClassicSpawnEggs (hooked in RetroTweaksClient), so it applies live.
+		@Opt(name = "Old Spawn Egg Textures", desc = "Two-colour eggs, as before 1.21.5", scope = Scope.CLIENT)
+		public Boolean oldSpawnEggTextures = true;
 	}
 
 	// ================================================================ Particles

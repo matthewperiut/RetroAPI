@@ -18,7 +18,7 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * "Use Old Cobblestone Texture" ({@link Config.Blocks#oldCobblestoneTexture}): the Beta 1.6 cobblestone tile
+ * "Use Old Cobblestone Texture" ({@link Config.Textures#oldCobblestoneTexture}): the Beta 1.6 cobblestone tile
  * (Beta 1.7 redrew it) in terrain slot 16. Blocks and the cobblestone item icon both sample that one tile, so
  * nothing else needs touching, and UVs never change, so no chunk has to be rebuilt.
  *
@@ -56,7 +56,7 @@ public final class OldCobblestone {
 	private static Object stationSprite;
 
 	private static boolean wanted() {
-		return Boolean.TRUE.equals(Config.BLOCKS.oldCobblestoneTexture);
+		return Boolean.TRUE.equals(Config.TEXTURES.oldCobblestoneTexture);
 	}
 
 	private static boolean isVanilla(int[] tile) {

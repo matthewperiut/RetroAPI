@@ -261,6 +261,22 @@ def missingContentTest = tasks.register('missingContentTest', JavaExec) {
 }
 tasks.named('check') { dependsOn missingContentTest }
 
+def itemGroupPlacementTest = tasks.register('itemGroupPlacementTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline creative-tab check: addAfter runs land after their anchor, modId order, order-independent.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.itemgroup.ItemGroupPlacementTest'
+}
+tasks.named('check') { dependsOn itemGroupPlacementTest }
+
+def ctmSelfTest = tasks.register('ctmSelfTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline connected-textures check: neighbour mask to tile table, .properties parsing.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.client.ctm.CtmSelfTest'
+}
+tasks.named('check') { dependsOn ctmSelfTest }
+
 loom {
 	accessWidenerPath = file("src/main/resources/retroapi.accesswidener")
 	mods {

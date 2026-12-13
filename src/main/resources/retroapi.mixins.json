@@ -165,6 +165,7 @@
 		"commands.intercept.ServerPlayerPacketHandlerMixin"
 	],
 	"client": [
+		"client.render.FaceCullingMixin",
 		"client.HeldButtonScreenOpenMixin",
 		"client.ScreenHeldButtonMixin",
 		"world.ChunkCacheMapMixin",
@@ -200,6 +201,8 @@
 		"client.atlas.ItemInHandRendererMixin",
 		"client.atlas.ItemRendererMixin",
 		"client.atlas.TextureManagerMixin",
+		"client.ctm.CtmFaceMixin",
+		"client.ctm.ZippedTexturePackAccessor",
 		"client.sound.SoundEngineMixin",
 		"client.sound.SoundHookManagerMixin",
 		"client.sound.SoundCategoryVolumeMixin",

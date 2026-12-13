@@ -4,6 +4,7 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -35,6 +36,7 @@ public final class RenderType {
 	private static final Map<NamespacedIdentifier, Integer> idMap = new LinkedHashMap<>();
 	private static final Map<Integer, CustomBlockRenderer> renderers = new LinkedHashMap<>();
 	private static final Set<Integer> flatItems = new HashSet<>();
+	private static final Map<Integer, Integer> itemTypes = new HashMap<>();
 	private static int nextId = 19;
 
 	static {
@@ -131,6 +133,20 @@ public final class RenderType {
 		register(id, renderer);
 		setFlatItem(id);
 		return id;
+	}
+
+	/**
+	 * Draws the item form of blocks of custom type {@code id} the way vanilla draws {@code asType} (for example
+	 * {@link RenderTypes#FENCE}: posts and rails), instead of a cube. The world renderer is unchanged.
+	 */
+	public static void setItemRenderType(NamespacedIdentifier id, NamespacedIdentifier asType) {
+		itemTypes.put(resolve(id), resolve(asType));
+	}
+
+	/** The render type the item form of {@code type} is drawn with: {@code type} unless remapped. */
+	public static int itemType(int type) {
+		Integer as = itemTypes.get(type);
+		return as == null ? type : as;
 	}
 
 	/** True when this render type's item form is a flat sprite. Read by the {@code isSideLit} hook. */

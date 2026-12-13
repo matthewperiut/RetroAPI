@@ -34,8 +34,11 @@ public class RetroTweaksClient implements ClientModInitializer {
 			: Config.SOUNDS.ambientVolume == null ? 1.0 : Config.SOUNDS.ambientVolume / 100.0);
 		// "Use Old Cobblestone Texture": a toggle (or a rebuilt StationAPI atlas) is applied on the next tick.
 		MinecraftClientEvents.TICK_END.register(OldCobblestone::tick);
-		// "Classic Spawn Egg Textures": the eggs ask every frame, so a toggle shows at once.
+		// "Old Spawn Egg Textures": the eggs ask every frame, so a toggle shows at once.
 		com.periut.retroapi.entity.spawnegg.ClassicSpawnEggs.enabled =
-			() -> Boolean.TRUE.equals(Config.BLOCKS.classicSpawnEggTextures);
+			() -> Boolean.TRUE.equals(Config.TEXTURES.oldSpawnEggTextures);
+		// "Connected Textures": RetroCtm re-meshes the world itself when the value changes.
+		MinecraftClientEvents.TICK_END.register(minecraft ->
+			com.periut.retroapi.client.ctm.RetroCtm.setEnabled(!Boolean.FALSE.equals(Config.TEXTURES.connectedTextures)));
 	}
 }

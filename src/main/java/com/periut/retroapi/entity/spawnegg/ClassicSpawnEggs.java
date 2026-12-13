@@ -14,7 +14,7 @@ import java.util.function.BooleanSupplier;
 /**
  * The pre-1.21.5 spawn egg look: every egg is one shared egg sprite plus one shared spots sprite, each
  * multiplied by one of the mob's two colours, exactly as 1.1 through 1.21.4 drew them. Off by default;
- * a mod (RetroTweaks' "Classic Spawn Egg Textures") turns it on through {@link #enabled}.
+ * a mod (RetroTweaks' "Old Spawn Egg Textures", Textures page) turns it on through {@link #enabled}.
  *
  * <p>Only the drawing changes: {@link SpawnEggItem} returns these layers while it is on, and null
  * (its normal per-mob sprite) while it is off. It is asked every frame, so a toggle applies at once.

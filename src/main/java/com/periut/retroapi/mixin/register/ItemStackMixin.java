@@ -2,6 +2,7 @@ package com.periut.retroapi.mixin.register;
 
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
+import com.periut.retroapi.component.ComponentNbt;
 import com.periut.retroapi.registry.BlockRegistration;
 import com.periut.retroapi.registry.ItemRegistration;
 import com.periut.retroapi.registry.RetroRegistry;
@@ -63,7 +64,7 @@ public class ItemStackMixin {
 	@Inject(method = {"copy", "split"}, at = @At("RETURN"))
 	private void retroapi$copyMissingItem(CallbackInfoReturnable<ItemStack> cir) {
 		if (this.retroapi$missingItem != null && cir.getReturnValue() != null) {
-			((ItemStackMixin) (Object) cir.getReturnValue()).retroapi$missingItem = this.retroapi$missingItem;
+			((ItemStackMixin) (Object) cir.getReturnValue()).retroapi$missingItem = ComponentNbt.copy(this.retroapi$missingItem);
 		}
 	}
 

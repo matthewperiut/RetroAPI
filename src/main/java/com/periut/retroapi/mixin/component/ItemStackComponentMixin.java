@@ -73,13 +73,9 @@ public abstract class ItemStackComponentMixin implements RetroComponentHolder {
 
 	@Unique
 	private void retroapi$copyComponentsTo(ItemStack target) {
-		if (target != null && this.retroapi$unknownComponents != null) {
-			// Never mutated after being set (read() builds a fresh compound), so sharing is safe.
-			((RetroComponentHolder) (Object) target).retroapi$setUnknownComponents(this.retroapi$unknownComponents);
-		}
-		if (target != null && this.retroapi$components != null && !this.retroapi$components.isEmpty()) {
-			((RetroComponentHolder) (Object) target)
-				.retroapi$setComponents(new HashMap<>(this.retroapi$components));
+		if (target != null) {
+			ComponentNbt.copyTo((RetroComponentHolder) (Object) target, this.retroapi$components,
+				this.retroapi$unknownComponents);
 		}
 	}
 

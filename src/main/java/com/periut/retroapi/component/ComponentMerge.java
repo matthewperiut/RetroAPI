@@ -1,8 +1,10 @@
 package com.periut.retroapi.component;
 
 import java.util.Map;
+import java.util.Objects;
 
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NbtCompound;
 
 /**
  * Beta merges stacks by id and damage only. Two stacks whose RetroAPI components differ must not
@@ -17,14 +19,28 @@ public final class ComponentMerge {
 		if (a == null || b == null || a == b) {
 			return true;
 		}
-		Map<RetroComponentType<?>, Object> ca = ((RetroComponentHolder) (Object) a).retroapi$components();
-		Map<RetroComponentType<?>, Object> cb = ((RetroComponentHolder) (Object) b).retroapi$components();
-		// Kept components of a missing mod: only a copy of the same stack (same compound) may merge, so
-		// merging can never drop them. Conservative: equal-content compounds read separately stay apart.
-		if (((RetroComponentHolder) (Object) a).retroapi$unknownComponents()
-				!= ((RetroComponentHolder) (Object) b).retroapi$unknownComponents()) {
+		return sameValues((RetroComponentHolder) (Object) a, (RetroComponentHolder) (Object) b);
+	}
+
+	public static boolean sameValues(RetroComponentHolder a, RetroComponentHolder b) {
+		Map<RetroComponentType<?>, Object> ca = a.retroapi$components();
+		Map<RetroComponentType<?>, Object> cb = b.retroapi$components();
+		if (ca.size() != cb.size() || !ComponentSync.nbtEquals(a.retroapi$unknownComponents(),
+				b.retroapi$unknownComponents())) {
 			return false;
 		}
-		return ca.equals(cb);
+		// Beta NBT uses identity equality, so a freshly copied compound needs a structural check.
+		for (Map.Entry<RetroComponentType<?>, Object> entry : ca.entrySet()) {
+			Object left = entry.getValue();
+			Object right = cb.get(entry.getKey());
+			if (left instanceof NbtCompound x && right instanceof NbtCompound y) {
+				if (!ComponentSync.nbtEquals(x, y)) {
+					return false;
+				}
+			} else if (!Objects.equals(left, right) || (left == null && !cb.containsKey(entry.getKey()))) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

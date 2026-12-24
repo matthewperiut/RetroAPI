@@ -34,10 +34,7 @@ public final class ComponentSync {
 		}
 		RetroComponentHolder ha = (RetroComponentHolder) (Object) a;
 		RetroComponentHolder hb = (RetroComponentHolder) (Object) b;
-		Map<RetroComponentType<?>, Object> ca = ha.retroapi$components();
-		Map<RetroComponentType<?>, Object> cb = hb.retroapi$components();
-		// Fast path: the tracked copy shares the value objects, so unchanged stacks match here.
-		if (ha.retroapi$unknownComponents() == hb.retroapi$unknownComponents() && ca.equals(cb)) {
+		if (ComponentMerge.sameValues(ha, hb)) {
 			return true;
 		}
 		// Slow path (a real change, or equal data in fresh objects): compare what would go on the wire.

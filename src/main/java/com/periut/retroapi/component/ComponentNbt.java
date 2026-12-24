@@ -1,18 +1,82 @@
 package com.periut.retroapi.component;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-
-import java.util.HashSet;
-import java.util.Set;
 import com.periut.retroapi.RetroAPI;
 import com.periut.retroapi.storage.MissingContent;
+import com.periut.retroapi.storage.SidecarIo;
+import net.minecraft.nbt.NbtByte;
+import net.minecraft.nbt.NbtByteArray;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtDouble;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtFloat;
+import net.minecraft.nbt.NbtInt;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtLong;
+import net.minecraft.nbt.NbtShort;
+import net.minecraft.nbt.NbtString;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /** Small nbt helper for the component system: the {@code retroapi:components} sub-tag. */
 public final class ComponentNbt {
 
 	private ComponentNbt() {
+	}
+
+	/** Copy into a fresh stack without sharing mutable NBT with the source. */
+	public static void copyTo(RetroComponentHolder target, Map<RetroComponentType<?>, Object> components,
+			NbtCompound unknown) {
+		if (unknown != null) {
+			target.retroapi$setUnknownComponents(copy(unknown));
+		}
+		if (components != null && !components.isEmpty()) {
+			Map<RetroComponentType<?>, Object> copied = new HashMap<>();
+			components.forEach((type, value) ->
+				copied.put(type, value instanceof NbtCompound tag ? copy(tag) : value));
+			target.retroapi$setComponents(copied);
+		}
+	}
+
+	/** Copy beta tags directly, avoiding a serialization round trip on every stack copy. */
+	public static NbtCompound copy(NbtCompound tag) {
+		NbtCompound result = new NbtCompound();
+		result.setKey(tag.getKey());
+		for (NbtElement child : tag.values()) {
+			result.put(child.getKey(), copyElement(child));
+		}
+		return result;
+	}
+
+	private static NbtElement copyElement(NbtElement tag) {
+		if (tag instanceof NbtCompound compound) {
+			return copy(compound);
+		}
+		if (tag instanceof NbtList list) {
+			NbtList result = new NbtList();
+			for (int i = 0; i < list.size(); i++) {
+				result.add(copyElement(list.get(i)));
+			}
+			return result;
+		}
+		if (tag instanceof NbtByteArray bytes) return new NbtByteArray(bytes.value.clone());
+		if (tag instanceof NbtByte v) return new NbtByte(v.value);
+		if (tag instanceof NbtShort v) return new NbtShort(v.value);
+		if (tag instanceof NbtInt v) return new NbtInt(v.value);
+		if (tag instanceof NbtLong v) return new NbtLong(v.value);
+		if (tag instanceof NbtFloat v) return new NbtFloat(v.value);
+		if (tag instanceof NbtDouble v) return new NbtDouble(v.value);
+		if (tag instanceof NbtString v) return new NbtString(v.value);
+		// Let installed extensions handle any additional tag types through their codecs.
+		try {
+			return SidecarIo.deepCopy(tag);
+		} catch (IOException e) {
+			throw new UncheckedIOException("Failed to copy component NBT", e);
+		}
 	}
 
 	/** Writes a stack's components into {@code retroapi:components} (no-op if it has none). */

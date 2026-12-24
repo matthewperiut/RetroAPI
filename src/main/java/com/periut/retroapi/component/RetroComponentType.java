@@ -53,13 +53,16 @@ public final class RetroComponentType<T> {
 
 	/**
 	 * A default value is handed out to every stack that has not set one, so a MUTABLE default must not be
-	 * shared ({@code get(stack, LIST).add(x)} would write into every other stack too). Collections and
-	 * maps are therefore copied per read; anything else is assumed immutable and shared. Register a
+	 * shared ({@code get(stack, LIST).add(x)} would write into every other stack too). Collections, maps
+	 * and NBT compounds are therefore copied per read; anything else is assumed immutable and shared. Register a
 	 * {@link com.periut.retroapi.component.RetroComponents#registerSupplied} default for a mutable type
 	 * of your own.
 	 */
 	@SuppressWarnings("unchecked")
 	private static <T> Supplier<T> defaultSupplierFor(T value) {
+		if (value instanceof NbtCompound tag) {
+			return () -> (T) ComponentNbt.copy(tag);
+		}
 		if (value instanceof List<?> list) {
 			return () -> (T) new ArrayList<>(list);
 		}

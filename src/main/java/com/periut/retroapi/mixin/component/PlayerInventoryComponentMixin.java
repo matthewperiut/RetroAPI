@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.periut.retroapi.component.ComponentMerge;
-
-import java.util.HashMap;
+import com.periut.retroapi.component.ComponentNbt;
 
 /**
  * Carries data components through item PICKUP. When the inventory places a picked-up
@@ -33,10 +32,8 @@ public class PlayerInventoryComponentMixin {
 			Operation<ItemStack> original, @Local(argsOnly = true) ItemStack source) {
 		ItemStack placed = original.call(id, count, damage);
 		RetroComponentHolder src = (RetroComponentHolder) (Object) source;
-		if (!src.retroapi$components().isEmpty()) {
-			((RetroComponentHolder) (Object) placed)
-				.retroapi$setComponents(new HashMap<>(src.retroapi$components()));
-		}
+		ComponentNbt.copyTo((RetroComponentHolder) (Object) placed, src.retroapi$components(),
+			src.retroapi$unknownComponents());
 		return placed;
 	}
 

@@ -1,6 +1,10 @@
 package com.periut.retroapi.storage.test;
 
+import com.periut.retroapi.component.ComponentMerge;
 import com.periut.retroapi.component.ComponentNbt;
+import com.periut.retroapi.component.RetroComponents;
+import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
+import net.minecraft.nbt.NbtList;
 import com.periut.retroapi.component.RetroComponentHolder;
 import com.periut.retroapi.component.RetroComponentType;
 import com.periut.retroapi.storage.MissingContent;
@@ -40,6 +44,8 @@ public final class MissingContentTest {
 		check(back.getInt("gonemod:charge") == 1234, "int component restored");
 		check("steve".equals(back.getCompound("gonemod:bound").getString("owner")), "compound component restored");
 
+		checkStackCopy(holder);
+
 		// A stack with no unknown components writes nothing.
 		NbtCompound empty = new NbtCompound();
 		ComponentNbt.write(new FakeHolder(), empty);
@@ -57,6 +63,35 @@ public final class MissingContentTest {
 		check(MissingContent.count(MissingContent.Category.BLOCK, "gonemod") == 0, "summary resets counts");
 
 		System.out.println("MissingContentTest: PASS");
+	}
+
+	private static void checkStackCopy(FakeHolder source) {
+		NbtCompound data = new NbtCompound();
+		NbtCompound entry = new NbtCompound();
+		entry.putByteArray("bytes", new byte[] {1, 2});
+		NbtList list = new NbtList();
+		list.add(entry);
+		data.put("items", list);
+		RetroComponentType<NbtCompound> type = RetroComponents.register(
+			NamespacedIdentifiers.from("test", "data"), data, RetroComponentType.NBT);
+		type.getDefault().putInt("changed", 1);
+		check(!type.getDefault().contains("changed"), "independent NBT defaults");
+
+		source.components.put(type, data);
+		FakeHolder copy = new FakeHolder();
+		ComponentNbt.copyTo(copy, source.components, source.unknown);
+		check(ComponentMerge.sameValues(source, copy), "identical copies can merge");
+
+		NbtCompound copied = (NbtCompound) copy.components.get(type);
+		NbtCompound copiedEntry = (NbtCompound) copied.getList("items").get(0);
+		copiedEntry.getByteArray("bytes")[0] = 3;
+		check(entry.getByteArray("bytes")[0] == 1, "nested byte array is independent");
+		check(!ComponentMerge.sameValues(source, copy), "changed copies cannot merge");
+		copiedEntry.getByteArray("bytes")[0] = 1;
+		source.unknown.getCompound("gonemod:bound").putString("owner", "alex");
+		check("steve".equals(copy.unknown.getCompound("gonemod:bound").getString("owner")),
+			"unknown components are independent");
+		check(!ComponentMerge.sameValues(source, copy), "changed unknown components prevent merging");
 	}
 
 	private static NbtCompound roundTrip(NbtCompound nbt) throws Exception {

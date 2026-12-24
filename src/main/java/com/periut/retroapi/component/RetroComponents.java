@@ -40,7 +40,7 @@ public final class RetroComponents {
 	/**
 	 * Registers a component type. Mirrors modern's {@code DataComponentType.builder().persistent(codec)}.
 	 *
-	 * <p>A {@code List}/{@code Set}/{@code Map} default is copied for each stack that reads it, so
+	 * <p>A {@code List}/{@code Set}/{@code Map}/{@code NbtCompound} default is copied for each stack that reads it, so
 	 * mutating what {@link #get} returns can never leak onto other stacks. For a mutable default of your
 	 * own type, use {@link #registerSupplied} - or treat the value as immutable and always {@link #set}
 	 * a new one.
@@ -54,7 +54,7 @@ public final class RetroComponents {
 
 	/**
 	 * Registers a component type whose default is built fresh each time it is handed out. Use this for a
-	 * mutable default of a type RetroAPI cannot copy for you (anything that is not a list, set or map):
+	 * mutable default of a type RetroAPI cannot copy for you:
 	 * a shared mutable default is read by every stack that has not set its own value, so mutating it in
 	 * place writes to all of them at once.
 	 * <pre>

@@ -1,5 +1,6 @@
 package com.periut.retroapi.inventory.sided;
 
+import com.periut.retroapi.component.ComponentMerge;
 import com.periut.retroapi.component.RetroComponentHolder;
 import com.periut.retroapi.util.RetroDirection;
 import net.minecraft.block.entity.BlockEntity;
@@ -8,7 +9,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
 
 import com.periut.retroapi.registry.ContentKeyedMap;
-import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
@@ -158,7 +158,7 @@ public final class SidedInventories {
 	static boolean canStack(ItemStack a, ItemStack b) {
 		if (!a.isItemEqual(b)) return false;
 		if ((Object) a instanceof RetroComponentHolder ha && (Object) b instanceof RetroComponentHolder hb) {
-			return Objects.equals(ha.retroapi$components(), hb.retroapi$components());
+			return ComponentMerge.sameValues(ha, hb);
 		}
 		return true;
 	}

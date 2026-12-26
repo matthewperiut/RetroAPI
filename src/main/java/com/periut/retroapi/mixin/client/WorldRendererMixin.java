@@ -53,6 +53,15 @@ public class WorldRendererMixin {
 		}
 	}
 
+	/** Blocks that settle while a world is still being made (falling sand opens a way for lava to water) make sounds
+	 *  before there is a player to hear them; vanilla only checks for that with particles. */
+	@Inject(method = "playSound", at = @At("HEAD"), cancellable = true)
+	private void retroapi$nobodyListens(String sound, double x, double y, double z, float volume, float pitch, CallbackInfo ci) {
+		if (client.camera == null) {
+			ci.cancel();
+		}
+	}
+
 	/** Vanilla's own arithmetic for a break sound, on whichever block should be heard. */
 	@Unique
 	private void retroapi$playBreakSound(Block block, int x, int y, int z) {

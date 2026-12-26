@@ -16,6 +16,7 @@ import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
+import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
@@ -60,7 +61,8 @@ public final class WarmServer implements RetroServerModInitializer {
 
 	private record Candidate(BlockEntity be, long key, double dist, long items, Sent sent) {}
 
-	private static final Map<ServerPlayerEntity, PlayerState> PLAYERS = new WeakHashMap<>();
+	/** By connection: the client says hello once per world, and a respawn there makes a new player object. */
+	private static final Map<ServerPlayNetworkHandler, PlayerState> PLAYERS = new WeakHashMap<>();
 
 	/** Totals since start, for tests. */
 	public static long totalBytes, totalEntries;
@@ -75,7 +77,7 @@ public final class WarmServer implements RetroServerModInitializer {
 			if (version < 1) return;
 			PlayerState s = new PlayerState();
 			s.keepTicks = Math.max(5, Math.min(300, keep)) * 20;
-			PLAYERS.put(context.player(), s);
+			PLAYERS.put(context.player().networkHandler, s);
 			if (WarmConfig.log()) RetroWarm.LOGGER.info("[RWARM] " + context.player().name + " hello, keep " + keep + " s");
 		});
 		ServerTick.EVENT.register(WarmServer::tick);
@@ -88,7 +90,7 @@ public final class WarmServer implements RetroServerModInitializer {
 		int interval = Math.max(1, WarmConfig.val(WarmConfig.SERVER.interval, 5));
 		for (PlayerEntity pe : new ArrayList<>(world.players)) {
 			if (!(pe instanceof ServerPlayerEntity p)) continue;
-			PlayerState s = PLAYERS.get(p);
+			PlayerState s = PLAYERS.get(p.networkHandler);
 			if (s == null || Math.floorMod(now + p.id, interval) != 0) continue;
 			if (!ServerPlayNetworking.isPlayReady(p, WarmChannels.WARM)) continue;
 			try {
@@ -157,7 +159,9 @@ public final class WarmServer implements RetroServerModInitializer {
 			for (Candidate c : candidates) {
 				if (allowance <= 0 && count > 0) break;
 				byte[] bytes = WarmWire.toBytes(WarmWire.encode(c.be));
-				int full = Arrays.hashCode(bytes);
+				// The screen id counts too: it can be learned, or found ambiguous, after the contents went out.
+				String gui = WarmGuis.get(c.be);
+				int full = 31 * Arrays.hashCode(bytes) + gui.hashCode();
 				Sent sent = c.sent;
 				if (sent == null) {
 					sent = new Sent();
@@ -171,7 +175,6 @@ public final class WarmServer implements RetroServerModInitializer {
 				sent.full = full;
 				sent.checkTick = now;
 				if (bytes.length > maxEntry) continue;
-				String gui = WarmGuis.get(c.be);
 				out.writeByte(WarmChannels.OP_PUT);
 				out.writeInt(c.be.x);
 				out.writeShort(c.be.y);

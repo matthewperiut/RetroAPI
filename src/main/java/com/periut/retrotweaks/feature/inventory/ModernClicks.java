@@ -80,7 +80,7 @@ public final class ModernClicks {
 				if (source == clickedSlot) continue;
 
 				ItemStack stack = source.getStack();
-				if (stack == null || !stack.isItemEqual(cursor) || !accepts(source, cursor)) continue;
+				if (stack == null || !SlotHelper.isSameItem(stack, cursor) || !accepts(source, cursor)) continue;
 				if (pass == 0 && stack.count >= max) continue;
 
 				if (stack.count + cursor.count <= max) {
@@ -140,6 +140,8 @@ public final class ModernClicks {
 		ItemStack cursorStack = mc.player.inventory.getCursorStack();
 		ItemStack slotItem = slot.getStack();
 		if (slotItem == null) return;
+		// Other component data: a click would swap the two stacks, not merge them.
+		if (cursorStack != null && !SlotHelper.isSameItem(slotItem, cursorStack)) return;
 		if (cursorStack == null) {
 			click(mc, handler, slot, false);
 		} else if (cursorStack.count < template.getMaxCount()) {
@@ -165,15 +167,14 @@ public final class ModernClicks {
 				click(mc, handler, park, false);
 				if (mc.player.inventory.getCursorStack() != null) click(mc, handler, slot, false);
 				click(mc, handler, park, false);
-			} else {
+			} else if (accepts(slot, cursorStack)) {
+				// The click fills the slot; swap the full stack with the remainder. Not on a slot that refuses
+				// items (a crafting result): the remainder written into it would be lost.
 				click(mc, handler, slot, false);
 
 				slotItem = slot.getStack();
-				cursorStack = mc.player.inventory.getCursorStack();
-				amountInSlot = slotItem.count;
-
-				slot.setStack(new ItemStack(template.itemId, cursorStack.count, template.getDamage()));
-				mc.player.inventory.setCursorStack(new ItemStack(template.itemId, amountInSlot, template.getDamage()));
+				slot.setStack(mc.player.inventory.getCursorStack());
+				mc.player.inventory.setCursorStack(slotItem);
 			}
 		}
 	}

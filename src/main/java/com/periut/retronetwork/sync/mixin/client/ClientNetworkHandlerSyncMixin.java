@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.periut.retronetwork.sync.SyncConfig;
+import com.periut.retronetwork.sync.client.ClickPredictions;
 import com.periut.retronetwork.sync.debug.SyncBench;
 
 import net.minecraft.client.Minecraft;
@@ -58,17 +59,20 @@ public abstract class ClientNetworkHandlerSyncMixin {
 	}
 
 	@Inject(method = "onScreenHandlerAcknowledgement", at = @At("HEAD"))
-	private void retronetwork$countAck(ScreenHandlerAcknowledgementPacket packet, CallbackInfo ci) {
+	private void retronetwork$clickAnswered(ScreenHandlerAcknowledgementPacket packet, CallbackInfo ci) {
+		ClickPredictions.answered(packet.syncId, packet.actionType);
 		if (SyncBench.ACTIVE) SyncBench.onAck(packet.syncId, packet.actionType, packet.accepted);
 	}
 
 	@Inject(method = "onInventory", at = @At("HEAD"))
-	private void retronetwork$countResend(InventoryS2CPacket packet, CallbackInfo ci) {
+	private void retronetwork$windowSent(InventoryS2CPacket packet, CallbackInfo ci) {
+		ClickPredictions.windowSent();
 		if (SyncBench.ACTIVE) SyncBench.onWindowContents(packet.syncId);
 	}
 
-	@Inject(method = "onScreenHandlerSlotUpdate", at = @At("HEAD"))
-	private void retronetwork$countSlot(ScreenHandlerSlotUpdateS2CPacket packet, CallbackInfo ci) {
+	@Inject(method = "onScreenHandlerSlotUpdate", at = @At("HEAD"), cancellable = true)
+	private void retronetwork$skipOutdatedSlot(ScreenHandlerSlotUpdateS2CPacket packet, CallbackInfo ci) {
 		if (SyncBench.ACTIVE) SyncBench.onSlotFix(packet.syncId, packet.slot);
+		if (ClickPredictions.outdated(this.minecraft.player.currentScreenHandler.syncId, packet.syncId, packet.slot)) ci.cancel();
 	}
 }

@@ -45,9 +45,6 @@ public final class ChunkLoadAhead {
 	 *                never unloads (singleplayer's) passes a no-op
 	 */
 	public void tick(World world, ChunkSource cache, ChunkPregen pregen, int budgetMillis, BiConsumer<Integer, Integer> release) {
-		if (world.players.isEmpty()) {
-			return;
-		}
 		int radius = Math.max(9, viewChunks) + MARGIN;
 		long deadline = System.nanoTime() + budgetMillis * 1_000_000L;
 		do {
@@ -59,6 +56,7 @@ public final class ChunkLoadAhead {
 			this.mine.add(next);
 		} while (System.nanoTime() < deadline);
 
+		// Also with no player here: nobody else hands back what the last one to leave had loaded ahead.
 		if (++this.ticks % 100 == 0) {
 			for (Iterator<Long> it = this.mine.iterator(); it.hasNext(); ) {
 				long key = it.next();

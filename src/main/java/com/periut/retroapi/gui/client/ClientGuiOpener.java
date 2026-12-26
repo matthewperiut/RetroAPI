@@ -16,9 +16,13 @@ public class ClientGuiOpener implements GuiOpener {
 
 	@Override
 	public void open(PlayerEntity player, NamespacedIdentifier id, Inventory inventory, ScreenHandler container) {
+		Minecraft minecraft = (Minecraft) FabricLoader.getInstance().getGameInstance();
+		// Fake players (machines acting as a player) have no screen: this one is the real player's.
+		if (player != minecraft.player) {
+			return;
+		}
 		RetroGuiHandler handler = RetroGuiRegistry.get(id.toString());
 		if (handler != null) {
-			Minecraft minecraft = (Minecraft) FabricLoader.getInstance().getGameInstance();
 			minecraft.setScreen(handler.screenFactory().create(player, inventory));
 		}
 	}

@@ -1,6 +1,7 @@
 package com.periut.retroapi.client.sound;
 
 import com.periut.retroapi.mixin.client.sound.SoundManagerAccessor;
+import com.periut.retroapi.sound.api.RetroSoundCategory;
 import com.periut.retroapi.sound.hook.SoundBackend;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.sound.Sound;
@@ -10,10 +11,12 @@ import paulscode.sound.SoundSystem;
 /**
  * {@link SoundBackend} over the vanilla {@code SoundManager}'s paulscode {@code SoundSystem}. Start mirrors
  * vanilla {@code playSound(String,float,float,float,float,float)} (linear attenuation, range 16, or 16 x
- * volume above 1) but with our own source names so the source can be looped, moved and stopped later.
+ * volume above 1; none for {@link RetroSoundCategory#NO_FALLOFF}) but with our own source names so the source
+ * can be looped, moved and stopped later.
  */
 public final class VanillaSoundBackend implements SoundBackend {
 	private static final float BASE_RANGE = 16.0F;
+	private static final int ATTENUATION_NONE = 0;
 	private static final int ATTENUATION_LINEAR = 2;
 
 	private final SoundManager manager;
@@ -47,7 +50,7 @@ public final class VanillaSoundBackend implements SoundBackend {
 			return false;
 		}
 		system.newSource(volume > 1.0F, name, sound.soundFile, sound.id, loop, (float) x, (float) y, (float) z,
-			ATTENUATION_LINEAR, range(volume));
+			RetroSoundCategory.NO_FALLOFF.contains(soundId) ? ATTENUATION_NONE : ATTENUATION_LINEAR, range(volume));
 		system.setPitch(name, pitch);
 		system.setVolume(name, Math.min(volume, 1.0F) * masterVolume());
 		system.play(name);

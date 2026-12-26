@@ -65,6 +65,12 @@ public final class RetroMining {
 		ItemStack held = player.inventory.getSelectedItem();
 		Item heldItem = held != null ? held.getItem() : null;
 
+		// An item with no declared kind may still be a tool: a mod's own class overriding isSuitableFor, which
+		// the game asks for exactly these materials. Leave the answer to it.
+		if (heldItem != null && RetroTool.kindsOf(heldItem).isEmpty() && !block.material.isHandHarvestable()) {
+			return null;
+		}
+
 		// Tool KIND: if the block declares mineable kinds, the held tool must be one of them.
 		if (!requiredKinds.isEmpty() && Collections.disjoint(RetroTool.kindsOf(heldItem), requiredKinds)) {
 			return Boolean.FALSE;

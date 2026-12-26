@@ -421,7 +421,8 @@ log the sizes), `-Dretronetwork.chunk.simulateNoAck=true` (client: behave like a
   (about 30 KB) sit in front of a block change on the server side.
 - **Prediction** (done, see `retronetwork-prediction.md`: the server now sends the ack only once the player's world-packet queue is empty): block changes (52/53) are world packets and wait in
   `Connection.delayedSendQueue`, behind any chunk columns queued earlier; OSL custom payloads such as the
-  prediction ack go to the normal queue, and the writer takes one from each queue per loop. So an ack can
+  prediction ack go to the normal queue (all but `RetroAPINetworking.BEHIND_BLOCKS`: light, block states, block data,
+  block entities), and the writer takes one from each queue per loop. So an ack can
   overtake the block change it vouches for whenever columns are queued. Vanilla has the same race (up to 4
   columns during loading, map updates); the sender makes the world queue busier while streaming (up to
   `maxQueued`). Fix on the prediction side: set `worldPacket = true` on the ack's custom payload packet so it

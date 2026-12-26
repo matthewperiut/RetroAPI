@@ -33,6 +33,11 @@ public class ServerGuiOpener implements GuiOpener {
 			buffer.writeVarInt(syncId);
 		});
 
+		// The client swaps screens without a close packet (a second click before the first screen arrived, a button
+		// that opens another screen), so nothing else would tell the old one: it may count its viewers.
+		if (player.currentScreenHandler != player.playerScreenHandler) {
+			player.currentScreenHandler.onClosed(player);
+		}
 		player.currentScreenHandler = container;
 		container.syncId = syncId;
 		container.addListener((ScreenHandlerListener) serverPlayer);

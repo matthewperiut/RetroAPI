@@ -38,7 +38,7 @@ public abstract class BlockParticleMixin extends Particle {
 		constant = @Constant(floatValue = 16.0F)
 	)
 	private float retroapi$fixColumnCount(float original) {
-		return AtlasExpander.terrainAtlasSize / 16.0F;
+		return AtlasExpander.terrainDivisor() / 16.0F;
 	}
 
 	@ModifyConstant(
@@ -46,6 +46,6 @@ public abstract class BlockParticleMixin extends Particle {
 		constant = @Constant(floatValue = 0.015609375F)
 	)
 	private float retroapi$fixSubSpriteSize(float original) {
-		return 0.015609375F * 256.0F / AtlasExpander.terrainAtlasSize;
+		return 0.015609375F * 256.0F / AtlasExpander.terrainDivisor();
 	}
 }

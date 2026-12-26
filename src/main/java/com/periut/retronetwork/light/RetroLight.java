@@ -1,6 +1,7 @@
 package com.periut.retronetwork.light;
 
 import com.periut.retroapi.entrypoint.RetroModInitializer;
+import com.periut.retroapi.network.RetroAPINetworking;
 
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.networking.api.ChannelIdentifiers;
@@ -29,6 +30,8 @@ public final class RetroLight implements RetroModInitializer {
 	@Override
 	public void initRetro() {
 		ChannelRegistry.register(LIGHT, true, false);
+		// Arriving before the chunk or block change it follows, it would be overwritten with older light for good.
+		RetroAPINetworking.BEHIND_BLOCKS.add(LIGHT);
 	}
 
 	/** Copies one section of a 16x128x16 nibble array out of ({@code toPacket}) or into a 2048-byte block. */

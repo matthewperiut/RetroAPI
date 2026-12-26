@@ -29,21 +29,19 @@ public final class PredictServer implements RetroServerModInitializer {
 
 	/** A break the server has not settled yet is answered after at most this many ticks. */
 	private static final int BREAK_TIMEOUT = 40;
-	/** How long a successful tryBreakBlock is remembered, in ticks. */
-	private static final int BROKEN_MEMORY = 60;
 
 	private static final Map<ServerPlayerEntity, PlayerState> STATES = new IdentityHashMap<>();
+	/** The server's tick at the last {@link #flush}, which also runs between ticks. */
 	private static int tick;
 
 	private static final class Pending {
-		int type, seq, x, y, z, brokenId, entityId, age;
+		int type, seq, x, y, z, brokenId, entityId;
+		final int born = tick;
 		boolean ready;
 	}
 
 	private static final class PlayerState {
 		final List<Pending> pending = new ArrayList<>();
-		/** Packed position -> tick of a successful break by this player. */
-		final Map<Long, Integer> broken = new java.util.HashMap<>();
 	}
 
 	@Override
@@ -105,15 +103,6 @@ public final class PredictServer implements RetroServerModInitializer {
 		return STATES.computeIfAbsent(player, k -> new PlayerState());
 	}
 
-	private static long pack(int x, int y, int z) {
-		return ((long) x & 0x3FFFFFFL) << 38 | ((long) z & 0x3FFFFFFL) << 12 | (y & 0xFFFL);
-	}
-
-	/** From ServerPlayerInteractionManager.tryBreakBlock, when it returned true. */
-	public static void onBroken(ServerPlayerEntity player, int x, int y, int z) {
-		state(player).broken.put(pack(x, y, z), tick);
-	}
-
 	/** Runs the server's own drop and returns the item entity it spawned, or -1. */
 	private static int drop(ServerPlayerEntity player, float vx, float vy, float vz) {
 		if (player.inventory.getSelectedItem() == null || player.health <= 0) return -1;
@@ -141,8 +130,8 @@ public final class PredictServer implements RetroServerModInitializer {
 	}
 
 	/** End of PlayerManager.updateAllChunks: answer every settled action. */
-	public static void flush() {
-		tick++;
+	public static void flush(int serverTick) {
+		tick = serverTick;
 		if (STATES.isEmpty()) return;
 		Iterator<Map.Entry<ServerPlayerEntity, PlayerState>> players = STATES.entrySet().iterator();
 		while (players.hasNext()) {
@@ -153,35 +142,34 @@ public final class PredictServer implements RetroServerModInitializer {
 				players.remove();
 				continue;
 			}
-			s.broken.values().removeIf(t -> tick - t > BROKEN_MEMORY);
 			Iterator<Pending> it = s.pending.iterator();
 			while (it.hasNext()) {
 				Pending p = it.next();
-				boolean broken = false;
+				boolean waiting = tick - p.born < BREAK_TIMEOUT;
 				if (p.type == PredictChannels.BREAK) {
-					broken = s.broken.containsKey(pack(p.x, p.y, p.z))
-						|| player.world.getBlockId(p.x, p.y, p.z) != p.brokenId;
-					if (!broken && p.age++ < BREAK_TIMEOUT && stillMining(player, p)) {
+					if (waiting && player.world.getBlockId(p.x, p.y, p.z) == p.brokenId && stillMining(player, p)) {
 						continue;
 					}
 				} else if (!p.ready) {
 					continue;
 				} else if (p.type == PredictChannels.USE
 					&& ((ServerPlayerInteractionManagerAccessor) player.interactionManager).retronetwork$isMining()
-					&& p.age++ < BREAK_TIMEOUT) {
+					&& waiting) {
 					// A mod action that rides on a dig (a RedPower part coming off) happens when the deferred dig
 					// finishes, not when its packet arrives: answer after that.
 					continue;
 				}
 				// Block changes (and chunk columns) wait in the world-packet queue; the ack is a custom payload
 				// on the normal queue and would overtake them. Answer once everything before it is out.
-				if (player.networkHandler.getBlockDataSendQueueSize() > 0 && p.age++ < BREAK_TIMEOUT) {
+				if (player.networkHandler.getBlockDataSendQueueSize() > 0 && waiting) {
 					continue;
 				}
 				it.remove();
-				send(player, p, broken);
+				// The answer is what stands there now: sand may have dropped into the hole while this waited, and the
+				// client would take a "broken" for a stale resend and hide it.
+				send(player, p, p.type == PredictChannels.BREAK && player.world.getBlockId(p.x, p.y, p.z) != p.brokenId);
 			}
-			if (s.pending.isEmpty() && s.broken.isEmpty()) {
+			if (s.pending.isEmpty()) {
 				players.remove();
 			}
 		}
@@ -206,7 +194,7 @@ public final class PredictServer implements RetroServerModInitializer {
 			}
 		});
 		RetroPredict.log("ack " + player.name + " type=" + p.type + " seq=" + p.seq
-			+ (p.type == PredictChannels.BREAK ? " broken=" + broken + " waited=" + p.age : "")
+			+ (p.type == PredictChannels.BREAK ? " broken=" + broken + " waited=" + (tick - p.born) : "")
 			+ (p.type == PredictChannels.DROP ? " entity=" + p.entityId : ""));
 	}
 }

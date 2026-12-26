@@ -1,5 +1,7 @@
 package com.periut.retrotweaks.feature.inventory;
 
+import com.periut.retroapi.gamemode.screen.CreativeScreenHandler;
+import com.periut.retroapi.gui.RetroSortableContainer;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.config.Enums;
 import com.periut.retrotweaks.mixin.client.MinecraftAccessor;
@@ -60,27 +62,27 @@ public final class WheelTweak {
 		if (notches == 0) notches = Integer.signum(wheelDegrees);
 		if (notches == 0) return false;
 
-		List<Slot> slots = handler.slots;
+		List<Slot> others = findOtherSlots(mc, handler, hoveredSlot);
 
 		boolean pushItems = notches < 0;
 		Enums.WheelDirection direction = Config.INVENTORY.scroll.transferScrollDirection;
-		if (direction.isPositionAware() && otherInventoryIsAbove(mc, hoveredSlot, slots)) pushItems = !pushItems;
+		if (direction.isPositionAware() && otherInventoryIsAbove(hoveredSlot, others)) pushItems = !pushItems;
 		if (direction.isInverted()) pushItems = !pushItems;
 
 		int itemsToMove = Math.abs(notches);
 		if (pushItems) {
-			push(mc, handler, slots, hoveredSlot, hoveredStack, itemsToMove);
+			push(mc, handler, others, hoveredSlot, hoveredStack, itemsToMove);
 		} else {
-			pull(mc, handler, slots, hoveredSlot, hoveredStack, itemsToMove);
+			pull(mc, handler, others, hoveredSlot, hoveredStack, itemsToMove);
 		}
 		return true;
 	}
 
 	/** Send items out of the hovered slot and into the other inventory. */
-	private static void push(Minecraft mc, ScreenHandler handler, List<Slot> slots, Slot hoveredSlot, ItemStack hoveredStack, int itemsToMove) {
+	private static void push(Minecraft mc, ScreenHandler handler, List<Slot> others, Slot hoveredSlot, ItemStack hoveredStack, int itemsToMove) {
 		itemsToMove = Math.min(itemsToMove, hoveredStack.count);
 
-		List<Slot> targets = findPushSlots(mc, slots, hoveredSlot, hoveredStack);
+		List<Slot> targets = findPushSlots(others, hoveredStack);
 		if (targets.isEmpty()) return;
 
 		// Right-click picks up half the stack, which leaves a furnace input mid-smelt alone; left-click
@@ -103,11 +105,11 @@ public final class WheelTweak {
 	}
 
 	/** Draw items into the hovered slot from the other inventory. */
-	private static void pull(Minecraft mc, ScreenHandler handler, List<Slot> slots, Slot hoveredSlot, ItemStack hoveredStack, int itemsToMove) {
+	private static void pull(Minecraft mc, ScreenHandler handler, List<Slot> others, Slot hoveredSlot, ItemStack hoveredStack, int itemsToMove) {
 		itemsToMove = Math.min(itemsToMove, maxCount(hoveredSlot, hoveredStack) - hoveredStack.count);
 
 		while (itemsToMove > 0) {
-			Slot source = findPullSlot(mc, slots, hoveredSlot, hoveredStack);
+			Slot source = findPullSlot(others, hoveredStack);
 			if (source == null) return;
 
 			ItemStack sourceStack = source.getStack();
@@ -131,25 +133,52 @@ public final class WheelTweak {
 	}
 
 	/**
+	 * The slots of the other inventory, in screen order.
+	 *
+	 * <p>That inventory is the player's whenever the hovered slot is not, which is what makes a scroll
+	 * over a chest slot walk items down into the player's inventory. In the player's own screen both
+	 * sides are the player, so "the other inventory" resolves to a worn backpack or the 2x2 crafting grid.
+	 *
+	 * <p>A container that names its storage slots trades only with those: an Energy Condenser's first
+	 * slot is its target, and whatever lands there decides what everything else is turned into. Slots a
+	 * mod appended to someone else's container (in no priority group: Simple Backpack's) only count when
+	 * there is nothing else, or they would come before the open chest.
+	 */
+	private static List<Slot> findOtherSlots(Minecraft mc, ScreenHandler handler, Slot hoveredSlot) {
+		boolean wantPlayerInventory = !isPlayerInventory(mc, hoveredSlot);
+
+		List<Slot> slots = handler.slots;
+		if (!wantPlayerInventory && handler instanceof RetroSortableContainer storage && storage.getSortableRowLength() > 0) {
+			slots = slots.subList(storage.getSortableSlotStart(), storage.getSortableSlotEnd());
+		}
+
+		List<SlotPriority.Group> groups = SlotPriority.getGroups(handler);
+		List<Slot> own = new ArrayList<>();
+		List<Slot> appended = new ArrayList<>();
+		for (Slot slot : slots) {
+			// The creative bin takes anything and keeps nothing.
+			if (slot instanceof CraftingResultSlot || CreativeScreenHandler.isCreativeSlot(slot)) continue;
+			if (isPlayerInventory(mc, slot) != wantPlayerInventory) continue;
+			(SlotPriority.groupOf(groups, slot) != null ? own : appended).add(slot);
+		}
+		return own.isEmpty() ? appended : own;
+	}
+
+	/**
 	 * Slots in the other inventory that can take this stack: partly filled ones first, in screen
 	 * order, then empty ones, matching MouseTweaks' preference for topping stacks up over spreading.
 	 */
-	private static List<Slot> findPushSlots(Minecraft mc, List<Slot> slots, Slot hoveredSlot, ItemStack hoveredStack) {
-		boolean wantPlayerInventory = isOtherInventoryThePlayers(mc, hoveredSlot);
-
+	private static List<Slot> findPushSlots(List<Slot> others, ItemStack hoveredStack) {
 		List<Slot> partial = new ArrayList<>();
 		List<Slot> empty = new ArrayList<>();
 
-		for (Slot slot : slots) {
-			if (slot == hoveredSlot || slot instanceof CraftingResultSlot) continue;
-			if (isPlayerInventory(mc, slot) != wantPlayerInventory) continue;
-
+		for (Slot slot : others) {
 			if (!slot.canInsert(hoveredStack)) continue;
 
 			ItemStack stack = slot.getStack();
 			if (stack == null) {
 				empty.add(slot);
-			} else if (stack.isItemEqual(hoveredStack) && stack.count < maxCount(slot, stack)) {
+			} else if (SlotHelper.isSameItem(stack, hoveredStack) && stack.count < maxCount(slot, stack)) {
 				partial.add(slot);
 			}
 		}
@@ -159,17 +188,14 @@ public final class WheelTweak {
 	}
 
 	/** The slot in the other inventory to take items from, in the configured search order. */
-	private static Slot findPullSlot(Minecraft mc, List<Slot> slots, Slot hoveredSlot, ItemStack hoveredStack) {
-		boolean wantPlayerInventory = isOtherInventoryThePlayers(mc, hoveredSlot);
+	private static Slot findPullSlot(List<Slot> others, ItemStack hoveredStack) {
 		boolean firstToLast = Config.INVENTORY.scroll.transferScrollSearchOrder == Enums.WheelSearchOrder.FIRST_TO_LAST;
 
-		for (int i = 0; i < slots.size(); i++) {
-			Slot slot = slots.get(firstToLast ? i : slots.size() - 1 - i);
-			if (slot == hoveredSlot || slot instanceof CraftingResultSlot) continue;
-			if (isPlayerInventory(mc, slot) != wantPlayerInventory) continue;
-
+		for (int i = 0; i < others.size(); i++) {
+			Slot slot = others.get(firstToLast ? i : others.size() - 1 - i);
 			ItemStack stack = slot.getStack();
-			if (stack != null && stack.isItemEqual(hoveredStack)) return slot;
+			// Only a slot that takes its own item back: what is not moved returns to it (see handleScroll).
+			if (stack != null && SlotHelper.isSameItem(stack, hoveredStack) && slot.canInsert(stack)) return slot;
 		}
 
 		return null;
@@ -179,27 +205,16 @@ public final class WheelTweak {
 	 * Whether the other inventory is drawn above the hovered slot, decided by which side holds more of
 	 * its slots. Only the position aware scroll directions ask.
 	 */
-	private static boolean otherInventoryIsAbove(Minecraft mc, Slot hoveredSlot, List<Slot> slots) {
-		boolean wantPlayerInventory = isOtherInventoryThePlayers(mc, hoveredSlot);
+	private static boolean otherInventoryIsAbove(Slot hoveredSlot, List<Slot> others) {
 		int above = 0;
 		int below = 0;
 
-		for (Slot slot : slots) {
-			if (isPlayerInventory(mc, slot) != wantPlayerInventory) continue;
+		for (Slot slot : others) {
 			if (slot.y < hoveredSlot.y) above++;
 			else below++;
 		}
 
 		return above > below;
-	}
-
-	/**
-	 * The screen's other inventory is the player's whenever the hovered slot is not, which is what makes
-	 * a scroll over a chest slot walk items down into the player's inventory. In the player's own screen
-	 * both sides are the player, so "the other inventory" resolves to the 2x2 crafting grid.
-	 */
-	private static boolean isOtherInventoryThePlayers(Minecraft mc, Slot hoveredSlot) {
-		return !isPlayerInventory(mc, hoveredSlot);
 	}
 
 	private static boolean isPlayerInventory(Minecraft mc, Slot slot) {

@@ -1,8 +1,12 @@
 package com.periut.retroapi.register.blockentity;
 
+import com.periut.retroapi.mixin.register.BlockEntityIdsAccessor;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtString;
+import net.minecraft.world.World;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -41,12 +45,15 @@ public final class BlockEntitySyncCodec {
 
 	/** Applies bytes from {@link #encode} to a block entity on the receiving side. */
 	public static void decode(BlockEntity blockEntity, byte[] data) {
-		if (!(blockEntity instanceof RetroSyncedBlockEntity) || data == null) {
+		if (data == null) {
 			return;
 		}
 		try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
 			NbtCompound nbt = NbtIo.read(in);
-			RetroSyncedBlockEntity synced = (RetroSyncedBlockEntity) blockEntity;
+			blockEntity = sentKind(blockEntity, nbt);
+			if (!(blockEntity instanceof RetroSyncedBlockEntity synced)) {
+				return;
+			}
 			synced.readSyncNbt(nbt);
 			synced.onSynced();
 			java.util.function.BiConsumer<BlockEntity, NbtCompound> hook = BlockEntitySyncHooks.decoded;
@@ -56,5 +63,28 @@ public final class BlockEntitySyncCodec {
 		} catch (IOException e) {
 			// see encode()
 		}
+	}
+
+	/**
+	 * The block entity to read {@code nbt} into. A block that changes only its meta keeps its block entity on the
+	 * client, but the kind can depend on the meta (a RedPower frame picked up or dropped, a wire laid into covers, an
+	 * upgraded iron chest). The NBT names the kind the server has: with another one here, the block makes a new one.
+	 */
+	private static BlockEntity sentKind(BlockEntity blockEntity, NbtCompound nbt) {
+		Class<?> kind = null;
+		for (NbtElement tag : nbt.values()) {
+			// Not getString: a mod may send a number of its own as "id" (IC2 crops), and that would not cast.
+			if (tag instanceof NbtString id && "id".equals(tag.getKey())) {
+				kind = BlockEntityIdsAccessor.retroapi$getIdToClass().get(id.value);
+			}
+		}
+		if (kind == null || kind == blockEntity.getClass() || blockEntity.world == null) {
+			return blockEntity;
+		}
+		World world = blockEntity.world;
+		int x = blockEntity.x, y = blockEntity.y, z = blockEntity.z;
+		world.removeBlockEntity(x, y, z);
+		BlockEntity made = world.getBlockEntity(x, y, z);
+		return made instanceof RetroSyncedBlockEntity ? made : blockEntity;
 	}
 }

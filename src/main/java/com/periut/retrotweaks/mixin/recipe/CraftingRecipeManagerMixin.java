@@ -1,5 +1,7 @@
 package com.periut.retrotweaks.mixin.recipe;
 
+import com.periut.retroapi.component.RetroComponentHolder;
+import com.periut.retroapi.energy.EnergyItem;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.recipe.RecipeTweaks;
 
@@ -10,6 +12,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.CraftingRecipeManager;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -30,6 +33,9 @@ public class CraftingRecipeManagerMixin {
 	 * <p>Runs before the recipe list is consulted because it is not a recipe: it matches any pair of
 	 * damaged items of one type. From UniTweaks by way of AnnoyanceFix.
 	 *
+	 * <p>The pair must be alone in the grid, as in 1.2.5: real recipes also take two or more of a
+	 * damageable item (four batteries, two diamond picks), and those must reach the recipe list.
+	 *
 	 * <p>Armor and weapons/tools have separate config switches; {@code ArmorItem} means armor,
 	 * anything else damageable a weapon or tool.
 	 */
@@ -41,16 +47,20 @@ public class CraftingRecipeManagerMixin {
 		ItemStack second = null;
 		for (int slot = 0; slot < inventory.size(); slot++) {
 			ItemStack stack = inventory.getStack(slot);
-			if (stack == null || !stack.getItem().isDamageable()) continue;
-			if (first != null && first.getItem() == stack.getItem()) {
+			if (stack == null) continue;
+			if (first == null) {
+				first = stack;
+			} else if (second == null) {
 				second = stack;
 			} else {
-				first = stack;
+				return; // a third item: some recipe's grid
 			}
 		}
-		if (first == null || second == null) return;
+		if (second == null || first.getItem() != second.getItem() || !first.getItem().isDamageable()) return;
 
 		Item item = first.getItem();
+		// The result is a new stack: charge, names and other data of the two would be gone.
+		if (item instanceof EnergyItem || retrotweaks$holdsData(first) || retrotweaks$holdsData(second)) return;
 		boolean armor = item instanceof ArmorItem;
 		if (!(armor ? Config.RECIPES.armorRepair : Config.RECIPES.toolRepair)) return;
 		int remainingA = item.getMaxDamage() - first.getDamage();
@@ -58,5 +68,10 @@ public class CraftingRecipeManagerMixin {
 		// The 10% bonus matches modern Minecraft's repair bonus.
 		int repaired = remainingA + remainingB + item.getMaxDamage() * 10 / 100;
 		cir.setReturnValue(new ItemStack(item, 1, Math.max(0, item.getMaxDamage() - repaired)));
+	}
+
+	@Unique
+	private static boolean retrotweaks$holdsData(ItemStack stack) {
+		return !((RetroComponentHolder) (Object) stack).retroapi$components().isEmpty();
 	}
 }

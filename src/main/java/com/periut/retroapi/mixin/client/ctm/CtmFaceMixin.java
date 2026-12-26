@@ -165,7 +165,7 @@ public class CtmFaceMixin {
 		Double[] ua = us.toArray(new Double[0]), va = vs.toArray(new Double[0]);
 
 		double minX = block.minX, minY = block.minY, minZ = block.minZ, maxX = block.maxX, maxY = block.maxY, maxZ = block.maxZ;
-		double atlas = AtlasExpander.terrainAtlasSize;
+		double atlas = AtlasExpander.terrainDivisor();
 		try {
 			for (int i = 0; i + 1 < ua.length; i++) {
 				double ta = ua[i], tb = ua[i + 1];

@@ -82,7 +82,8 @@ public final class BlockEntitySyncQueue {
 		Object screen;
 	}
 
-	private static final Map<ServerPlayerEntity, Viewer> VIEWERS = new WeakHashMap<>();
+	/** By identity (a respawned player is a new object with the old one's id); {@link #flush} drops who is gone. */
+	private static final Map<ServerPlayerEntity, Viewer> VIEWERS = new IdentityHashMap<>();
 
 	/** Server ticks seen by {@link #flush}. */
 	public static int tick;
@@ -175,6 +176,9 @@ public final class BlockEntitySyncQueue {
 		if (server.playerManager == null) {
 			return;
 		}
+		List<ServerPlayerEntity> online = server.playerManager.players;
+		// Weak keys would not do: a Viewer's screen leads back to its player.
+		VIEWERS.keySet().removeIf(p -> online.stream().noneMatch(o -> o == p));
 		Map<BlockEntity, List<ServerPlayerEntity>> watchers = new IdentityHashMap<>();
 		if (batch != null) {
 			for (BlockEntity be : batch) {
@@ -193,7 +197,7 @@ public final class BlockEntitySyncQueue {
 		boolean skip = Boolean.TRUE.equals(ModSyncConfig.SERVER.skipUnchanged);
 		boolean batching = Boolean.TRUE.equals(ModSyncConfig.SERVER.batch);
 		Map<BlockEntity, Enc> encoded = new IdentityHashMap<>();
-		for (ServerPlayerEntity p : new ArrayList<>(server.playerManager.players)) {
+		for (ServerPlayerEntity p : new ArrayList<>(online)) {
 			Viewer v = VIEWERS.get(p);
 			if (v == null) {
 				continue;

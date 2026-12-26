@@ -42,7 +42,10 @@ public final class PredictClient implements RetroClientModInitializer {
 			final ClientWorld world = world();
 			if (world == null) return;
 			switch (type) {
-				case PredictChannels.BREAK, PredictChannels.USE -> BlockPredictions.onAck(world, seq, broken);
+				case PredictChannels.BREAK, PredictChannels.USE -> {
+					BlockPredictions.onAck(world, seq, broken);
+					ScreenPredictions.onAck(seq);
+				}
 				case PredictChannels.DROP -> DropPredictions.onAck(world, seq, entityId);
 				case PredictChannels.INFO -> {
 					serverPvp = pvp;

@@ -1,6 +1,7 @@
 package com.periut.retronetwork.warm.client;
 
 import com.periut.retronetwork.predict.RetroPrediction;
+import com.periut.retronetwork.predict.client.BlockPredictions;
 import com.periut.retronetwork.predict.client.ScreenPredictions;
 import com.periut.retronetwork.warm.RetroWarm;
 import com.periut.retronetwork.warm.WarmConfig;
@@ -83,7 +84,10 @@ public final class WarmOpen {
 				DispenserBlockEntity d = new DispenserBlockEntity();
 				load(d, e);
 				if (ScreenPredictions.openPrepared(player, new DispenserScreen(player.inventory, d), "dispenser")) opened("dispenser");
-			} else if (!e.gui.isEmpty() && !player.isSneaking() && RetroPrediction.openScreen(player, e.gui)) {
+			} else if (!e.gui.isEmpty() && !player.isSneaking()
+					&& !BlockPredictions.pending(x, y, z) // else the click just changed this block: a wrench, not an open
+					&& RetroPrediction.openScreen(player, e.gui)) {
+				ScreenPredictions.askServer();
 				Screen screen = mc.currentScreen;
 				if (screen instanceof HandledScreen hs) {
 					Inventory inv = machineInventory(hs.handler, player);

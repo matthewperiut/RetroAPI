@@ -61,7 +61,7 @@ public final class PriorityShiftClick {
 				ItemStack mergeStack = potentialSlot.getStack();
 
 				if (potentialSlot.canInsert(stackToMove)
-					&& (mergeStack == null || (mergeStack.isItemEqual(stackToMove)
+					&& (mergeStack == null || (SlotHelper.isSameItem(mergeStack, stackToMove)
 						&& mergeStack.count < potentialSlot.getMaxItemCount()
 						&& mergeStack.count < mergeStack.getItem().getMaxCount()))) {
 

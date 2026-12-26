@@ -42,6 +42,7 @@ public class ItemEntitySpawnComponentMixin implements SpawnComponentCarrier {
 
 	@Inject(method = "write", at = @At("TAIL"))
 	private void retroapi$writeComponents(DataOutputStream out, CallbackInfo ci) {
+		if (com.periut.retroapi.network.RetroWire.writingVanilla()) return;
 		ComponentWire.write(out, this.retroapi$sourceStack);
 	}
 

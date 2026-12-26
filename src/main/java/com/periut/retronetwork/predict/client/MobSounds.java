@@ -81,6 +81,10 @@ public final class MobSounds {
 
 	/** Once per frame, after its packets: play the hurt sounds no death followed. */
 	public static void flush() {
+		if (PredictClient.world() == null) { // kicked: nobody is left to hear them, and playing one reads the camera
+			clear();
+			return;
+		}
 		if (PENDING.isEmpty()) {
 			if (PLAYED.size() > 64) PLAYED.values().removeIf(p -> PredictClient.tick - p.tick > WINDOW);
 			return;

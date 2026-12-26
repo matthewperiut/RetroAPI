@@ -28,6 +28,38 @@ public class AtlasExpander {
 	public static int terrainSpriteSize = 16;
 	public static int itemSpriteSize = 16;
 
+	private static volatile int modSheets;
+	/** The thread that draws from it: RetroDragon meshes chunks on others at the same time. */
+	private static volatile Thread sheetThread;
+
+	/**
+	 * Call while a mod's own 256x256 sheet is bound in place of the terrain or item atlas, and
+	 * {@link #popSheet} afterwards: the patched renderers then keep vanilla's math. Render thread only; nests.
+	 */
+	public static void pushSheet() {
+		sheetThread = Thread.currentThread();
+		modSheets++;
+	}
+
+	public static void popSheet() {
+		modSheets--;
+	}
+
+	/** Whether a mod's own sheet is bound ({@link #pushSheet}). */
+	public static boolean onSheet() {
+		return modSheets > 0 && Thread.currentThread() == sheetThread;
+	}
+
+	/** What the {@code 256} of vanilla's texture math becomes for the terrain atlas: its size in 16px units. */
+	public static int terrainDivisor() {
+		return onSheet() ? 256 : terrainAtlasSize * 16 / terrainSpriteSize;
+	}
+
+	/** {@link #terrainDivisor} of the item atlas. */
+	public static int itemDivisor() {
+		return onSheet() ? 256 : itemAtlasSize * 16 / itemSpriteSize;
+	}
+
 	/**
 	 * Sprites whose image could not be loaded, by identifier, so an empty or garbled atlas slot
 	 * is diagnosable instead of silent.

@@ -199,7 +199,10 @@ final class PredictBenchGhosts {
 		summary(60);
 	}
 
-	/** {@code clicks} right clicks 6 ticks apart; the action is marked on the last one (the shot). */
+	/**
+	 * {@code clicks} right clicks 21 ticks apart (a gun ignores a click under 20 ticks after a reload step); the action
+	 * is marked on the last one (the shot).
+	 */
 	private static void weapon(String label, String field, String ammoField, int clicks) {
 		then(5, m -> {
 			Item w = weaponItem(field);
@@ -211,7 +214,7 @@ final class PredictBenchGhosts {
 		});
 		for (int c = 1; c <= clicks; c++) {
 			boolean last = c == clicks;
-			then(last ? 30 : 6, m -> {
+			then(last ? 30 : 21, m -> {
 				Item w = weaponItem(field);
 				if (w == null || !select(m, w.id)) { if (last) skip(label + " not held"); return; }
 				m.player.yaw = 0.0F;

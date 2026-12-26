@@ -5,14 +5,17 @@ import com.periut.retroapi.energy.EnergyStorage;
 import com.periut.retroapi.energy.EnergyUnits;
 import com.periut.retroapi.energy.base.AccumulatingEnergyStorage;
 import com.periut.retroapi.energy.bridge.BridgeRegistry;
+import com.periut.retroapi.energy.bridge.IElectricItemBridge;
 import com.periut.retroapi.energy.bridge.IEEPowerNetBridge;
 import com.periut.retroapi.energy.bridge.IEnergySinkBridge;
 import com.periut.retroapi.energy.bridge.IPowerReceptorBridge;
 import com.periut.retroapi.energy.bridge.PowerProviderBridge;
 import com.periut.retroapi.util.RetroDirection;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 
 /**
- * Offline energy-bridge checks (no world): bc 2.5x, ic2 passthrough, round-down, unknown mod id.
+ * Offline energy-bridge checks (no world): bc 2.5x, ic2 passthrough, round-down, unknown mod id, stacked batteries.
  * Run from {@link EnergyTest#main}, so {@code ./gradlew energyTest} covers it.
  */
 public final class BridgeTest {
@@ -68,6 +71,7 @@ public final class BridgeTest {
 		throwsIae(() -> BridgeRegistry.storageOf(ee, null).insert(10, false), "unknown mod id throws");
 
 		directInterconnect();
+		stackedBatteries();
 
 		System.out.println("BridgeTest: all " + checks + " checks passed");
 	}
@@ -134,6 +138,31 @@ public final class BridgeTest {
 			throw new AssertionError("second emitter for one id must throw");
 		} catch (IllegalStateException expected) {
 		}
+	}
+
+	/** A 100 EU battery, 32 EU at a time. Keeps the charge itself: stacks have no components without the mixins. */
+	private static final class Battery extends Item implements IElectricItemBridge {
+		private long stored;
+
+		Battery() { super(4000); }
+		public String modId() { return "ic2"; }
+		public boolean canProvideEnergy() { return true; }
+		public int getMaxCharge() { return 100; }
+		public int getTier() { return 1; }
+		public int getTransferLimit() { return 32; }
+		public long getStoredEnergy(ItemStack stack) { return this.stored; }
+		public void setStoredEnergy(ItemStack stack, long amount) { this.stored = amount; }
+	}
+
+	/** One battery charges and drains; a stack of them shares one charge and must do neither, as in IC2. */
+	private static void stackedBatteries() {
+		Battery battery = new Battery();
+		ItemStack one = new ItemStack(battery, 1);
+		ItemStack two = new ItemStack(battery, 2);
+		eq(32, IElectricItemBridge.charge(one, 50, 1, false, false), "one battery takes its transfer limit");
+		eq(0, IElectricItemBridge.charge(two, 50, 1, false, false), "a stack of batteries takes nothing");
+		eq(0, IElectricItemBridge.discharge(two, 50, 1, false, false), "a stack of batteries gives nothing");
+		eq(32, IElectricItemBridge.discharge(one, 50, 1, false, false), "one battery gives it back");
 	}
 
 	private static void eq(long expected, long actual, String what) {

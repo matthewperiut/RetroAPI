@@ -4,7 +4,6 @@ import com.periut.retrotweaks.RetroTweaks;
 import com.periut.retrotweaks.config.Config;
 import com.periut.retrotweaks.feature.auth.profile.GameProfile;
 import com.periut.retrotweaks.feature.auth.profile.PlayerProfile;
-import com.periut.retrotweaks.feature.auth.profile.provider.MineToolsProfileProvider;
 import com.periut.retrotweaks.feature.auth.profile.provider.MojangProfileProvider;
 import com.periut.retrotweaks.feature.auth.profile.provider.ProfileProvider;
 import com.periut.retrotweaks.feature.auth.skin.data.PlayerEntitySkinData;
@@ -31,7 +30,7 @@ public class SkinService {
 
     private final Map<String, PlayerProfile> profiles = new ConcurrentHashMap<>();
     private final Map<String, Long> failedAt = new ConcurrentHashMap<>();
-    private final List<ProfileProvider> providers = List.of(new MineToolsProfileProvider(), new MojangProfileProvider());
+    private final List<ProfileProvider> providers = List.of(new MojangProfileProvider());   // Mojang's own servers only
 
     public static SkinService getInstance() {
         return INSTANCE;
@@ -66,9 +65,35 @@ public class SkinService {
         ((PlayerEntitySkinData) player).setTextureModel("default");
     }
 
+    /** Names whose lookup {@link #skinUrl} has started. */
+    private final java.util.Set<String> asked = ConcurrentHashMap.newKeySet();
+
+    /**
+     * The skin URL Mojang gave for this name (textures.minecraft.net), or null while it is not known;
+     * the first call for a name starts the lookup. For players with no entity nearby (the player list).
+     */
+    public String skinUrl(String name) {
+        if (name == null) return null;
+        PlayerProfile profile = profiles.get(name);
+        if (profile != null) return profile.skinUrl();
+        Long failed = failedAt.get(name);
+        boolean retry = failed != null && System.currentTimeMillis() - failed >= RETRY_AFTER_MS;
+        if (Config.MULTIPLAYER.fetchSkins && (asked.add(name) || retry)) {
+            if (retry) failedAt.remove(name); // or init(name) would not look again
+            Thread thread = new Thread(() -> init(name), "skin lookup");
+            thread.setDaemon(true);
+            thread.start();
+        }
+        return null;
+    }
+
     /** Fetches and applies this player's skin and cape, unless the option is off. */
     public void init(PlayerEntity player) {
-        if (!Config.MULTIPLAYER.fetchSkins) return;
+        // Beta's own skin and cape addresses (s3.amazonaws.com) are long dead and not Mojang's.
+        player.skinUrl = null;
+        player.capeUrl = player.playerCapeUrl = null;
+        // Vanilla allows a player without a name (a mod's stand-in); the maps here do not.
+        if (!Config.MULTIPLAYER.fetchSkins || player.name == null) return;
         if (updatePlayer(player)) return;
 
         initOffline(player);
@@ -106,8 +131,6 @@ public class SkinService {
                     continue;
                 }
 
-                // A provider can know the name and still come back without textures (MineTools does when
-                // its detail lookup fails); the next one may do better.
                 if (gameProfile == null || gameProfile.getSkinUrl() == null) continue;
 
                 try {

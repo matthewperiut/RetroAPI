@@ -106,7 +106,7 @@ public final class FillCommand {
                         destroy(world, x, y, z);
                     }
 
-                    if (world.setBlock(x, y, z, block.blockId(), block.meta())) {
+                    if (place(world, x, y, z, block)) {
                         filled++;
                     }
                 }
@@ -120,6 +120,14 @@ public final class FillCommand {
         final int total = filled;
         source.sendFeedback(Text.literal("Successfully filled " + total + " block" + (total == 1 ? "" : "s")));
         return filled;
+    }
+
+    /** Over the same modded block only the meta is written and the old block entity stays, so air goes first. */
+    static boolean place(final World world, final int x, final int y, final int z, final BlockArgumentType.BlockInput block) {
+        if (world.getBlockId(x, y, z) == block.blockId() && world.getBlockMeta(x, y, z) != block.meta()) {
+            world.setBlockWithoutNotifyingNeighbors(x, y, z, 0);
+        }
+        return world.setBlock(x, y, z, block.blockId(), block.meta());
     }
 
     /** What modern's {@code destroyBlock} does, spelled out: tell the block, then drop its items. */

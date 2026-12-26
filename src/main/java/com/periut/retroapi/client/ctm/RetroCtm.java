@@ -1,5 +1,6 @@
 package com.periut.retroapi.client.ctm;
 
+import com.periut.retroapi.client.texture.AtlasExpander;
 import com.periut.retroapi.register.block.RetroTexture;
 import com.periut.retroapi.registry.event.IdRemapCallback;
 import net.fabricmc.api.EnvType;
@@ -53,9 +54,12 @@ public final class RetroCtm {
 
 	private record Baked(CtmRule[][][] byBlock, CtmRule[][] byTile) {}
 
-	/** Whether connected textures are drawn (the "Connected Textures" option). */
+	/**
+	 * Whether connected textures are drawn (the "Connected Textures" option). Never while a mod's own sheet is bound:
+	 * the rules go by tile numbers of the terrain atlas, which are other pictures there.
+	 */
 	public static boolean isEnabled() {
-		return enabled;
+		return enabled && !AtlasExpander.onSheet();
 	}
 
 	/**
@@ -101,7 +105,7 @@ public final class RetroCtm {
 	 * side it stops short of keeps its border instead of joining whatever is next door.
 	 */
 	public static int sprite(BlockView view, Block block, int x, int y, int z, int face, int base, boolean thin, double plane, int reach) {
-		if (!enabled || view == null || block == null) return base;
+		if (!isEnabled() || view == null || block == null) return base;
 		Baked b = baked;
 		if (b == null) b = bake();
 		int id = block.id;
@@ -214,7 +218,7 @@ public final class RetroCtm {
 	 * around: for an icon drawn in parts, such as a door's two halves. {@code index} 0 is the bottom.
 	 */
 	public static int columnSprite(Block block, int meta, int face, int base, int height, int index) {
-		if (!enabled || block == null) return base;
+		if (!isEnabled() || block == null) return base;
 		return sprite(new ColumnView(block.id, meta, height), block, 0, ColumnView.BASE_Y + index, 0, face, base);
 	}
 

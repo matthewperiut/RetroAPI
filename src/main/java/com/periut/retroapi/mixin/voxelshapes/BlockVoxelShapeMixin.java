@@ -22,13 +22,20 @@ public class BlockVoxelShapeMixin {
     @Inject(method = "addIntersectingBoundingBox(Lnet/minecraft/world/World;IIILnet/minecraft/util/math/Box;Ljava/util/ArrayList;)V", at = @At("HEAD"), cancellable = true)
     private void retroapi$addVoxelShapesToCollision(World world, int x, int y, int z, Box box, ArrayList<Box> boxes, CallbackInfo ci) {
         if (this instanceof HasCollisionVoxelShape hasCollisionVoxelShape) {
-            VoxelShape collisionVoxelShape = hasCollisionVoxelShape.getCollisionVoxelShape(world, x, y, z);
-            if (collisionVoxelShape != null) boxes.addAll(collisionVoxelShape.getOffsetBoxes());
+            retroapi$addTouching(hasCollisionVoxelShape.getCollisionVoxelShape(world, x, y, z), box, boxes);
             ci.cancel();
         } else if (this instanceof HasVoxelShape hasVoxelShape) {
-            VoxelShape voxelShape = hasVoxelShape.getVoxelShape(world, x, y, z);
-            if (voxelShape != null) boxes.addAll(voxelShape.getOffsetBoxes());
+            retroapi$addTouching(hasVoxelShape.getVoxelShape(world, x, y, z), box, boxes);
             ci.cancel();
+        }
+    }
+
+    /** Only boxes that touch the query, as vanilla: callers take any box in the list for a collision. */
+    @Unique
+    private static void retroapi$addTouching(VoxelShape voxelShape, Box box, ArrayList<Box> boxes) {
+        if (voxelShape == null) return;
+        for (Box part : voxelShape.getOffsetBoxes()) {
+            if (box.intersects(part)) boxes.add(part);
         }
     }
 

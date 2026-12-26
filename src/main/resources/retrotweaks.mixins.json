@@ -105,6 +105,7 @@
 		"world.LightUpdateSkipMixin",
 		"world.NaturalSpawnerMixin",
 		"world.NewWorldMovementRulesMixin",
+		"world.PausedRedstoneMixin",
 		"world.RegionChunkStorageAccessor",
 		"world.WorldAutosaveMixin",
 		"world.saving.AlphaWorldStorageSaveMixin",

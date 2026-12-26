@@ -158,7 +158,8 @@ public final class RenderType {
 		return renderers.get(numericId);
 	}
 
+	/** True for the types this registry handed out; other numbers belong to whoever draws them. */
 	public static boolean isCustom(int numericId) {
-		return numericId >= 18;
+		return numericId >= 18 && numericId < nextId;
 	}
 }

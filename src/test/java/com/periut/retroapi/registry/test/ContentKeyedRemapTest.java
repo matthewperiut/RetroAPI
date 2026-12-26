@@ -5,7 +5,9 @@ import com.periut.retroapi.fluid.RetroFluid;
 import com.periut.retroapi.oredict.OreDictionary;
 import com.periut.retroapi.redstone.RedstoneConnect;
 import com.periut.retroapi.redstone.RedstoneConnectable;
+import com.periut.retroapi.network.RetroWire;
 import com.periut.retroapi.registry.IdRemap;
+import com.periut.retroapi.registry.TakenIdsTest;
 import com.periut.retroapi.registry.event.IdRemapCallback;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -26,6 +28,13 @@ public final class ContentKeyedRemapTest {
 		if (!ok) {
 			throw new AssertionError(name);
 		}
+	}
+
+	private static void vanillaReasons() {
+		check("one line", RetroWire.vanillaReason("Missing:\nmod_A 1\nmod_B 2").equals("Missing: mod_A 1, mod_B 2"));
+		String many = RetroWire.vanillaReason("Missing:" + "\nmod_SomethingLong 1.7.3".repeat(9));
+		check("the rest is counted", many.length() <= 100 && many.endsWith(" and 6 more"));
+		check("cut", RetroWire.vanillaReason("x".repeat(300)).length() == 100);
 	}
 
 	public static void main(String[] args) {
@@ -64,6 +73,8 @@ public final class ContentKeyedRemapTest {
 		check("ore names by new id", OreDictionary.getOreNames(new ItemStack(newId, 1, 0)).contains("blockGoo"));
 		check("ore names not by old id", OreDictionary.getOreNames(new ItemStack(oldId, 1, 0)).isEmpty());
 
+		TakenIdsTest.run();
+		vanillaReasons();
 		System.out.println("ContentKeyedRemapTest: PASS (" + checks + " checks)");
 	}
 }

@@ -1,5 +1,8 @@
 package com.periut.retroapi.registry;
 
+import com.periut.retroapi.registry.event.IdAssignCallback;
+import java.util.Collections;
+import java.util.function.IntPredicate;
 import com.periut.retroapi.dimension.DimensionRegistration;
 import com.periut.retroapi.dimension.RetroDimensionRegistry;
 import com.periut.retroapi.mixin.register.FireBlockAccessor;
@@ -17,6 +20,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.List;
@@ -29,8 +33,12 @@ public class IdAssigner {
 		IdMap idMap = new IdMap();
 		idMap.load(idMapFile);
 
+		StandInItem.clear();
+		IdAssignCallback.EVENT.invoker().beforeAssign(worldDir, idMap);
+
 		// Purge stale entries for blocks/items no longer registered
 		idMap.purgeStaleEntries(RetroRegistry.getBlocks(), RetroRegistry.getItems());
+		yieldTakenIds(idMap);
 
 		// Every id this pass moves is collected, then applied to everything still holding the OLD number
 		// (recipes, smelting, fuels, achievement icons, mod-cached stacks). Collect first, apply once:
@@ -43,6 +51,31 @@ public class IdAssigner {
 		idMap.save(idMapFile);
 
 		remap.apply();
+	}
+
+	/**
+	 * Takes numbers out of the map that content RetroAPI does not own holds by now (a mod with fixed ids, added after
+	 * the world was made): moving RetroAPI's content onto them would destroy it. RetroAPI's content is saved by name,
+	 * so it can have another number.
+	 */
+	static void yieldTakenIds(IdMap idMap) {
+		Set<Object> owned = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (BlockRegistration reg : RetroRegistry.getBlocks()) {
+			owned.add(reg.getBlock());
+			owned.add(reg.getBlockItem());
+		}
+		for (ItemRegistration reg : RetroRegistry.getItems()) {
+			owned.add(reg.getItem());
+		}
+		// A block's item is whatever its mod put there, so the block decides where there is one.
+		IntPredicate taken = id -> {
+			Block block = id >= 0 && id < Block.BLOCKS.length ? Block.BLOCKS[id] : null;
+			if (block != null) return !owned.contains(block);
+			Item item = id >= 0 && id < Item.ITEMS.length ? Item.ITEMS[id] : null;
+			return item != null && !owned.contains(item);
+		};
+		idMap.getBlockIds().values().removeIf(taken::test);
+		idMap.getItemIds().values().removeIf(taken::test);
 	}
 
 	public static void saveCurrentIds(File worldDir) {
@@ -356,6 +389,42 @@ public class IdAssigner {
 	}
 
 	/**
+	 * Content the server doesn't have is not in its table, and the server's content may just have taken its
+	 * slot. Without a slot of its own it would be missing from the next singleplayer world too: the pass
+	 * there sees only that its id is already right. Give it a free one. {@code props} and {@code placedItems}
+	 * hold what had a slot before the table was applied.
+	 */
+	private static void moveDisplaced(Set<Integer> serverIds, Map<Block, SlotProps> props, Set<Item> placedItems,
+			IdRemap remap) {
+		// Blocks and items share one id space, through the block items.
+		Set<Integer> usedIds = new HashSet<>(serverIds);
+		for (int i = 0; i < Block.BLOCKS.length; i++) {
+			if (Block.BLOCKS[i] != null) usedIds.add(i);
+		}
+		for (int i = 0; i < Item.ITEMS.length; i++) {
+			if (Item.ITEMS[i] != null) usedIds.add(i);
+		}
+
+		for (BlockRegistration reg : RetroRegistry.getBlocks()) {
+			Block block = reg.getBlock();
+			int oldId = block.id;
+			if (!props.containsKey(block) || Block.BLOCKS[oldId] == block) continue;
+			int newId = findFreeBlockId(usedIds);
+			usedIds.add(newId);
+			remapBlock(reg, oldId, newId, props.get(block));
+			remap.record(oldId, newId);
+		}
+		for (Item item : placedItems) {
+			int oldId = item.id;
+			if (Item.ITEMS[oldId] == item) continue;
+			int newId = findFreeItemId(usedIds);
+			usedIds.add(newId);
+			remapItem(item, oldId, newId);
+			remap.record(oldId, newId);
+		}
+	}
+
+	/**
 	 * Applies the server's id table. Returns every block id whose block changed (each moved block's old and
 	 * new id): anything the client already made from one of those ids, such as a block entity of a chunk
 	 * that arrived first, was made from the wrong block.
@@ -365,11 +434,17 @@ public class IdAssigner {
 		// registration time still holds this client's provisional ids. Collect, then repair in one pass.
 		IdRemap remap = new IdRemap();
 		Set<Integer> movedBlockIds = new HashSet<>();
+		Set<Integer> serverIds = new HashSet<>();
 		Map<Block, SlotProps> props = snapshotSlotProps();
+		Set<Item> placedItems = new LinkedHashSet<>();
+		for (ItemRegistration reg : RetroRegistry.getItems()) {
+			if (Item.ITEMS[reg.getItem().id] == reg.getItem()) placedItems.add(reg.getItem());
+		}
 		int blockCount = buffer.readVarInt();
 		for (int i = 0; i < blockCount; i++) {
 			String identifier = buffer.readString();
 			int numericId = buffer.readVarInt();
+			serverIds.add(numericId);
 
 			String[] parts = identifier.split(":", 2);
 			if (parts.length != 2) {
@@ -399,6 +474,7 @@ public class IdAssigner {
 		for (int i = 0; i < itemCount; i++) {
 			String identifier = buffer.readString();
 			int numericId = buffer.readVarInt();
+			serverIds.add(numericId);
 
 			String[] parts = identifier.split(":", 2);
 			if (parts.length != 2) {
@@ -421,6 +497,7 @@ public class IdAssigner {
 			}
 		}
 
+		moveDisplaced(serverIds, props, placedItems, remap);
 		remap.apply();
 		return movedBlockIds;
 	}

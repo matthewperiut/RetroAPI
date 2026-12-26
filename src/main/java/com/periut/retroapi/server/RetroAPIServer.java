@@ -35,44 +35,41 @@ import net.ornithemc.osl.networking.api.server.ServerPlayNetworking;
 import net.minecraft.entity.player.ServerPlayerEntity;
 
 public class RetroAPIServer implements ServerModInitializer {
+	/**
+	 * Which number is which content here. Sent right behind the login packet, ahead of the inventory, the chunks and
+	 * everything else that names a number: a client still holding its provisional ids crashes on a number it has
+	 * nothing under, and makes block entities of the wrong class (another mod's facing -1 landing in a Nuclear Control
+	 * panel). Unchecked, because the channel handshake is still to come; the login says that RetroAPI is there.
+	 */
+	public static void sendIds(ServerPlayerEntity player) {
+		if (FabricLoader.getInstance().isModLoaded("stationapi")) return; // assigns and syncs its own
+
+		com.periut.retroapi.network.JoinTiming.mark(player.name, "id sync send");
+		ServerPlayNetworking.sendNoCheck(player, RetroAPINetworking.ID_SYNC_CHANNEL, buffer -> {
+			buffer.writeVarInt(RetroRegistry.getBlocks().size());
+			for (BlockRegistration reg : RetroRegistry.getBlocks()) {
+				buffer.writeString(reg.getId().toString());
+				buffer.writeVarInt(reg.getBlock().id);
+			}
+
+			buffer.writeVarInt(RetroRegistry.getItems().size());
+			for (ItemRegistration reg : RetroRegistry.getItems()) {
+				buffer.writeString(reg.getId().toString());
+				buffer.writeVarInt(reg.getItem().id);
+			}
+		});
+
+		ServerPlayNetworking.sendNoCheck(player, RetroAPINetworking.DIM_SYNC_CHANNEL, buffer -> {
+			buffer.writeVarInt(RetroDimensionRegistry.getAll().size());
+			for (DimensionRegistration reg : RetroDimensionRegistry.getAll()) {
+				buffer.writeString(reg.getId().toString());
+				buffer.writeVarInt(reg.getSerialId());
+			}
+		});
+	}
+
 	@Override
 	public void initServer() {
-		boolean hasStationAPI = FabricLoader.getInstance().isModLoaded("stationapi");
-
-		// The id table goes FIRST: registered before every other PLAY_READY handler, so it is ahead of the
-		// block entity states, spawns and the rest in the stream. A client still holding its provisional ids
-		// would make block entities of the wrong class for those states (another mod's facing -1 landing in a
-		// Nuclear Control panel), and keep them after the remap.
-		if (!hasStationAPI) {
-			ServerConnectionEvents.PLAY_READY.register(ctx -> {
-				ServerPlayerEntity player = ctx.player();
-				RetroAPI.LOGGER.debug("Sending ID sync packet to player");
-
-				com.periut.retroapi.network.JoinTiming.mark(player.name, "id sync send");
-				ServerPlayNetworking.send(player, RetroAPINetworking.ID_SYNC_CHANNEL, buffer -> {
-					buffer.writeVarInt(RetroRegistry.getBlocks().size());
-					for (BlockRegistration reg : RetroRegistry.getBlocks()) {
-						buffer.writeString(reg.getId().toString());
-						buffer.writeVarInt(reg.getBlock().id);
-					}
-
-					buffer.writeVarInt(RetroRegistry.getItems().size());
-					for (ItemRegistration reg : RetroRegistry.getItems()) {
-						buffer.writeString(reg.getId().toString());
-						buffer.writeVarInt(reg.getItem().id);
-					}
-				});
-
-				ServerPlayNetworking.send(player, RetroAPINetworking.DIM_SYNC_CHANNEL, buffer -> {
-					buffer.writeVarInt(RetroDimensionRegistry.getAll().size());
-					for (DimensionRegistration reg : RetroDimensionRegistry.getAll()) {
-						buffer.writeString(reg.getId().toString());
-						buffer.writeVarInt(reg.getSerialId());
-					}
-				});
-			});
-		}
-
 		// The server's dimension teleport back end. Referenced only here (server entrypoint), so the
 		// client never loads ServerTeleporter or its server-only class refs.
 		DimensionHelper.setServerTeleporter(new ServerTeleporter());

@@ -55,7 +55,7 @@ public class ItemRendererMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/item/ItemStack;getTextureId()I")
 	)
 	private void retroapi$setAtlasSizeForRender(ItemEntity itemEntity, double d, double e, double f, float g, float h, CallbackInfo ci) {
-		retroapi$atlasSize = RetroTextures.drawsFromTerrainAtlas(itemEntity.stack.itemId) ? AtlasExpander.terrainAtlasSize : AtlasExpander.itemAtlasSize;
+		retroapi$atlasSize = RetroTextures.drawsFromTerrainAtlas(itemEntity.stack.itemId) ? AtlasExpander.terrainDivisor() : AtlasExpander.itemDivisor();
 	}
 
 	@ModifyConstant(
@@ -108,7 +108,7 @@ public class ItemRendererMixin {
 		int item, int metadata, int sprite, int x, int y,
 		CallbackInfo ci
 	) {
-		retroapi$atlasSize = RetroTextures.drawsFromTerrainAtlas(item) ? AtlasExpander.terrainAtlasSize : AtlasExpander.itemAtlasSize;
+		retroapi$atlasSize = RetroTextures.drawsFromTerrainAtlas(item) ? AtlasExpander.terrainDivisor() : AtlasExpander.itemDivisor();
 	}
 
 	@ModifyConstant(

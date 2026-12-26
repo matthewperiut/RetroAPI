@@ -1,5 +1,7 @@
 package com.periut.retroapi.network;
 
+import java.util.Arrays;
+import java.util.function.Supplier;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -21,9 +23,8 @@ import net.fabricmc.loader.api.FabricLoader;
  * (unused by vanilla servers; StationAPI marks the same field with its own mask).</li>
  * </ul>
  * The client reads the vanilla format from any server without the marker, so it can join vanilla,
- * CraftBukkit and Poseidon servers. A RetroAPI server always writes the extended format (one packet
- * object is broadcast to every player, so it cannot be shaped per receiver) and therefore turns away
- * clients without RetroAPI with a readable message instead of a corrupted stream.
+ * CraftBukkit and Poseidon servers. A RetroAPI server writes the extended format and turns away clients without
+ * RetroAPI with a readable message instead of a corrupted stream, unless told otherwise ({@link #refuseVanilla}).
  */
 public final class RetroWire {
 	private RetroWire() {}
@@ -39,6 +40,37 @@ public final class RetroWire {
 	 * login packet is read, which happens on the network thread before any later packet is read.
 	 */
 	private static volatile boolean serverExtended = true;
+
+	/**
+	 * Server side: set while a packet is written to a client that has no RetroAPI, so that the widened packets are
+	 * written as vanilla writes them. Per thread, because one packet object is broadcast to every player.
+	 */
+	private static final ThreadLocal<Boolean> VANILLA_PEER = new ThreadLocal<>();
+
+	private static volatile Supplier<String> vanillaRefusal = RetroWire::missingModMessage;
+
+	/**
+	 * Server side: decides about clients without RetroAPI, which are turned away by default. {@code refusal} gives the
+	 * message for the player, or null to let them in, in which case every packet is written to them as vanilla
+	 * writes it. Only for a server on which everything a client can meet fits that format: block ids below 256,
+	 * nothing the original game does not have or the client does not bring itself.
+	 */
+	public static void refuseVanilla(Supplier<String> refusal) {
+		vanillaRefusal = refusal;
+	}
+
+	public static String vanillaRefusal() {
+		return vanillaRefusal.get();
+	}
+
+	public static boolean writingVanilla() {
+		return VANILLA_PEER.get() != null;
+	}
+
+	public static void writingVanilla(boolean vanilla) {
+		if (vanilla) VANILLA_PEER.set(true);
+		else VANILLA_PEER.remove();
+	}
 
 	/** True when packet reads should expect RetroAPI's extended format. */
 	public static boolean serverExtended() {
@@ -76,6 +108,23 @@ public final class RetroWire {
 		String version = FabricLoader.getInstance().getModContainer("retroapi")
 			.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
 		return "This server needs RetroAPI " + version + " (and its mods) installed on your client.";
+	}
+
+	/**
+	 * A kick reason as the original client can show it: it reads at most 100 characters (a longer one ends in an error
+	 * about string lengths) and draws one line. A first line and then one name per line becomes one sentence; names
+	 * that do not fit are counted.
+	 */
+	public static String vanillaReason(String reason) {
+		String[] lines = reason.split("\n");
+		for (int kept = lines.length - 1; kept > 0; kept--) {
+			int left = lines.length - 1 - kept;
+			String text = lines[0] + " " + String.join(", ", Arrays.copyOfRange(lines, 1, kept + 1))
+				+ (left == 0 ? "" : " and " + left + " more");
+			if (text.length() <= 100) return text;
+		}
+		String text = String.join(" ", lines);
+		return text.length() <= 100 ? text : text.substring(0, 97) + "...";
 	}
 
 	/** True for names most beta servers accept (Poseidon/CraftBukkit check this on login). */

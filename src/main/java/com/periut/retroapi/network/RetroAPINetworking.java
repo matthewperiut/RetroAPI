@@ -4,6 +4,9 @@ import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.networking.api.ChannelIdentifiers;
 import net.ornithemc.osl.networking.api.ChannelRegistry;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class RetroAPINetworking {
 	public static final NamespacedIdentifier ID_SYNC_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "id_sync"), true, false);
@@ -117,6 +120,14 @@ public class RetroAPINetworking {
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "sound_stop"), true, false);
 	public static final NamespacedIdentifier SOUND_SYNC_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "sound_sync"), true, false);
+
+	/**
+	 * Server -> client channels about a block or chunk the client must have first. {@code BlockPayloadOrderMixin} puts
+	 * their payloads in the connection's world-packet queue, behind the block changes and chunk data sent before them;
+	 * the ordinary queue overtakes that one. Filled during init.
+	 */
+	public static final Set<NamespacedIdentifier> BEHIND_BLOCKS =
+		new HashSet<>(Set.of(STATE_SYNC_CHANNEL, BLOCK_DATA_CHANNEL, BLOCK_ENTITY_SYNC_CHANNEL));
 
 	/** Channel for a {@code SoundSyncCodec} packet type (START, UPDATE, STOP, SYNC). */
 	public static NamespacedIdentifier soundChannel(int type) {

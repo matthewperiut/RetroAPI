@@ -1,5 +1,7 @@
 package com.periut.retroapi.storage;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtList;
@@ -107,6 +109,14 @@ public class PlayerItemSidecar {
 			if (name.equals(entry.getString("name"))) {
 				return entry.getList("items");
 			}
+		}
+		// A singleplayer save holds one player, whatever the account is called, so a lone entry under
+		// another name is theirs (renamed account, a friend's save). Renamed here rather than read in
+		// place, so the next save replaces it instead of leaving a second copy behind.
+		if (players.size() == 1 && FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT) {
+			NbtCompound entry = (NbtCompound) players.get(0);
+			entry.putString("name", name);
+			return entry.getList("items");
 		}
 		return null;
 	}

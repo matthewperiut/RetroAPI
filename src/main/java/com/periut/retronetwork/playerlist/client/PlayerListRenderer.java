@@ -6,7 +6,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.texture.SkinImageProcessor;
 import net.minecraft.client.texture.TextureManager;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.world.World;
 
 import org.lwjgl.opengl.GL11;
@@ -42,14 +41,9 @@ public final class PlayerListRenderer extends DrawContext {
 		INSTANCE.draw(mc, mc.textRenderer, s, screenW);
 	}
 
-	/** Skin URL for a name: the loaded entity's own if one is nearby, else the URL the game itself would use. */
+	/** Skin URL for a name, from Mojang's profile lookup; null until it has answered (Steve's face meanwhile). */
 	private static String skinUrl(Minecraft mc, String name) {
-		if (mc.world != null) {
-			for (PlayerEntity p : mc.world.players) {
-				if (name.equals(p.name) && p.skinUrl != null) return p.skinUrl;
-			}
-		}
-		return "http://s3.amazonaws.com/MinecraftSkins/" + name + ".png";
+		return com.periut.retrotweaks.feature.auth.skin.SkinService.getInstance().skinUrl(name);
 	}
 
 	/** Keep a download reference for each listed name's skin; release those that left (or all on a world change). */
@@ -68,7 +62,7 @@ public final class PlayerListRenderer extends DrawContext {
 		});
 		for (String name : names) {
 			String url = skinUrl(mc, name), old = HELD.get(name);
-			if (url.equals(old)) continue;
+			if (url == null || url.equals(old)) continue;
 			tm.downloadImage(url, new SkinImageProcessor());
 			if (old != null) tm.releaseImage(old);
 			HELD.put(name, url);

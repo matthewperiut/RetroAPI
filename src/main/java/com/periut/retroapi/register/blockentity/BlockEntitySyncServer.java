@@ -1,5 +1,6 @@
 package com.periut.retroapi.register.blockentity;
 
+import com.periut.retroapi.RetroAPI;
 import com.periut.retroapi.network.RetroAPINetworking;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -30,7 +31,7 @@ public final class BlockEntitySyncServer {
 
 		final int x = chunkX << 4;
 		final int z = chunkZ << 4;
-		for (final Object candidate : world.getBlockEntities(x, 0, z, x + 15, 128, z + 15)) {
+		for (final Object candidate : world.getBlockEntities(x, 0, z, x + 16, 128, z + 16)) {
 			if (candidate instanceof BlockEntity blockEntity && blockEntity instanceof RetroSyncedBlockEntity) {
 				sendTo(player, blockEntity);
 			}
@@ -94,7 +95,20 @@ public final class BlockEntitySyncServer {
 		}
 	}
 
+	/** A custom payload holds less than 32767 bytes: position (12), array length (3), then the state. */
+	private static final int MAX_STATE = 32750;
+	private static boolean warnedTooBig;
+
 	public static void send(ServerPlayerEntity player, BlockEntity blockEntity, byte[] data) {
+		if (data.length > MAX_STATE) {
+			// Sending it would throw, which stops the server or drops a joining player.
+			if (!warnedTooBig) {
+				warnedTooBig = true;
+				RetroAPI.LOGGER.warn("Block entity {} at {},{},{} has a {}-byte sync state, over the packet limit; not sent (further ones are skipped silently)",
+					blockEntity.getClass().getName(), blockEntity.x, blockEntity.y, blockEntity.z, data.length);
+			}
+			return;
+		}
 		BlockEntitySyncHooks.SentTo hook = BlockEntitySyncHooks.sentTo;
 		if (hook != null) {
 			hook.sent(player, blockEntity, data);

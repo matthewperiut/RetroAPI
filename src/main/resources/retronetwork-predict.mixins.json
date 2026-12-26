@@ -44,8 +44,7 @@
 		"server.EntityTrackerCostMixin",
 		"server.PlayerHurtDirectionMixin",
 		"server.PlayerSpawnItemMixin",
-		"server.ServerPlayerInteractionManagerAccessor",
-		"server.ServerPlayerInteractionManagerMixin"
+		"server.ServerPlayerInteractionManagerAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -20,6 +20,6 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 public abstract class EntityRendererAtlasMixin {
 	@ModifyConstant(method = "renderOnFire", constant = @Constant(floatValue = 256.0F))
 	private float retroapi$fireAtlasSize(float original) {
-		return AtlasExpander.terrainAtlasSize;
+		return AtlasExpander.terrainDivisor();
 	}
 }

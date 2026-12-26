@@ -49,7 +49,7 @@ public class BlockRendererAtlasMixin {
 		constant = @Constant(doubleValue = 256.0)
 	)
 	private double retroapi$fixAtlasDivisorDouble(double original) {
-		return AtlasExpander.terrainAtlasSize;
+		return AtlasExpander.terrainDivisor();
 	}
 
 	@ModifyConstant(
@@ -69,7 +69,7 @@ public class BlockRendererAtlasMixin {
 		constant = @Constant(floatValue = 256.0F)
 	)
 	private float retroapi$fixAtlasDivisorFloat(float original) {
-		return (float) AtlasExpander.terrainAtlasSize;
+		return (float) AtlasExpander.terrainDivisor();
 	}
 
 	// --- Redstone dust's two UV offsets, both pixels/256 like the divisors above ---
@@ -82,13 +82,13 @@ public class BlockRendererAtlasMixin {
 	 */
 	@ModifyConstant(method = "renderRedstoneDust", constant = @Constant(doubleValue = 0.0625))
 	private double retroapi$fixDustOverlayRow(double original) {
-		return 16.0 / AtlasExpander.terrainAtlasSize;
+		return 16.0 / AtlasExpander.terrainDivisor();
 	}
 
 	/** The 5-pixel inset the sprite gets on a side the dust does not connect to, {@code 5/256}. */
 	@ModifyConstant(method = "renderRedstoneDust", constant = @Constant(doubleValue = 0.01953125))
 	private double retroapi$fixDustInset(double original) {
-		return 5.0 / AtlasExpander.terrainAtlasSize;
+		return 5.0 / AtlasExpander.terrainDivisor();
 	}
 
 	// --- Torch top face UV offsets (pixel / 256) ---
@@ -98,7 +98,7 @@ public class BlockRendererAtlasMixin {
 		constant = @Constant(doubleValue = 0.02734375)
 	)
 	private double retroapi$fixTorchTopU1(double original) {
-		return 7.0 / AtlasExpander.terrainAtlasSize;
+		return 7.0 / AtlasExpander.terrainDivisor();
 	}
 
 	@ModifyConstant(
@@ -106,7 +106,7 @@ public class BlockRendererAtlasMixin {
 		constant = @Constant(doubleValue = 0.0234375)
 	)
 	private double retroapi$fixTorchTopV1(double original) {
-		return 6.0 / AtlasExpander.terrainAtlasSize;
+		return 6.0 / AtlasExpander.terrainDivisor();
 	}
 
 	@ModifyConstant(
@@ -114,7 +114,7 @@ public class BlockRendererAtlasMixin {
 		constant = @Constant(doubleValue = 0.03515625)
 	)
 	private double retroapi$fixTorchTopU2(double original) {
-		return 9.0 / AtlasExpander.terrainAtlasSize;
+		return 9.0 / AtlasExpander.terrainDivisor();
 	}
 
 	@ModifyConstant(
@@ -122,7 +122,7 @@ public class BlockRendererAtlasMixin {
 		constant = @Constant(doubleValue = 0.03125)
 	)
 	private double retroapi$fixTorchTopV2(double original) {
-		return 8.0 / AtlasExpander.terrainAtlasSize;
+		return 8.0 / AtlasExpander.terrainDivisor();
 	}
 }
 

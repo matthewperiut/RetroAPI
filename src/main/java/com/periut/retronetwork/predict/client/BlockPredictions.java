@@ -1,5 +1,7 @@
 package com.periut.retronetwork.predict.client;
 
+import com.periut.retroapi.register.blockentity.BlockEntitySyncRequest;
+import com.periut.retroapi.register.blockentity.RetroSyncedBlockEntity;
 import com.periut.retroapi.storage.RetroBlockData;
 import com.periut.retroapi.storage.RetroBlockDataType;
 import com.periut.retronetwork.predict.PredictChannels;
@@ -68,7 +70,7 @@ public final class BlockPredictions {
 		staged = null;
 	}
 
-	/** For the bench: is anything at this position still waiting for the server? */
+	/** Is anything at this position still waiting for the server? */
 	public static boolean pending(int x, int y, int z) {
 		return BY_POS.containsKey(key(x, y, z));
 	}
@@ -324,6 +326,11 @@ public final class BlockPredictions {
 					} catch (RuntimeException ignored) {
 					}
 				}
+			}
+			// Put back, the block has a new block entity: a state the server sent meanwhile went with the last one, and
+			// a synced one may keep what it shows out of its NBT (a crystal chest's items). Ask for it again.
+			if (rewritten && world.getBlockEntity(p.x, p.y, p.z) instanceof RetroSyncedBlockEntity) {
+				BlockEntitySyncRequest.request(p.x >> 4, p.z >> 4);
 			}
 			// Block data: the server's value wins; untouched values go back to the snapshot.
 			if (!timedOut && !p.dataTouched && !(p.type == PredictChannels.BREAK && broken)) {

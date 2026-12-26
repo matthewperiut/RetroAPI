@@ -1,5 +1,7 @@
 package com.periut.retroapi.registry;
 
+import net.ornithemc.osl.core.api.util.NamespacedIdentifiers;
+import com.periut.retroapi.registry.event.UnknownIdCallback;
 import com.periut.retroapi.entity.EntityRegistration;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.minecraft.block.Block;
@@ -69,11 +71,19 @@ public class RetroRegistry {
 	}
 
 	public static BlockRegistration getBlockById(NamespacedIdentifier id) {
-		return id == null ? null : BLOCKS_BY_ID.get(id);
+		return byName(BLOCKS_BY_ID, id);
 	}
 
 	public static ItemRegistration getItemById(NamespacedIdentifier id) {
-		return id == null ? null : ITEMS_BY_ID.get(id);
+		return byName(ITEMS_BY_ID, id);
+	}
+
+	private static <T> T byName(Map<NamespacedIdentifier, T> registered, NamespacedIdentifier id) {
+		if (id == null) return null;
+		T found = registered.get(id);
+		if (found != null) return found;
+		UnknownIdCallback.EVENT.invoker().onUnknownId(id);
+		return registered.get(id);
 	}
 
 	public static void registerEntity(EntityRegistration registration) {
@@ -118,6 +128,17 @@ public class RetroRegistry {
 	 * Modded items, then modded block-items, then vanilla.
 	 */
 	public static Item getItemByStringId(String id) {
+		Item found = findItem(id);
+		int colon = id == null ? -1 : id.indexOf(':');
+		if (found != null || colon <= 0) return found;
+		String namespace = id.substring(0, colon), path = id.substring(colon + 1);
+		// what a player typed can be anything, "minecraft:wool:14" too
+		if (!NamespacedIdentifiers.isValidNamespace(namespace) || !NamespacedIdentifiers.isValidIdentifier(path)) return null;
+		UnknownIdCallback.EVENT.invoker().onUnknownId(NamespacedIdentifiers.from(namespace, path));
+		return findItem(id);
+	}
+
+	private static Item findItem(String id) {
 		for (ItemRegistration reg : ITEMS) {
 			if (reg.getId().toString().equals(id)) {
 				return reg.getItem();

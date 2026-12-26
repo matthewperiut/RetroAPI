@@ -47,7 +47,7 @@ public class ItemInHandRendererMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;getItemStackTextureId(Lnet/minecraft/item/ItemStack;)I")
 	)
 	private void retroapi$setAtlasSizeForRender(LivingEntity mob, ItemStack itemInHand, CallbackInfo ci) {
-		retroapi$atlasSize = RetroTextures.drawsFromTerrainAtlas(itemInHand.itemId) ? AtlasExpander.terrainAtlasSize : AtlasExpander.itemAtlasSize;
+		retroapi$atlasSize = RetroTextures.drawsFromTerrainAtlas(itemInHand.itemId) ? AtlasExpander.terrainDivisor() : AtlasExpander.itemDivisor();
 	}
 
 	@ModifyConstant(
@@ -100,7 +100,7 @@ public class ItemInHandRendererMixin {
 
 	@Inject(method = "renderTexturedOverlay", at = @At("HEAD"))
 	private void retroapi$setTerrainAtlasForWall(float tickDelta, int sprite, CallbackInfo ci) {
-		retroapi$atlasSize = AtlasExpander.terrainAtlasSize;
+		retroapi$atlasSize = AtlasExpander.terrainDivisor();
 		retroapi$wallSprite = sprite;
 	}
 
@@ -143,7 +143,7 @@ public class ItemInHandRendererMixin {
 
 	@Inject(method = "renderFireOverlay", at = @At("HEAD"))
 	private void retroapi$setTerrainAtlasForFire(float tickDelta, CallbackInfo ci) {
-		retroapi$atlasSize = AtlasExpander.terrainAtlasSize;
+		retroapi$atlasSize = AtlasExpander.terrainDivisor();
 	}
 
 	@ModifyConstant(

@@ -15,7 +15,6 @@ import net.minecraft.client.InteractionManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
@@ -54,7 +53,7 @@ final class CreativeScreenSmoke {
 		requireHook(InGameHud.class, "retroapi$hideHotbar");
 		requireHook(InGameHud.class, "retroapi$hideCrosshair");
 		requireHook(InteractionManager.class, "retroapi$hideStatusBarsInCreative");
-		requireHook(Entity.class, "retroapi$spectatorHasNoCollision");
+		requireHook(LivingEntity.class, "retroapi$spectatorHasNoCollision");
 		requireHook(LivingEntity.class, "retroapi$noclipFlight");
 	}
 

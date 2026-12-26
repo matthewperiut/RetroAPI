@@ -216,9 +216,9 @@ def modelRotationTest = tasks.register('modelRotationTest', JavaExec) {
 }
 tasks.named('check') { dependsOn modelRotationTest }
 
-// RetroTweaks' own suite goes with it under -Pstandalone.
+// The bundled halves' own suites go with them under -Pstandalone.
 if (standalone) {
-	sourceSets.test.java.exclude 'com/periut/retrotweaks/**'
+	sourceSets.test.java.exclude 'com/periut/retrotweaks/**', 'com/periut/retronetwork/**'
 } else {
 	def lightThreadTest = tasks.register('lightThreadTest', JavaExec) {
 		group = 'verification'
@@ -227,6 +227,14 @@ if (standalone) {
 		mainClass = 'com.periut.retrotweaks.threading.LightThreadTest'
 	}
 	tasks.named('check') { dependsOn lightThreadTest }
+
+	def clickPredictionsTest = tasks.register('clickPredictionsTest', JavaExec) {
+		group = 'verification'
+		description = 'Offline RetroNetwork click check: slot updates older than an unanswered click are skipped.'
+		classpath = sourceSets.test.runtimeClasspath
+		mainClass = 'com.periut.retronetwork.sync.client.ClickPredictionsTest'
+	}
+	tasks.named('check') { dependsOn clickPredictionsTest }
 }
 
 def intIntMapTest = tasks.register('intIntMapTest', JavaExec) {

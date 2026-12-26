@@ -41,7 +41,7 @@ state signature last sent and when.
 
 - **Only changed inventories.** An entry goes out when the item signature (id, count, damage per slot) differs
   from what that player was sent, or, at most every `stateInterval` ticks (20), when the full encoded entry
-  differs (machine progress, energy, item components).
+  or its GUI id differs (machine progress, energy, item components).
 - **Coalesced.** Changes within an interval collapse into one entry with the latest state; one packet per player
   per interval, deflated when that is smaller.
 - **Nearest first, bounded.** Candidates are sorted by distance; the player's allowance is
@@ -53,9 +53,9 @@ state signature last sent and when.
   forgotten (so a later visit re-sends it); a remembered position whose block entity is gone is dropped (`op 1`).
   Dimension change forgets everything.
 - The mod GUI id for an entry is learned on the server: every `RetroGuis.openGUI` whose inventory is a block
-  entity records `class -> gui id`; the table is saved to `config/retronetwork-warm-guis.txt`, so it survives
-  restarts. Without a learned id a mod machine is still warmed (its contents are known) but its screen is not
-  opened early.
+  entity records `class -> gui id` (not for a sneaking player, whose click never opens early); the table is saved to `config/retronetwork-warm-guis.txt`, so it survives
+  restarts. Without a learned id, or when the class opens more than one screen (engines, pipes), a mod machine is
+  still warmed (its contents are known) but its screen is not opened early.
 
 ### 1.3 Client cache
 
@@ -76,7 +76,7 @@ client with a cache entry for that position whose block id still matches:
 - **Furnace / dispenser**: a `FurnaceBlockEntity` / `DispenserBlockEntity` copy is built from the entry, the
   furnace caught up by the simulation (section 2), and the vanilla screen opened through
   `ScreenPredictions.openPrepared`, which adopts the server's window when its `OpenScreen` arrives (same class).
-- **Mod screens** (entry has a gui id, player not sneaking): `ScreenPredictions.openRetroGui`, then the screen's
+- **Mod screens** (entry has a gui id, player not sneaking, the click did not change the block, as a wrench does): `ScreenPredictions.openRetroGui`, then the screen's
   container inventory (first slot not backed by the player inventory) is filled slot by slot, and, for predictor
   classes, `readNbt(BE)` plus catch-up. `RetroWarm.onLocalOpen(guiId, hook)` lets a mod finish the screen
   (ComputerCraft points a turtle screen at the real turtle).
@@ -88,13 +88,14 @@ client with a cache entry for that position whose block id still matches:
 - On adoption the server sends its `InventoryS2C` (every slot) and properties; they overwrite the local slots
   silently. Items are never created or moved by the cache: a wrong cached slot is only drawn, and a click on it
   goes through vanilla's transaction check (and RetroNetwork's per-slot click correction).
-- If the server never opens (another mod cancelled it), the local screen closes after 60 ticks, as before.
+- If the server never opens (another mod cancelled it), a mod screen closes when the server has answered the click
+  (`ScreenPredictions.askServer`), any other after 60 ticks, as before.
 
 ## 2. Local machine simulation
 
 `RetroWarm.registerPredictor(Class<?> cls, BiConsumer<Object, Boolean> tick)`; `tick(machine, complete)` advances
 the client copy one tick. `complete` is true when catching up a cached machine (finish operations: move input to
-output), false while its screen is open and the server streams properties (the server's packet completes the
+output, take fuel), false while its screen is open and the server streams properties (the server's packet completes the
 operation; the model only keeps the bar moving). Registered from common init (the server uses the registry to
 decide which entries carry `BE`); the lambda only ever runs on the client. Lookup walks superclasses.
 

@@ -2,6 +2,7 @@ package com.periut.retronetwork.predict.client;
 
 import com.periut.retroapi.gui.client.RetroGuiHandler;
 import com.periut.retroapi.gui.client.RetroGuiRegistry;
+import com.periut.retronetwork.predict.PredictChannels;
 import com.periut.retronetwork.predict.PredictConfig;
 import com.periut.retronetwork.predict.RetroPredict;
 import com.periut.retronetwork.predict.debug.PredictBench;
@@ -10,22 +11,25 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.world.ClientWorld;
 import net.minecraft.world.World;
+import net.ornithemc.osl.networking.api.client.ClientPlayNetworking;
 
 /**
  * Container screens opened before the server's answer.
  *
  * <p>The client opens the same screen the server's open packet would (RetroAPI's {@code open_gui}, or vanilla's
  * chest window) at once. When the server's open arrives it builds a second screen of the same class; that
- * {@code setScreen} is skipped and the open screen keeps going, so the packet's window id lands on the screen
- * the player already sees ({@code currentScreenHandler} is still its handler). Until then the screen takes no
- * clicks or keys (a click carries the window id, and an early close would close the server's container before
- * it opened). If the server never opens one, the screen is closed again after {@link #TIMEOUT} ticks.
+ * {@code setScreen} is skipped and the open screen keeps going (unless it turns out to have other slots), so the
+ * packet's window id lands on the screen the player already sees ({@code currentScreenHandler} is still its
+ * handler). Until then the screen takes no clicks or keys (a click carries the window id, and an early close would
+ * close the server's container before it opened). If the server never opens one, the screen is closed again after
+ * {@link #TIMEOUT} ticks, or as soon as the server has answered {@link #askServer}.
  */
 public final class ScreenPredictions {
 
@@ -36,11 +40,14 @@ public final class ScreenPredictions {
 	private static Screen pending;
 	private static ScreenHandler pendingHandler;
 	private static int born;
+	/** Sequence number of the {@link #askServer} barrier for the pending screen, or -1. */
+	private static int barrier = -1;
 	private static String label;
 
 	static void clear() {
 		pending = null;
 		pendingHandler = null;
+		barrier = -1;
 	}
 
 	private static Minecraft minecraft() {
@@ -113,7 +120,7 @@ public final class ScreenPredictions {
 			clear();
 			return false;
 		}
-		if (next != null && next.getClass() == open.getClass()) {
+		if (next != null && next.getClass() == open.getClass() && sameSlots(next)) {
 			// The server's open: keep ours, whose handler is the one the packet now numbers.
 			mc.player.currentScreenHandler = pendingHandler;
 			RetroPredict.log("screen " + label + " adopted the server's window after " + (PredictClient.tick - born) + "t");
@@ -125,20 +132,48 @@ public final class ScreenPredictions {
 		return false;
 	}
 
+	/**
+	 * One screen class can show several sizes (a chest and a large chest, every iron chest tier). When the block has
+	 * changed since the guess, the server's window has other slots than the open screen, and clicks would hit wrong ones.
+	 */
+	private static boolean sameSlots(Screen next) {
+		return !(next instanceof HandledScreen screen) || screen.handler.slots.size() == pendingHandler.slots.size();
+	}
+
 	/** Input to a screen still waiting for the server's window id is dropped. */
 	public static boolean blocksInput(Screen screen) {
 		return screen != null && screen == pending;
 	}
 
+	/**
+	 * For a screen opened on a guess (warm inventories): puts a barrier behind the click. A screen the server opens
+	 * is announced ahead of the answer, so one still waiting when it comes was a click that opens nothing.
+	 */
+	public static void askServer() {
+		if (pending == null || !PredictClient.serverPredicts()) return;
+		final int seq = barrier = PredictClient.nextSeq();
+		ClientPlayNetworking.send(PredictChannels.PREDICT, buffer -> {
+			buffer.writeVarInt(PredictChannels.USE);
+			buffer.writeVarInt(seq);
+		});
+	}
+
+	static void onAck(int seq) {
+		if (pending != null && seq == barrier) giveUp();
+	}
+
 	static void tick() {
-		if (pending == null || PredictClient.tick - born <= TIMEOUT) return;
+		if (pending != null && PredictClient.tick - born > TIMEOUT) giveUp();
+	}
+
+	private static void giveUp() {
 		Minecraft mc = minecraft();
 		Screen open = pending;
 		clear();
 		if (mc != null && mc.currentScreen == open && mc.player != null) {
 			mc.player.currentScreenHandler = mc.player.playerScreenHandler;
 			mc.setScreen(null);
-			RetroPredict.log("screen " + label + " timed out: the server never opened it");
+			RetroPredict.log("screen " + label + " closed: the server never opened it");
 		}
 	}
 }

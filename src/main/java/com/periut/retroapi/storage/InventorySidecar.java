@@ -290,6 +290,7 @@ public class InventorySidecar {
 		if (chunkData.contains("blockEntities")) {
 			NbtList moddedBEs = chunkData.getList("blockEntities");
 			NbtList deferredBEs = new NbtList();
+			Set<Integer> seen = new HashSet<>();
 
 			for (int i = 0; i < moddedBEs.size(); i++) {
 				NbtCompound beNbt = (NbtCompound) moddedBEs.get(i);
@@ -299,6 +300,14 @@ public class InventorySidecar {
 				int localX = bx & 15;
 				int localZ = bz & 15;
 				int index = ChunkExtendedBlocks.toIndex(localX, by, localZ);
+
+				// filterAndSave writes the live block entities first and the deferred ones after them. A
+				// second entry for a position is what a removed mod left where something else stands now, or
+				// what its mod could not read, beside the empty one the game made instead. Kept, not placed.
+				if (!seen.add(index)) {
+					deferredBEs.add(beNbt);
+					continue;
+				}
 
 				// Check for existing vanilla block entity at this position
 				BlockPos pos = new BlockPos(localX, by, localZ);
@@ -336,7 +345,13 @@ public class InventorySidecar {
 					continue;
 				}
 
-				BlockEntity be = BlockEntity.createFromNbt(beNbt);
+				BlockEntity be = null;
+				try {
+					be = BlockEntity.createFromNbt(beNbt);
+				} catch (RuntimeException e) {
+					// Thrown on, the whole chunk counts as unreadable: it is generated anew and saved over the old one.
+					LOGGER.error("Could not load block entity {} at {},{},{}", beId, bx, by, bz, e);
+				}
 				if (be != null) {
 					chunk.addBlockEntity(be);
 				} else {
@@ -380,7 +395,15 @@ public class InventorySidecar {
 
 				int localX = bx & 15;
 				int localZ = bz & 15;
-				BlockEntity be = chunk.getBlockEntity(localX, by, localZ);
+				// Not chunk.getBlockEntity: for a container without one it makes one, placing it through the world,
+				// which loads this chunk again while it is still loading, and so on until the stack overflows.
+				BlockEntity be = (BlockEntity) chunk.blockEntities.get(new BlockPos(localX, by, localZ));
+				int there = chunk.getBlockId(localX, by, localZ);
+				if (be == null && there > 0 && Block.BLOCKS_WITH_ENTITY[there]) {
+					// The block still stands: keep the entry until the game has given it its block entity.
+					unplacedItems.add(entry);
+					continue;
+				}
 				if (!(be instanceof Inventory inv)) {
 					// The container is gone (broken while this item's mod was absent): drop the stack
 					// where it stood, as breaking the container would have, instead of losing it.
@@ -510,7 +533,12 @@ public class InventorySidecar {
 					continue;
 				}
 
-				Entity entity = EntityRegistry.getEntityFromNbt(entityNbt, world);
+				Entity entity = null;
+				try {
+					entity = EntityRegistry.getEntityFromNbt(entityNbt, world);
+				} catch (RuntimeException e) {
+					LOGGER.error("Modded entity {} threw while loading", entityId, e); // must not cost the chunk either
+				}
 				if (entity == null) {
 					// Reconstruction failed (no (World) ctor, ctor threw, or read() failed). Keep it
 					// for a future successful load instead of dropping it.

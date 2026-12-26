@@ -157,6 +157,7 @@ public class WorldChunkPacketMixin implements WorldChunkPacketAccess {
 
 	@Inject(method = "write(Ljava/io/DataOutputStream;)V", at = @At("RETURN"))
 	private void retroapi$writeExtended(DataOutputStream output, CallbackInfo ci) throws IOException {
+		if (com.periut.retroapi.network.RetroWire.writingVanilla()) return;
 		output.writeShort(retroapi$extCount);
 		for (int i = 0; i < retroapi$extCount; i++) {
 			output.writeInt(retroapi$extIndices[i]);

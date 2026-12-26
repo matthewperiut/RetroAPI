@@ -155,6 +155,9 @@ public class MultiplayerScreen extends Screen {
 	}
 
 	public void joinServer(ServerData server) {
+		// As vanilla's screen and Direct Connect do: mods name the server they are on by it.
+		this.minecraft.options.lastServer = server.getIp().replaceAll(":", "_");
+		this.minecraft.options.save();
 		this.minecraft.setScreen(null);
 		if (!this.joining) {
 			this.joining = true;

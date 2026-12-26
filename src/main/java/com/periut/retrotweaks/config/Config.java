@@ -195,10 +195,9 @@ public final class Config {
 		@Opt(name = "Achievements Done Returns To Menu", desc = "Instead of unpausing the game", source = Mods.UNITWEAKS)
 		public Boolean achievementBackToMenu = true;
 
-		// Off by default: a front-facing camera is a new mode b1.7.3 never had, not a fix, and it sits
-		// in the middle of the vanilla F5 cycle where it would surprise someone who never asked for it.
+		// A front-facing camera is a mode b1.7.3 never had; it sits in the middle of the vanilla F5 cycle.
 		@Opt(name = "Front View Third Person", desc = "Adds a front view to F5; Hide HUD also hides the crosshair in third person", source = Mods.UNITWEAKS)
-		public Enums.FrontView frontViewThirdPerson = Enums.FrontView.DISABLED;
+		public Enums.FrontView frontViewThirdPerson = Enums.FrontView.HIDE_HUD;
 	}
 
 	/**

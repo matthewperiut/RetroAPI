@@ -1,11 +1,20 @@
 package com.periut.retroapi.mixin.client;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.periut.retroapi.network.RetroWire;
+import com.periut.retroapi.registry.RetroIds;
+import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket;
+import org.objectweb.asm.Opcodes;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.periut.retroapi.component.ComponentWire;
 import com.periut.retroapi.component.SpawnComponentCarrier;
 import com.periut.retroapi.network.BlocksUpdatePacketAccess;
 import com.periut.retroapi.storage.ChunkExtendedBlocks;
 import com.periut.retroapi.storage.ExtendedBlocksAccess;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.PistonBlockEntity;
 import net.minecraft.client.network.ClientNetworkHandler;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
@@ -19,12 +28,22 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.Map;
 
 @Mixin(ClientNetworkHandler.class)
 public class ClientNetworkHandlerMixin {
 
 	@Shadow private ClientWorld world;
+
+	/** A server without RetroAPI packs a broken block as vanilla does; everything here reads RetroAPI's packing. */
+	@ModifyExpressionValue(method = "onWorldEvent", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD,
+		target = "Lnet/minecraft/network/packet/s2c/play/WorldEventS2CPacket;data:I"))
+	private int retroapi$vanillaBreakData(int data, WorldEventS2CPacket packet) {
+		if (packet.eventId != 2001 || RetroWire.serverExtended()) return data;
+		return (data & 0xFF) | (data >>> 8 & 0xF) << RetroIds.BREAK_EVENT_META_SHIFT;
+	}
 
 	/**
 	 * Applies the dropped item's component blob (carried by the spawn packet, see
@@ -68,8 +87,21 @@ public class ClientNetworkHandlerMixin {
 		ci.cancel();
 	}
 
+	/** The chunk's block entities and the id each stands on, before the packet writes over the blocks. */
+	@Inject(method = "handleChunkData", at = @At("HEAD"))
+	private void retroapi$beforeHandleWorldChunk(ChunkDataS2CPacket packet, CallbackInfo ci,
+			@Share("blockEntityIds") LocalRef<Map<BlockEntity, Integer>> blockEntityIds) {
+		Map<BlockEntity, Integer> ids = new IdentityHashMap<>();
+		// A copy: RetroDragon's thread can add one meanwhile.
+		for (BlockEntity be : new ArrayList<>(world.getChunk(packet.x >> 4, packet.z >> 4).blockEntities.values())) {
+			ids.put(be, world.getBlockId(be.x, be.y, be.z));
+		}
+		blockEntityIds.set(ids);
+	}
+
 	@Inject(method = "handleChunkData", at = @At("RETURN"))
-	private void retroapi$afterHandleWorldChunk(ChunkDataS2CPacket packet, CallbackInfo ci) {
+	private void retroapi$afterHandleWorldChunk(ChunkDataS2CPacket packet, CallbackInfo ci,
+			@Share("blockEntityIds") LocalRef<Map<BlockEntity, Integer>> blockEntityIds) {
 		WorldChunkPacketAccess access = (WorldChunkPacketAccess) packet;
 		int[] xPositions = access.retroapi$getXmetaPositions();
 		Map<String, Map<Integer, Integer>> blockData = access.retroapi$getBlockData();
@@ -83,6 +115,21 @@ public class ClientNetworkHandlerMixin {
 		// The packet is the whole truth for its block range: a modded block the server removed there (a
 		// quarry digging ore, 10+ changes in a tick arrive as one region packet) must not stay behind.
 		boolean cleared = retroapi$clearRange(extended, packet);
+		int[] indices = access.retroapi$getExtIndices();
+		int[] blockIds = access.retroapi$getExtBlockIds();
+		int[] meta = access.retroapi$getExtMeta();
+		for (int i = 0; i < access.retroapi$getExtCount(); i++) {
+			extended.set(indices[i], blockIds[i], meta[i]);
+		}
+
+		// These writes skip Chunk.setBlock, which removes a replaced block's block entity (see WorldChunkMixin).
+		for (Map.Entry<BlockEntity, Integer> before : blockEntityIds.get().entrySet()) {
+			BlockEntity be = before.getKey();
+			if (world.getBlockId(be.x, be.y, be.z) != before.getValue() && !(be instanceof PistonBlockEntity)) {
+				world.removeBlockEntity(be.x, be.y, be.z);
+			}
+		}
+
 		if (access.retroapi$getExtCount() == 0 && xPositions == null && blockData == null) {
 			if (cleared) {
 				chunk.populateHeightMapOnly();
@@ -90,13 +137,6 @@ public class ClientNetworkHandlerMixin {
 					packet.x + packet.sizeX - 1, packet.y + packet.sizeY - 1, packet.z + packet.sizeZ - 1);
 			}
 			return;
-		}
-		int[] indices = access.retroapi$getExtIndices();
-		int[] blockIds = access.retroapi$getExtBlockIds();
-		int[] meta = access.retroapi$getExtMeta();
-
-		for (int i = 0; i < access.retroapi$getExtCount(); i++) {
-			extended.set(indices[i], blockIds[i], meta[i]);
 		}
 
 		// Secondary meta (state index bits 4-11) rides the same packet.

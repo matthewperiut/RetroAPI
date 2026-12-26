@@ -1,5 +1,6 @@
 package com.periut.retroapi.commands.builtin;
 
+import com.periut.retroapi.gamerule.HeldSun;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.periut.retroapi.commands.RetroCommandSource;
@@ -52,7 +53,7 @@ public final class MiscCommands {
                     throw RetroCommandSource.REQUIRES_PLAYER.create();
                 }
 
-                final long time = world.getTime();
+                final long time = HeldSun.dayTime(world); // what /time query day says
                 source.sendFeedback(Text.literal("Time is " + time));
                 source.sendFeedback(Text.literal("Days: " + time / 24000));
                 return (int) (time % Integer.MAX_VALUE);

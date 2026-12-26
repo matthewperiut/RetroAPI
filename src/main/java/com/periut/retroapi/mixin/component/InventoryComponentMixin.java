@@ -27,6 +27,7 @@ public class InventoryComponentMixin {
 
 	@Inject(method = "write", at = @At("TAIL"))
 	private void retroapi$writeComponents(DataOutputStream out, CallbackInfo ci) {
+		if (com.periut.retroapi.network.RetroWire.writingVanilla()) return;
 		if (this.contents != null) {
 			for (ItemStack stack : this.contents) {
 				ComponentWire.write(out, stack);

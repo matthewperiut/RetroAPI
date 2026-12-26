@@ -63,7 +63,8 @@ public final class ModOptions {
 	 */
 	public static final float DEFAULT_FOG_DENSITY = 0.2F;
 	public static final float DEFAULT_CLOUD_HEIGHT = 0.0F;
-	public static final float DEFAULT_FPS_LIMIT = 1.0F;
+	/** The VSync stop. */
+	public static final float DEFAULT_FPS_LIMIT = 0.0F;
 	public static final float DEFAULT_RENDER_DISTANCE = 10.0F / 30.0F;
 	public static final float DEFAULT_BRIGHTNESS = 0.0F;
 	public static final float DEFAULT_GUI_SCALE = 0.0F;
@@ -211,7 +212,7 @@ public final class ModOptions {
 	 */
 	public static boolean fpsLimitActive() {
 		return fpsLimitEnabled()
-			&& (!Mods.HAS_RETRODRAGON || ApiBridge.hasFrameLimit());
+			&& !Mods.HAS_RETRODRAGON_WITHOUT_SYNC;
 	}
 
 	/**

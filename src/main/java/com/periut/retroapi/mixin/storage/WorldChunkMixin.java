@@ -8,6 +8,7 @@ import com.periut.retroapi.storage.ExtendedBlocksAccess;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.PistonBlockEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
@@ -31,6 +32,7 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 	@Shadow public int x;
 	@Shadow public int z;
 	@Shadow public boolean dirty;
+	@Shadow public boolean loaded;
 	@Shadow public Map<BlockPos, BlockEntity> blockEntities;
 	@Shadow public byte[] heightmap;
 	@Shadow public int minHeightmapValue;
@@ -127,9 +129,9 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 				}
 				// Extended blocks are stored as 0 in the vanilla byte array.
 				// Vanilla's setBlockAt checks old == new and skips all updates if equal.
-				// Set to 1 (stone) temporarily so vanilla sees a real change (1 -> rawId).
+				// Set to 1 (stone) temporarily so vanilla sees a real change (1 -> rawId); 2 (grass) for stone itself.
 				int byteIndex = x << 11 | z << 7 | y;
-				blocks[byteIndex] = 1;
+				blocks[byteIndex] = (byte) (rawId == 1 ? 2 : 1);
 			}
 			// Let vanilla handle the rest
 		}
@@ -162,6 +164,7 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 				if (oldBlock != null && world != null && !world.isRemote) {
 					oldBlock.onBreak(world, this.x * 16 + x, y, this.z * 16 + z);
 				}
+				retroapi$dropBlockEntity(x, y, z);
 			}
 
 			// Let vanilla clear the byte array position
@@ -202,13 +205,35 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 				if (oldBlock != null && world != null && !world.isRemote) {
 					oldBlock.onBreak(world, this.x * 16 + x, y, this.z * 16 + z);
 				}
+				retroapi$dropBlockEntity(x, y, z);
 				// Extended blocks are stored as 0 in the vanilla byte array.
 				// Vanilla's setBlockWithMetadataAt checks old == new and skips updates if equal.
-				// Set to 1 (stone) temporarily so vanilla sees a real change (1 -> rawId).
+				// Set to 1 (stone) temporarily so vanilla sees a real change (1 -> rawId); 2 (grass) for stone itself.
 				int byteIndex = x << 11 | z << 7 | y;
-				blocks[byteIndex] = 1;
+				blocks[byteIndex] = (byte) (rawId == 1 ? 2 : 1);
 			}
 			// Let vanilla handle the rest
+		}
+	}
+
+	/** The same for a vanilla block: vanilla has just written the new id and skips the old block's onBreak here. */
+	@Inject(method = "setBlock(IIIII)Z", at = @At(value = "FIELD", target = "Lnet/minecraft/world/World;isRemote:Z"))
+	private void retroapi$dropVanillaBlockEntity(int x, int y, int z, int rawId, int meta, CallbackInfoReturnable<Boolean> cir) {
+		retroapi$dropBlockEntity(x, y, z);
+	}
+
+	/**
+	 * Client: removes the block entity of a block the server replaced. onBreak, which does it elsewhere, does not run
+	 * for a block packet, so an alarm or a machine another player took away stayed in the chunk and was heard until the
+	 * chunk unloaded. Called once the old id is gone: with it still there the lookup would make the block entity again.
+	 */
+	@Unique
+	private void retroapi$dropBlockEntity(int x, int y, int z) {
+		if (world == null || !world.isRemote) return;
+		BlockEntity be = blockEntities.get(new BlockPos(x, y, z));
+		// A moving piston ends by itself, and until then pushes whoever stands there.
+		if (be != null && !(be instanceof PistonBlockEntity)) {
+			world.removeBlockEntity(this.x * 16 + x, y, this.z * 16 + z);
 		}
 	}
 
@@ -312,6 +337,11 @@ public abstract class WorldChunkMixin implements ExtendedBlocksAccess {
 			} else {
 				cir.setReturnValue(existing);
 			}
+			return;
+		}
+		// Unloaded, but RetroDragon is still drawing it: a new block entity would go to whatever chunk is here now.
+		if (!loaded) {
+			cir.setReturnValue(null);
 			return;
 		}
 

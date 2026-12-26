@@ -25,12 +25,12 @@ public class BlockDustParticleRetroAPI extends BlockDustParticle {
             this.blue = 0.0f;
         }
 
-        float columns = AtlasExpander.terrainAtlasSize / 16.0f;
-        float subSpriteSize = 0.015609375f * 256.0f / AtlasExpander.terrainAtlasSize;
+        float columns = AtlasExpander.terrainDivisor() / 16.0f;
+        float subSpriteSize = 0.015609375f * 256.0f / AtlasExpander.terrainDivisor();
 
-        float f2 = ((float) (this.textureId % (int) columns) + this.prevU / 4.0f) / columns;
+        float f2 = ((float) (this.textureId % 16) + this.prevU / 4.0f) / columns;
         float f3 = f2 + subSpriteSize;
-        float f4 = ((float) (this.textureId / (int) columns) + this.prevV / 4.0f) / columns;
+        float f4 = ((float) (this.textureId / 16) + this.prevV / 4.0f) / columns;
         float f5 = f4 + subSpriteSize;
 
         float f6 = 0.1f * this.scale;

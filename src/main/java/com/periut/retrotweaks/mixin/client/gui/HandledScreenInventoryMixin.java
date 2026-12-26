@@ -33,9 +33,7 @@ import java.util.List;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.item.ItemStack;
-import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.screen.DispenserScreenHandler;
-import net.minecraft.screen.FurnaceScreenHandler;
 import net.minecraft.screen.PlayerScreenHandler;
 import net.minecraft.screen.slot.Slot;
 
@@ -469,10 +467,15 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 			/** - Do nothing if slot item does not match held item or if the slot is full */
 			if (  (null != slotItemToExamine)
-			   && (  (!slotItemToExamine.isItemEqual(rightClickPersistentStack))
+			   && (  (!SlotHelper.isSameItem(slotItemToExamine, rightClickPersistentStack))
 				  || (slotItemToExamine.count == rightClickPersistentStack.getMaxCount())
 			      )
 			) {
+				return;
+			}
+
+			/** - Do nothing on a result slot: a click there takes the result instead */
+			if (!slot.canInsert(rightClickPersistentStack)) {
 				return;
 			}
 
@@ -539,20 +542,14 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 			   && (null != slotItemToExamine)
 			) {
 				/** - Prevent transfers if items in slots do not match */
-				transferAllowed = cursorStack.isItemEqual(slotItemToExamine);
+				transferAllowed = SlotHelper.isSameItem(cursorStack, slotItemToExamine);
 			}
 
-			/** - Prevent illegal transfers that can cause bugs/dupes */
-			if (  (slot.id == 0) && (handler instanceof CraftingScreenHandler)
-			   || (slot.id == 2) && (handler instanceof FurnaceScreenHandler)
-			   || (  (handler instanceof PlayerScreenHandler)
-				  && (  (slot.id == 0)
-					 ||	(slot.id == 5)
-					 ||	(slot.id == 6)
-					 ||	(slot.id == 7)
-					 ||	(slot.id == 8)
-				     )
-			      )
+			/** - Prevent illegal transfers that can cause bugs/dupes: a slot that refuses its own item is a
+			 *    result (crafting, furnace, any machine), and only a real click on it uses up what it costs.
+			 *    Handler slots 5-8 of the inventory are the armor slots. */
+			if (  (!slot.canInsert(itemBeingTransfered))
+			   || (handler instanceof PlayerScreenHandler) && (slot.id >= 5) && (slot.id <= 8)
 			) {
 				transferAllowed = false;
 			}
@@ -571,15 +568,14 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		// One item per wheel notch, towards the slot (negative) or the cursor.
 		boolean toSlot = 0 > numTurns;
 		int max = transferItem.getMaxCount();
+		int slotMax = Math.min(max, slot.getMaxItemCount());
 		for (int turnIndex = 0; turnIndex < abs(numTurns); turnIndex++) {
-			if (toSlot ? (0 == cursorAmount || slotAmount >= max) : (0 == slotAmount || cursorAmount >= max)) break;
+			if (toSlot ? (0 == cursorAmount || slotAmount >= slotMax) : (0 == slotAmount || cursorAmount >= max)) break;
 			cursorAmount += toSlot ? -1 : 1;
 			slotAmount += toSlot ? 1 : -1;
 		}
-		minecraft.player.inventory.setCursorStack(0 == cursorAmount ? null
-			: new ItemStack(transferItem.itemId, cursorAmount, transferItem.getDamage()));
-		slot.setStack(0 == slotAmount ? null
-			: new ItemStack(transferItem.itemId, slotAmount, transferItem.getDamage()));
+		minecraft.player.inventory.setCursorStack(SlotHelper.withCount(transferItem, cursorAmount));
+		slot.setStack(SlotHelper.withCount(transferItem, slotAmount));
 	}
 
 	@Unique private boolean retrotweaks$handleRightClick(Slot clickedSlot) {
@@ -590,11 +586,16 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 
 			if (null != clickedSlot) {
 
+				/** - Let vanilla minecraft handle a result slot: no drag starts on a slot that takes nothing in */
+				if (!clickedSlot.canInsert(cursorStack)) {
+					return false;
+				}
+
 				/** - Record how many items are in the slot */
 				if (null != clickedSlot.getStack()) {
 
 					/** - Let vanilla minecraft handle right click with an item onto a different item */
-					if ( !cursorStack.isItemEqual(clickedSlot.getStack()) ) {
+					if ( !SlotHelper.isSameItem(cursorStack, clickedSlot.getStack()) ) {
 						return false;
 					}
 
@@ -682,13 +683,29 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 		return false;
 	}
 
-	/** Singleplayer only: puts the dragged stack back on the cursor and every crossed slot back to its pre-drag count. */
-	@Unique private void retrotweaks$restoreSlots(ItemStack stack, int cursorAmount, List<Slot> slots, List<Integer> existingAmounts) {
-		minecraft.player.inventory.setCursorStack(new ItemStack(stack.itemId, cursorAmount, stack.getDamage()));
+	/**
+	 * Singleplayer only: puts the dragged stack back on the cursor and every crossed slot back to its pre-drag count.
+	 *
+	 * <p>False, with nothing touched, when the cursor and those slots no longer add up to what the drag started
+	 * with (a furnace burnt the coal, a hotkey moved a stack): the old counts would then make or lose items.
+	 */
+	@Unique private boolean retrotweaks$restoreSlots(ItemStack stack, int cursorAmount, List<Slot> slots, List<Integer> existingAmounts) {
+		ItemStack cursorStack = minecraft.player.inventory.getCursorStack();
+		if (null != cursorStack && !SlotHelper.isSameItem(cursorStack, stack)) return false;
+
+		int missing = cursorAmount - (null != cursorStack ? cursorStack.count : 0);
 		for (int index = 0; index < slots.size(); index++) {
-			int existing = existingAmounts.get(index);
-			slots.get(index).setStack(0 != existing ? new ItemStack(stack.itemId, existing, stack.getDamage()) : null);
+			ItemStack slotStack = slots.get(index).getStack();
+			if (null != slotStack && !SlotHelper.isSameItem(slotStack, stack)) return false;
+			missing += existingAmounts.get(index) - (null != slotStack ? slotStack.count : 0);
 		}
+		if (0 != missing) return false;
+
+		minecraft.player.inventory.setCursorStack(SlotHelper.withCount(stack, cursorAmount));
+		for (int index = 0; index < slots.size(); index++) {
+			slots.get(index).setStack(SlotHelper.withCount(stack, existingAmounts.get(index)));
+		}
+		return true;
 	}
 
 	/** On a server slots cannot be set directly, so pick the distributed items back up with clicks (all but the newest slot). */
@@ -717,6 +734,11 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	@Unique private boolean retrotweaks$handleLeftClickWithItem(ItemStack cursorStack, Slot clickedSlot, boolean isClientOnServer) {
 		if (null != clickedSlot) {
 
+			/** - Let vanilla minecraft handle a result slot: no drag starts on a slot that takes nothing in */
+			if (!clickedSlot.canInsert(cursorStack)) {
+				return false;
+			}
+
 			/** - Record how many items are in the slot and how many items are needed to fill the slot */
 			if (null != clickedSlot.getStack()) {
 
@@ -727,7 +749,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					}
 
 					/** - Let vanilla minecraft handle left click with an item onto a different item */
-					if ( !cursorStack.isItemEqual(clickedSlot.getStack()) ) {
+					if ( !SlotHelper.isSameItem(cursorStack, clickedSlot.getStack()) ) {
 						return false;
 					}
 				}
@@ -771,12 +793,13 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	 * {@link PlayerScreenHandler} (armor routing above), {@link DispenserScreenHandler} (the router's
 	 * plain clicks would bypass the server-side {@code multiplayerShiftClickDispensers} gate), and the
 	 * creative screen (no OTHER container to route to; {@code CreativeScreenHandler.quickMove} owns its
-	 * shift-click).
+	 * shift-click). Slots that refuse their own item are results: the container's own shift-click knows how to
+	 * craft in bulk, and the router could not put back what found no room.
 	 */
 	@Unique private boolean retrotweaks$isPriorityShiftClickEligible(Slot clickedSlot) {
 		return clickedSlot != null
 			&& clickedSlot.hasStack()
-			&& !(clickedSlot instanceof CraftingResultSlot)
+			&& clickedSlot.canInsert(clickedSlot.getStack())
 			&& !(handler instanceof PlayerScreenHandler)
 			&& !(handler instanceof DispenserScreenHandler)
 			&& !(handler instanceof CreativeScreenHandler)
@@ -824,9 +847,9 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	 * and a plain shift-click send items to the same place.
 	 */
 	@Unique private void retrotweaks$dragShiftClick() {
-		if (Config.INVENTORY.modern.prioritySlotShiftClick && retrotweaks$isPriorityShiftClickEligible(slot)) {
-			PriorityShiftClick.shiftClick(slot, handler);
-		} else {
+		// A slot in no priority group (e.g. slots a mod appended) is refused by shiftClick: plain shift-click it.
+		if (!(Config.INVENTORY.modern.prioritySlotShiftClick && retrotweaks$isPriorityShiftClickEligible(slot)
+				&& PriorityShiftClick.shiftClick(slot, handler))) {
 			retrotweaks$click(slot.id, 0, true);
 		}
 	}
@@ -835,6 +858,11 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 	{
 		/** - Do nothing if slot has already been added to Left-click + Drag logic */
 		if (!leftClickHoveredSlots.contains(slot)) {
+			/** - Do nothing on a result slot: a click there takes the result instead */
+			if (!slot.canInsert(leftClickPersistentStack)) {
+				return true;
+			}
+
 			ItemStack slotItemToExamine = slot.getStack();
 
 			boolean isClientOnServer = minecraft.world.isRemote;
@@ -846,13 +874,13 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					return true;
 				}
 
-				if (!slotItemToExamine.isItemEqual(leftClickPersistentStack)) {
+				if (!SlotHelper.isSameItem(slotItemToExamine, leftClickPersistentStack)) {
 					return true;
 				}
 			}
 
-			/** - Do nothing if there are no more items to distribute */
-			if (1.0 == (double)leftClickItemAmount / (double)leftClickHoveredSlots.size()) {
+			/** - Do nothing if there are no more items to distribute (the first slot counts, it is listed late) */
+			if (leftClickItemAmount <= Math.max(1, leftClickHoveredSlots.size())) {
 				return true;
 			}
 
@@ -861,6 +889,12 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 				if (leftClickHoveredSlots.isEmpty())
 				{
 					leftClickHoveredSlots.add(lastLMBSlot);
+				}
+
+				/** - Slots cannot return to normal on a server. When they cannot here either, end the drag */
+				if (!isClientOnServer && !retrotweaks$restoreSlots(leftClickPersistentStack, leftClickItemAmount, leftClickHoveredSlots, leftClickExistingAmount)) {
+					retrotweaks$resetLeftClickDragVariables();
+					return true;
 				}
 
 				leftClickHoveredSlots.add(slot);
@@ -876,19 +910,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 					leftClickExistingAmount.add(0);
 				}
 
-				/** - Slots cannot return to normal on a server */
-				List<Integer> leftClickAmountToFill = new ArrayList<>();
-				if (!isClientOnServer) {
-					minecraft.player.inventory.setCursorStack(new ItemStack(leftClickPersistentStack.itemId, leftClickItemAmount, leftClickPersistentStack.getDamage()));
-					for (int leftClickHoveredSlotsIndex = 0; leftClickHoveredSlotsIndex < leftClickHoveredSlots.size(); leftClickHoveredSlotsIndex++) {
-						leftClickAmountToFill.add(leftClickAmountToFillPersistent.get(leftClickHoveredSlotsIndex));
-						if (0 != leftClickExistingAmount.get(leftClickHoveredSlotsIndex)) {
-							leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).setStack(new ItemStack(leftClickPersistentStack.itemId, leftClickExistingAmount.get(leftClickHoveredSlotsIndex), leftClickPersistentStack.getDamage()));
-						} else {
-							leftClickHoveredSlots.get(leftClickHoveredSlotsIndex).setStack(null);
-						}
-					}
-				}
+				List<Integer> leftClickAmountToFill = new ArrayList<>(leftClickAmountToFillPersistent);
 
 				/** - Prepare to distribute over slots */
 				int numberOfSlotsRemainingToFill = leftClickHoveredSlots.size();
@@ -905,7 +927,7 @@ public abstract class HandledScreenInventoryMixin extends Screen {
 							itemsPerSlot = leftClickRemainingItemAmount / numberOfSlotsRemainingToFill;
 
 							if (0 != itemsPerSlot) {
-								for (int slotsToCheckIndex = 0; slotsToCheckIndex < leftClickAmountToFill.size(); slotsToCheckIndex++) {
+								for (int slotsToCheckIndex = 0; slotsToCheckIndex < leftClickHoveredSlots.size(); slotsToCheckIndex++) {
 									if (0 != leftClickAmountToFill.get(slotsToCheckIndex) && leftClickAmountToFill.get(slotsToCheckIndex) < itemsPerSlot) {
 										/** - Just fill the slot and return */
 										for (int fillTheAmountIndex = 0; fillTheAmountIndex < leftClickAmountToFill.get(slotsToCheckIndex); fillTheAmountIndex++) {

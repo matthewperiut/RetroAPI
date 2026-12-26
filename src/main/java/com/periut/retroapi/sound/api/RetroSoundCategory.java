@@ -22,6 +22,9 @@ public final class RetroSoundCategory {
 	/** Environmental ambience: birds, wind, caves, insects and the like. */
 	public static final RetroSoundCategory AMBIENT = new RetroSoundCategory("ambient").include("ambient.cave.");
 
+	/** Sounds that do not get quieter with distance, only panned: ambience played around the player, who then walks on. */
+	public static final RetroSoundCategory NO_FALLOFF = new RetroSoundCategory("no_falloff");
+
 	private final String name;
 	private final List<String> ids = new CopyOnWriteArrayList<>();
 	private volatile DoubleSupplier volume = () -> 1.0;

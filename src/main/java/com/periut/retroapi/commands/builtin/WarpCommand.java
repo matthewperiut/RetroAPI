@@ -19,6 +19,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
@@ -147,9 +148,9 @@ public final class WarpCommand {
         for (int i = 0; i + FIELDS_PER_WARP <= fields.length; i += FIELDS_PER_WARP) {
             try {
                 warps.put(fields[i], new Position(
-                    Double.parseDouble(fields[i + 1]),
-                    Double.parseDouble(fields[i + 2]),
-                    Double.parseDouble(fields[i + 3])));
+                    parse(fields[i + 1]),
+                    parse(fields[i + 2]),
+                    parse(fields[i + 3])));
             } catch (final NumberFormatException ignored) {
                 // One unreadable entry should not cost the player the rest of their warps.
             }
@@ -157,11 +158,16 @@ public final class WarpCommand {
         return warps;
     }
 
+    /** Older versions wrote the system's decimal separator, a comma in many languages. */
+    private static double parse(final String number) {
+        return Double.parseDouble(number.replace(',', '.'));
+    }
+
     private static void write(final PlayerEntity player, final Map<String, Position> warps) {
         final StringBuilder builder = new StringBuilder();
         for (final Map.Entry<String, Position> warp : warps.entrySet()) {
             builder.append(warp.getKey()).append(' ')
-                .append(String.format("%.1f %.1f %.1f", warp.getValue().x(), warp.getValue().y(), warp.getValue().z()))
+                .append(String.format(Locale.ROOT, "%.1f %.1f %.1f", warp.getValue().x(), warp.getValue().y(), warp.getValue().z()))
                 .append(' ');
         }
         ((PlayerWarps) player).spc$setWarpString(builder.toString());

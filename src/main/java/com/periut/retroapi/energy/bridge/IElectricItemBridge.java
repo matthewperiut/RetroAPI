@@ -44,12 +44,14 @@ public interface IElectricItemBridge extends EnergyItem, BridgedEnergy {
 	/**
 	 * IC2 {@code ElectricItem.charge}: puts up to {@code amount} E into the stack.
 	 *
+	 * <p>As in IC2 a stack of several takes and gives nothing: they share one charge, so it would count once per item.
+	 *
 	 * @param tier                the charger's tier; items of a higher tier take nothing
 	 * @param ignoreTransferLimit skip {@link #getTransferLimit}
 	 * @return E accepted (or that would be, when simulating)
 	 */
 	static long charge(ItemStack stack, long amount, int tier, boolean ignoreTransferLimit, boolean simulate) {
-		if (stack == null || !(stack.getItem() instanceof IElectricItemBridge item) || item.getTier() > tier) {
+		if (stack == null || stack.count > 1 || !(stack.getItem() instanceof IElectricItemBridge item) || item.getTier() > tier) {
 			return 0;
 		}
 		long stored = item.getStoredEnergy(stack);
@@ -69,7 +71,7 @@ public interface IElectricItemBridge extends EnergyItem, BridgedEnergy {
 	 * @return E removed (or that would be, when simulating)
 	 */
 	static long discharge(ItemStack stack, long amount, int tier, boolean ignoreTransferLimit, boolean simulate) {
-		if (stack == null || !(stack.getItem() instanceof IElectricItemBridge item) || item.getTier() > tier) {
+		if (stack == null || stack.count > 1 || !(stack.getItem() instanceof IElectricItemBridge item) || item.getTier() > tier) {
 			return 0;
 		}
 		long stored = item.getStoredEnergy(stack);

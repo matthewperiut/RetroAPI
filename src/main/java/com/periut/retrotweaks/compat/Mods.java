@@ -1,5 +1,7 @@
 package com.periut.retrotweaks.compat;
 
+import net.fabricmc.loader.api.VersionParsingException;
+import net.fabricmc.loader.api.metadata.version.VersionPredicate;
 import net.fabricmc.loader.api.FabricLoader;
 
 /**
@@ -35,6 +37,17 @@ public final class Mods {
 	public static final boolean HAS_RETROAUTH = isLoaded(RETROAUTH);
 	public static final boolean HAS_RETRODRAGON = isLoaded(RETRODRAGON);
 	public static final boolean HAS_STATIONAPI = isLoaded(STATIONAPI);
+
+	/** RetroDragon older than 0.1.6: its {@code Display.sync} is a no-op and it has no frame limiter. */
+	public static final boolean HAS_RETRODRAGON_WITHOUT_SYNC = FabricLoader.getInstance().getModContainer(RETRODRAGON)
+		.map(mod -> {
+			try {
+				return VersionPredicate.parse("<0.1.6").test(mod.getMetadata().getVersion());
+			} catch (VersionParsingException e) {
+				return false;
+			}
+		})
+		.orElse(false);
 
 	public static boolean isLoaded(String modId) {
 		return FabricLoader.getInstance().isModLoaded(modId);

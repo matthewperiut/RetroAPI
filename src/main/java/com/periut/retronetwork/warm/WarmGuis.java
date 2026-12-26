@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Which RetroAPI screen each block entity class opens, learned on a dedicated server from {@code RetroGuis.openGUI}
- * and kept in {@code config/retronetwork-warm-guis.txt}.
+ * and kept in {@code config/retronetwork-warm-guis.txt}. Empty: the class has more than one.
  */
 public final class WarmGuis {
 
@@ -29,7 +29,12 @@ public final class WarmGuis {
 
 	public static void learn(Object inventory, String guiId) {
 		if (!(inventory instanceof BlockEntity be) || FabricLoader.getInstance().getEnvironmentType() != EnvType.SERVER) return;
-		if (guiId.equals(GUIS.put(be.getClass().getName(), guiId))) return;
+		String cls = be.getClass().getName();
+		String known = GUIS.get(cls);
+		// One class with several screens (engines, pipes): no telling which a click opens, so none opens early.
+		String gui = known == null || known.equals(guiId) ? guiId : "";
+		if (gui.equals(known)) return;
+		GUIS.put(cls, gui);
 		save();
 	}
 

@@ -20,7 +20,9 @@ public final class FurnaceModel {
 		if (f.burnTime == 0 && inv.retronetwork$canSmelt()) {
 			ItemStack fuel = f.getStack(1);
 			f.fuelTime = f.burnTime = ((FurnaceFuelAccessor) f).retroapi$getFuelTime(fuel);
-			if (f.burnTime > 0 && fuel != null) {
+			// An open screen's fuel is the server's to take: if its input ran out first it never burns this piece,
+			// and it would not resend a stack it never changed.
+			if (complete && f.burnTime > 0 && fuel != null) {
 				fuel.count--;
 				if (fuel.count == 0) f.setStack(1, null);
 			}

@@ -1,5 +1,6 @@
 package com.periut.retronetwork.modsync;
 
+import com.periut.retroapi.network.RetroAPINetworking;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.ornithemc.osl.networking.api.ChannelIdentifiers;
 import net.ornithemc.osl.networking.api.ChannelRegistry;
@@ -24,6 +25,9 @@ public final class ModSyncNet {
 	static void register() {
 		ChannelRegistry.register(BATCH, true, false);
 		ChannelRegistry.register(BATCH_Z, true, false);
+		// The same queue as RetroAPI's own block entity channel: a delta must not pass the full state it builds on.
+		RetroAPINetworking.BEHIND_BLOCKS.add(BATCH);
+		RetroAPINetworking.BEHIND_BLOCKS.add(BATCH_Z);
 	}
 
 	public static void writeVarInt(DataOutput out, int v) throws IOException {

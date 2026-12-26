@@ -71,7 +71,7 @@ public final class SetBlockCommand {
             FillCommand.destroy(world, x, y, z);
         }
 
-        if (!world.setBlock(x, y, z, block.blockId(), block.meta())) {
+        if (!FillCommand.place(world, x, y, z, block)) {
             throw ERROR_FAILED.create();
         }
 

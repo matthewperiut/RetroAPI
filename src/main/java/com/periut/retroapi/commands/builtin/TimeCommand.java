@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
+import com.periut.retroapi.gamerule.HeldSun;
 import com.periut.retroapi.text.Text;
 import net.minecraft.world.World;
 
@@ -34,14 +35,13 @@ public final class TimeCommand {
             .then(literal("query")
                 .then(literal("daytime").executes(context -> query(context, timeOfDay(world(context)))))
                 .then(literal("gametime").executes(context -> query(context, (int) (world(context).getTime() % Integer.MAX_VALUE))))
-                .then(literal("day").executes(context -> query(context, (int) (world(context).getTime() / DAY_LENGTH))))));
+                .then(literal("day").executes(context -> query(context, (int) (HeldSun.dayTime(world(context)) / DAY_LENGTH))))));
     }
 
     private static int set(final CommandContext<RetroCommandSource> context, final int target) throws CommandSyntaxException {
         final World world = world(context);
         // Beta's clock only counts up, so setting the time means advancing to the next occurrence.
-        final long time = world.getTime();
-        world.setTime(time + (target - time % DAY_LENGTH + DAY_LENGTH) % DAY_LENGTH);
+        world.setTime(world.getTime() + Math.floorMod(target - HeldSun.dayTime(world), DAY_LENGTH));
 
         context.getSource().sendFeedback(Text.literal("Set the time to " + target));
         return target;
@@ -62,7 +62,7 @@ public final class TimeCommand {
     }
 
     private static int timeOfDay(final World world) {
-        return (int) (world.getTime() % DAY_LENGTH);
+        return (int) Math.floorMod(HeldSun.dayTime(world), (long) DAY_LENGTH);
     }
 
     private static World world(final CommandContext<RetroCommandSource> context) throws CommandSyntaxException {

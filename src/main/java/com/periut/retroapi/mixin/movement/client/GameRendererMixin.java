@@ -1,7 +1,6 @@
 package com.periut.retroapi.mixin.movement.client;
 
 import com.periut.retroapi.movement.api.EntitySwimming;
-import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.entity.LivingEntity;
@@ -48,28 +47,14 @@ public abstract class GameRendererMixin {
 
     @WrapOperation(method = "renderWorld", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;getFov(F)F"), require = 0)
     public float redirectToCustomFov(GameRenderer instance, float value, Operation<Float> original) {
-        return getFovMultiplier(value, false);
+        // The game's own answer (which other mods may have changed), times the movement effect.
+        return original.call(instance, value) * (lastMovementFovMultiplier + (movementFovMultiplier - lastMovementFovMultiplier) * value);
     }
 
     @Unique
     public float getFovMultiplier(float f, boolean isHand) {
-        LivingEntity entity = this.client.camera;
-        float fov = 70F;
-
-        if (entity.isInFluid(Material.WATER)) {
-            fov *= 60.0F / 70.0F;
-        }
-
-        if (entity.health <= 0) {
-            float deathTimeFov = (float) entity.deathTime + f;
-            fov /= (1.0F - 500F / (deathTimeFov + 500F)) * 2.0F + 1.0F;
-        }
-
-        if (!isHand) {
-            fov *= lastMovementFovMultiplier + (movementFovMultiplier - lastMovementFovMultiplier) * f;
-        }
-
-        return fov;
+        float fov = getFov(f);
+        return isHand ? fov : fov * (lastMovementFovMultiplier + (movementFovMultiplier - lastMovementFovMultiplier) * f);
     }
 
     @Inject(method = "renderFirstPersonHand", at = @At(value = "HEAD"))

@@ -31,6 +31,11 @@ final class BlockDataSyncServer {
 			if (dx * dx + dz * dz > RANGE * RANGE) {
 				continue;
 			}
+			// The block first. A block placed this tick reaches the client with the chunk map's flush at
+			// the end of the tick, after this data, and a client that sees the block id change drops the
+			// position's data: someone else's freshly placed clad block came up bare. With the block
+			// already there, the later flush changes nothing and the data stays.
+			player.networkHandler.sendPacket(new net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket(x, y, z, world));
 			ServerPlayNetworking.send(player, RetroAPINetworking.BLOCK_DATA_CHANNEL, buf -> {
 				buf.writeInt(x);
 				buf.writeInt(y);

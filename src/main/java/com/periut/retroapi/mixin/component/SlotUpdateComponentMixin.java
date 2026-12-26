@@ -36,6 +36,7 @@ public class SlotUpdateComponentMixin {
 		if (retroapi$LOG) {
 			com.periut.retroapi.RetroAPI.LOGGER.info("[SLOTSYNC] slot {} stack {}", this.slot, this.stack);
 		}
+		if (com.periut.retroapi.network.RetroWire.writingVanilla()) return;
 		ComponentWire.write(out, this.stack);
 	}
 

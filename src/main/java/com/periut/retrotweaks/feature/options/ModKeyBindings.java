@@ -28,8 +28,8 @@ public final class ModKeyBindings {
 	 */
 	public static final KeyBinding DISABLE_BLOCK_INTERACTIONS = new KeyBinding("No Interactions", Keyboard.KEY_LSHIFT);
 
-	/** Hold to zoom the camera in. From UniTweaks' FOV slider feature. Defaults to C. */
-	public static final KeyBinding ZOOM = new KeyBinding("Zoom", Keyboard.KEY_C);
+	/** Hold to zoom the camera in. From UniTweaks' FOV slider feature. Defaults to H: C, its default there, is EE2's Extra Function. */
+	public static final KeyBinding ZOOM = new KeyBinding("Zoom", Keyboard.KEY_H);
 
 	/**
 	 * Toggles the debug profiler graph on its own when "Debug Graph Needs Shift+F3" is off.

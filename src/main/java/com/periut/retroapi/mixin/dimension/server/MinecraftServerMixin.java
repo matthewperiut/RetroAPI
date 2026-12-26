@@ -102,8 +102,10 @@ public abstract class MinecraftServerMixin {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void retroapi$tickModdedWorlds(CallbackInfo ci) {
 		for (ServerWorld world : retroapi$moddedWorlds.values()) {
+			// save-off only reaches the worlds array, and every world writes level.dat.
+			world.savingDisabled = this.worlds[0].savingDisabled;
 			if (this.ticks % 20 == 0) {
-				this.playerManager.sendToDimension(new WorldTimeUpdateS2CPacket(world.getTime()), world.dimension.id);
+				this.playerManager.sendToDimension(new WorldTimeUpdateS2CPacket(com.periut.retroapi.gamerule.HeldSun.dayTime(world)), world.dimension.id);
 			}
 			world.tick();
 			while (world.doLightingUpdates()) {

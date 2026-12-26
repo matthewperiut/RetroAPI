@@ -3,6 +3,7 @@ package com.periut.retroapi.registry;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 import net.minecraft.block.Block;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
 
 public class BlockRegistration {
 	private final NamespacedIdentifier id;
@@ -25,7 +26,11 @@ public class BlockRegistration {
 		return block;
 	}
 
+	/** Under StationAPI its registry makes the item, after this object is made: found by the block's id then. */
 	public BlockItem getBlockItem() {
+		if (blockItem == null && block.id < Item.ITEMS.length && Item.ITEMS[block.id] instanceof BlockItem item) {
+			return item;
+		}
 		return blockItem;
 	}
 

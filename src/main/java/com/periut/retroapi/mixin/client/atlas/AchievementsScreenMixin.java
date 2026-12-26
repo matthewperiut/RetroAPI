@@ -21,7 +21,7 @@ public abstract class AchievementsScreenMixin extends Screen {
 	)
 	private void retroapi$fixTerrainDrawTexture(AchievementsScreen self, int x, int y, int u, int v, int width, int height,
 			Operation<Void> original) {
-		float scale = 1.0F / AtlasExpander.terrainAtlasSize;
+		float scale = 1.0F / AtlasExpander.terrainDivisor();
 		Tessellator tesselator = Tessellator.INSTANCE;
 		tesselator.startQuads();
 		tesselator.vertex(x, y + height, this.zOffset, u * scale, (v + height) * scale);

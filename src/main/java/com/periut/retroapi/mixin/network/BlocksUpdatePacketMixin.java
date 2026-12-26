@@ -48,6 +48,7 @@ public class BlocksUpdatePacketMixin implements BlocksUpdatePacketAccess {
 
 	@Inject(method = "write(Ljava/io/DataOutputStream;)V", at = @At("HEAD"), cancellable = true)
 	private void retroapi$write(DataOutputStream output, CallbackInfo ci) throws IOException {
+		if (com.periut.retroapi.network.RetroWire.writingVanilla()) return;
 		output.writeInt(x);
 		output.writeInt(z);
 		output.writeShort(size);

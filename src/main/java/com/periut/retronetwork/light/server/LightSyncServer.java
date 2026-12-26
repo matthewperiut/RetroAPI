@@ -105,7 +105,8 @@ public final class LightSyncServer {
 		for (Iterator<Map.Entry<ServerPlayerEntity, PlayerLight>> it = PLAYERS.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<ServerPlayerEntity, PlayerLight> e = it.next();
 			ServerPlayerEntity player = e.getKey();
-			if (!on || player.networkHandler.disconnected || !players.contains(player)) {
+			// By identity: a respawned player is a new object equal to the dead one.
+			if (!on || player.networkHandler.disconnected || players.stream().noneMatch(p -> p == player)) {
 				it.remove();
 				continue;
 			}
@@ -122,14 +123,6 @@ public final class LightSyncServer {
 			windowStart = tick;
 		}
 	}
-
-	/**
-	 * Set while a light payload is being queued: {@code LightPacketOrderMixin} puts it in the connection's
-	 * world-packet queue. Block changes and chunk data ride that queue, and the ordinary one overtakes it;
-	 * light sent there arrived before the chunk snapshot or block change it follows, which then wrote older
-	 * light (and the client's own relight) over it for good. In the same queue the order is the tick's.
-	 */
-	public static boolean SENDING;
 
 	/** Totals since start, for tests: bytes, payloads, sections. */
 	public static final long[] TOTALS = new long[3];
@@ -231,12 +224,7 @@ public final class LightSyncServer {
 				throw new IllegalStateException(e);
 			}
 			byte[] payload = out.toByteArray();
-			SENDING = true;
-			try {
-				ServerPlayNetworking.send(this.player, RetroLight.LIGHT, payload);
-			} finally {
-				SENDING = false;
-			}
+			ServerPlayNetworking.send(this.player, RetroLight.LIGHT, payload);
 			bytes += payload.length;
 			payloads++;
 			sections += this.count;

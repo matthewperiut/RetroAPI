@@ -71,10 +71,9 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 		// stationapi:id). The data-component half lives in component.ItemStackComponentMixin, which is
 		// deliberately NOT disabled here so components keep working at runtime under StationAPI.
 		"com.periut.retroapi.mixin.register.ItemStackMixin",
-		// Id-width fixes for vanilla code StationAPI's flattening owns under StationAPI (map colour counts,
-		// falling-block NBT); off there so the two never patch the same constant or tag.
+		// Id-width fix for vanilla code StationAPI's flattening owns under StationAPI (map colour counts); off there
+		// so the two never patch the same constant.
 		"com.periut.retroapi.mixin.item.MapItemExpandMixin",
-		"com.periut.retroapi.mixin.entity.FallingBlockIdMixin",
 		"com.periut.retroapi.mixin.register.PlayerInventorySidecarMixin",
 		"com.periut.retroapi.mixin.network.BlockUpdatePacketMixin",
 		"com.periut.retroapi.mixin.network.BlocksUpdatePacketMixin",
@@ -90,6 +89,8 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 		// Sound bridge stays RetroAPI-only when StationAPI is present (its packet layer owns sounds there).
 		"com.periut.retroapi.mixin.network.ServerWorldSoundMixin",
 		"com.periut.retroapi.mixin.client.ClientNetworkHandlerMixin",
+		// StationAPI's registries own the item numbers.
+		"com.periut.retroapi.mixin.network.client.EarlyItemsMixin",
 		// Both interaction-manager mixins only widen the worldEvent(2001) break-packing constant
 		// (256 -> 1<<28). StationAPI's station-flattening mixins do the identical widening, so RetroAPI's
 		// must stay off to avoid double-@ModifyConstant on the same constant. RetroAPI's

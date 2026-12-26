@@ -1,9 +1,10 @@
 package com.periut.retrotweaks.feature.inventory;
 
+import com.periut.retroapi.component.ComponentMerge;
+import com.periut.retroapi.register.recipe.RetroRecipes;
 import com.periut.retrotweaks.compat.ApiBridge;
 
 import net.minecraft.item.ItemStack;
-import net.minecraft.recipe.SmeltingRecipeManager;
 import net.minecraft.screen.slot.Slot;
 
 /** Slot questions the inventory tweaks need to answer, plus the two furnace lookups. */
@@ -11,10 +12,23 @@ public final class SlotHelper {
 
 	private SlotHelper() {}
 
+	/** Same item, damage and component data: what a click would merge instead of swapping. */
+	public static boolean isSameItem(ItemStack a, ItemStack b) {
+		return a.isItemEqual(b) && ComponentMerge.sameComponents(a, b);
+	}
+
+	/** A copy with another count, or null for none. A stack built from id and damage would lose its component data. */
+	public static ItemStack withCount(ItemStack stack, int count) {
+		if (count == 0) return null;
+		ItemStack copy = stack.copy();
+		copy.count = count;
+		return copy;
+	}
+
 	/** True when the slot holds a stack of the same item and damage. */
 	public static boolean isItemInSlot(ItemStack stack, Slot slot) {
 		ItemStack inSlot = slot.getStack();
-		return inSlot != null && stack.isItemEqual(inSlot);
+		return inSlot != null && isSameItem(stack, inSlot);
 	}
 
 	/**
@@ -24,7 +38,7 @@ public final class SlotHelper {
 	public static int canItemFitInSlot(ItemStack stack, Slot slot) {
 		ItemStack inSlot = slot.getStack();
 		if (inSlot == null) return 1;
-		if (!stack.isItemEqual(inSlot)) return -1;
+		if (!isSameItem(stack, inSlot)) return -1;
 		return inSlot.count == inSlot.getMaxCount() ? -1 : 0;
 	}
 
@@ -36,7 +50,8 @@ public final class SlotHelper {
 		if (stack == null) return null;
 		ItemStack fromApi = ApiBridge.smeltingResult(stack);
 		if (fromApi != null) return fromApi;
-		return SmeltingRecipeManager.getInstance().craft(stack.itemId);
+		// Not vanilla's lookup by id alone: ores that share an id have a recipe per metadata.
+		return RetroRecipes.getSmeltingResult(stack);
 	}
 
 	/**

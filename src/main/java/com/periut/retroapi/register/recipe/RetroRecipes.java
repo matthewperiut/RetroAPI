@@ -160,10 +160,22 @@ public final class RetroRecipes {
 	private static final Comparator<CraftingRecipe> RETRO_RECIPE_COMPARATOR = (a, b) -> {
 		int byRank = Integer.compare(recipeRank(a), recipeRank(b));
 		if (byRank != 0) return byRank;
-		return Integer.compare(b.getSize(), a.getSize());
+		// appended recipes keep their order (the sort is stable)
+		return recipeRank(a) == 3 ? 0 : Integer.compare(b.getSize(), a.getSize());
 	};
 
+	/**
+	 * For a recipe added to vanilla's list after vanilla sorted it (ModLoader and Forge mods): every later sort
+	 * leaves it behind the others, in the order added, so it cannot start winning over a vanilla recipe.
+	 */
+	public static void keepAppended(CraftingRecipe recipe) {
+		APPENDED.add(recipe);
+	}
+
+	private static final Set<CraftingRecipe> APPENDED = Collections.newSetFromMap(new IdentityHashMap<>());
+
 	private static int recipeRank(CraftingRecipe r) {
+		if (APPENDED.contains(r)) return 3;
 		if (isShaped(r)) return 0;
 		if (isShapeless(r)) return 1;
 		return 2;

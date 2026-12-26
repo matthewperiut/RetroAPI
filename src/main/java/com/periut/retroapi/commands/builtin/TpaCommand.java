@@ -8,6 +8,7 @@ import com.periut.retroapi.commands.CommandUtil;
 import com.periut.retroapi.commands.Position;
 import com.periut.retroapi.commands.RegistrationEnvironment;
 import com.periut.retroapi.commands.RetroCommandSource;
+import com.periut.retroapi.commands.dimension.DimensionIds;
 import com.periut.retroapi.text.Formatting;
 import com.periut.retroapi.text.Text;
 import net.minecraft.entity.player.PlayerEntity;
@@ -26,7 +27,7 @@ import static com.periut.retroapi.commands.argument.EntityArgumentType.player;
  * <p>Not a vanilla command in any version, so there is no modern shape to follow.
  */
 public final class TpaCommand {
-    private static final long EXPIRY_TICKS = 2400;
+    private static final long EXPIRY_MILLIS = 120_000;
 
     private static final List<Request> REQUESTS = new ArrayList<>();
 
@@ -60,7 +61,7 @@ public final class TpaCommand {
         target.sendMessage("§7" + self.name + " wants to teleport to you.");
         target.sendMessage("§7Type \"/tpa accept\" to allow it. (expires in 2 minutes)");
 
-        REQUESTS.add(new Request(self.name, target.name, self.world.getTime()));
+        REQUESTS.add(new Request(self.name, target.name, System.currentTimeMillis()));
         source.sendFeedback(Text.literal("Sent a teleport request to " + target.name).formatted(Formatting.GRAY));
         return Command.SINGLE_SUCCESS;
     }
@@ -68,7 +69,7 @@ public final class TpaCommand {
     private static int accept(final CommandContext<RetroCommandSource> context) throws CommandSyntaxException {
         final RetroCommandSource source = context.getSource();
         final PlayerEntity self = source.getPlayerOrThrow();
-        final long now = self.world.getTime();
+        final long now = System.currentTimeMillis();   // each dimension has its own clock
 
         // Newest first, so accepting twice in a row answers the two most recent requests.
         for (int i = REQUESTS.size() - 1; i >= 0; i--) {
@@ -79,7 +80,7 @@ public final class TpaCommand {
 
             REQUESTS.remove(i);
 
-            if (now - request.time() > EXPIRY_TICKS) {
+            if (now - request.time() > EXPIRY_MILLIS) {
                 source.sendError(Text.literal("That teleport request has expired"));
                 return 0;
             }
@@ -90,6 +91,12 @@ public final class TpaCommand {
                 return 0;
             }
 
+            // Coordinates alone would put them there in the dimension they are already in.
+            final String dimension = DimensionIds.nameOf(self.dimensionId);
+            if (from.dimensionId != self.dimensionId && !DimensionIds.switchTo(from, dimension)) {
+                source.sendError(Text.literal("Unknown dimension: " + dimension));
+                return 0;
+            }
             CommandUtil.teleport(from, new Position(self.x, self.y, self.z));
             from.sendMessage("§7Teleported to " + self.name);
             source.sendFeedback(Text.literal("Teleported " + from.name + " to you"));

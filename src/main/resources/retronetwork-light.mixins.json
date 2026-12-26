@@ -13,7 +13,6 @@
 	],
 	"server": [
 		"server.ChunkLightDirtyMixin",
-		"server.LightPacketOrderMixin",
 		"server.MinecraftServerLightMixin"
 	],
 	"injectors": {

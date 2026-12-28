@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.spongepowered.asm.mixin.Mixins;
 
@@ -131,6 +132,17 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 	// StationAPI's equivalents are guarded on CustomSpawnDataProvider - disjoint entity sets, so RetroAPI's
 	// OSL-based entity spawn path coexists orthogonally with StationAPI's MessagePacket path (no interference).
 
+	// Hooks into optional OSL modules, by the class each changes. They are not in the config's list: Mixin
+	// warns about every listed target it cannot find, also where the module is just not installed.
+	private static final Map<String, String> OSL_MODULE_MIXINS = Map.of(
+		"osl.OslBlockRegistryMixin", "net/ornithemc/osl/blocks/impl/BlockRegistryImpl",
+		"osl.OslItemRegistryMixin", "net/ornithemc/osl/items/impl/ItemRegistryImpl",
+		"osl.OslItemUtilMixin", "net/ornithemc/osl/items/impl/item/ItemUtil",
+		"osl.OslLegacyStringIdsMixin", "net/ornithemc/osl/registries/api/registry/LegacyStringIds",
+		"osl.OslSyncedRegistriesMixin", "net/ornithemc/osl/registries/impl/registry/SyncedRegistriesImpl",
+		"osl.OslSyncedRegistryMixin", "net/ornithemc/osl/registries/impl/registry/SyncedRegistry"
+	);
+
 	private boolean stationAPIPresent;
 
 	@Override
@@ -165,7 +177,10 @@ public class RetroAPIMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public List<String> getMixins() {
-		return null;
+		ClassLoader loader = RetroAPIMixinPlugin.class.getClassLoader();
+		return OSL_MODULE_MIXINS.entrySet().stream()
+			.filter(e -> loader.getResource(e.getValue() + ".class") != null)
+			.map(Map.Entry::getKey).sorted().toList();
 	}
 
 	@Override

@@ -1,5 +1,6 @@
 package com.periut.retroapi.mixin.network;
 
+import com.periut.retroapi.netsync.BlockEntityAutoSync;
 import com.periut.retroapi.register.blockentity.BlockEntitySyncServer;
 import com.periut.retroapi.register.blockentity.RetroSyncedBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
@@ -89,7 +90,7 @@ public class ChunkMapBlockEntitySyncMixin {
 
 	@Inject(method = "sendBlockEntityUpdate", at = @At("HEAD"))
 	private void retroapi$syncBlockEntity(BlockEntity blockEntity, CallbackInfo ci) {
-		if (blockEntity instanceof RetroSyncedBlockEntity) {
+		if (BlockEntityAutoSync.isSynced(blockEntity)) {
 			if (this.retroapi$lightOnly) {
 				// Only light changed in this region: block ids, metas and block entities are as the client has them.
 				return;
@@ -97,7 +98,8 @@ public class ChunkMapBlockEntitySyncMixin {
 			// The resend's block data does not touch client block entities: one whose state the watchers have
 			// need not go again. The queue sends it after this tick's chunk updates, when it changed.
 			java.util.function.Predicate<BlockEntity> q = com.periut.retroapi.register.blockentity.BlockEntitySyncHooks.chunkResendQueue;
-			if (q != null && q.test(blockEntity)) {
+			// The coalescing module only knows the classes with their own sync.
+			if (q != null && blockEntity instanceof RetroSyncedBlockEntity && q.test(blockEntity)) {
 				return;
 			}
 			BlockEntitySyncServer.sendToAll(this.players, blockEntity);

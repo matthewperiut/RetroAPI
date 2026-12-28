@@ -36,6 +36,7 @@ import com.periut.retroapi.state.RetroStates;
 import com.periut.retroapi.storage.RetroBlockData;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -190,11 +191,27 @@ public class RetroAPIClient implements ClientModInitializer {
 		ClientPlayNetworking.registerListener(RetroAPINetworking.OPEN_GUI_CHANNEL, (ctx, buffer) -> {
 			String idStr = buffer.readString();
 			int syncId = buffer.readVarInt();
+			// Newer servers say what the container belongs to: 1 = a block entity, 2 = an entity.
+			int kind = buffer.isReadable() ? buffer.readByte() : 0;
+			int[] at = kind == 1 ? new int[] {buffer.readInt(), buffer.readInt(), buffer.readInt()}
+				: kind == 2 ? new int[] {buffer.readInt()} : null;
 			ctx.ensureOnMainThread();
 			RetroGuiHandler handler = RetroGuiRegistry.get(idStr);
 			if (handler != null) {
 				PlayerEntity player = ctx.minecraft().player;
-				ctx.minecraft().setScreen(handler.screenFactory().create(player, handler.inventoryFactory().create()));
+				Inventory inventory = null;
+				if (RetroGuiRegistry.usesTarget(idStr) && ctx.minecraft().world instanceof net.minecraft.world.ClientWorld world) {
+					Object target = kind == 1 ? world.getBlockEntity(at[0], at[1], at[2])
+						: kind == 2 ? world.getEntity(at[0]) : null;
+					if (target instanceof Inventory real) {
+						inventory = real;
+					}
+				}
+				com.periut.retroapi.netsync.client.OpenTarget.set(inventory);
+				if (inventory == null) {
+					inventory = handler.inventoryFactory().create();
+				}
+				ctx.minecraft().setScreen(handler.screenFactory().create(player, inventory));
 				player.currentScreenHandler.syncId = syncId;
 			}
 		});
@@ -302,9 +319,13 @@ public class RetroAPIClient implements ClientModInitializer {
 				PendingBlockEntitySync.stash(x, y, z, data);
 				return;
 			}
-			BlockEntitySyncCodec.decode(blockEntity, data);
+			com.periut.retroapi.netsync.client.OpenTarget.keepingSlots(ctx.minecraft(), blockEntity,
+				() -> BlockEntitySyncCodec.decode(blockEntity, data));
 			world.setBlocksDirty(x, y, z, x, y, z);
 		});
+
+		// State of registered entities, rider controls.
+		com.periut.retroapi.netsync.client.EntityStateClient.register();
 
 		// World sounds the server sends explicitly (RetroWorldSounds, ServerWorldSoundMixin). The server
 		// never sends a sound to the player whose client predicted it, so it is played as it arrives.

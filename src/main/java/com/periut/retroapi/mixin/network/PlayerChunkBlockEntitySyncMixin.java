@@ -1,7 +1,7 @@
 package com.periut.retroapi.mixin.network;
 
+import com.periut.retroapi.netsync.BlockEntityAutoSync;
 import com.periut.retroapi.register.blockentity.BlockEntitySyncServer;
-import com.periut.retroapi.register.blockentity.RetroSyncedBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +19,7 @@ public class PlayerChunkBlockEntitySyncMixin {
 
 	@Inject(method = "updateBlockEntity", at = @At("HEAD"))
 	private void retroapi$syncBlockEntity(BlockEntity blockEntity, CallbackInfo ci) {
-		if (blockEntity instanceof RetroSyncedBlockEntity) {
+		if (BlockEntityAutoSync.isSynced(blockEntity)) {
 			BlockEntitySyncServer.sendTo((ServerPlayerEntity) (Object) this, blockEntity);
 		}
 	}

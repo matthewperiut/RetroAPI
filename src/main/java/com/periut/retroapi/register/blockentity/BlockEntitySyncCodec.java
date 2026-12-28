@@ -1,6 +1,8 @@
 package com.periut.retroapi.register.blockentity;
 
 import com.periut.retroapi.mixin.register.BlockEntityIdsAccessor;
+import com.periut.retroapi.netsync.BlockEntityAutoSync;
+import com.periut.retroapi.netsync.SyncOptions;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -26,7 +28,8 @@ public final class BlockEntitySyncCodec {
 	/** Serialises a block entity's sync NBT, or null if it produced nothing writable. */
 	public static byte[] encode(BlockEntity blockEntity) {
 		if (!(blockEntity instanceof RetroSyncedBlockEntity)) {
-			return null;
+			SyncOptions auto = BlockEntityAutoSync.options(blockEntity);
+			return auto == null ? null : BlockEntityAutoSync.encode(blockEntity, auto);
 		}
 		try {
 			NbtCompound nbt = new NbtCompound();
@@ -51,11 +54,15 @@ public final class BlockEntitySyncCodec {
 		try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(data))) {
 			NbtCompound nbt = NbtIo.read(in);
 			blockEntity = sentKind(blockEntity, nbt);
-			if (!(blockEntity instanceof RetroSyncedBlockEntity synced)) {
+			SyncOptions auto = BlockEntityAutoSync.configured(blockEntity);
+			if (auto != null) {
+				BlockEntityAutoSync.apply(blockEntity, auto, nbt);
+			} else if (blockEntity instanceof RetroSyncedBlockEntity synced) {
+				synced.readSyncNbt(nbt);
+				synced.onSynced();
+			} else {
 				return;
 			}
-			synced.readSyncNbt(nbt);
-			synced.onSynced();
 			java.util.function.BiConsumer<BlockEntity, NbtCompound> hook = BlockEntitySyncHooks.decoded;
 			if (hook != null) {
 				hook.accept(blockEntity, nbt);
@@ -85,6 +92,7 @@ public final class BlockEntitySyncCodec {
 		int x = blockEntity.x, y = blockEntity.y, z = blockEntity.z;
 		world.removeBlockEntity(x, y, z);
 		BlockEntity made = world.getBlockEntity(x, y, z);
-		return made instanceof RetroSyncedBlockEntity ? made : blockEntity;
+		return made instanceof RetroSyncedBlockEntity || made != null && BlockEntityAutoSync.configured(made) != null
+			? made : blockEntity;
 	}
 }

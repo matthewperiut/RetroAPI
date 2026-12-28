@@ -49,7 +49,8 @@ public final class Spawners {
 
     /** Whether this name is a mod's rather than one of beta's own. */
     public static boolean isModded(final String entityId) {
-        return entityId != null && !entityId.isEmpty() && RetroRegistry.getEntityByStringId(entityId) != null;
+        return entityId != null && !entityId.isEmpty() && RetroRegistry.getEntityByStringId(entityId) != null
+            && !RetroRegistry.getEntityByStringId(entityId).isNetworkOnly();
     }
 
     /** Whether anything at all can be made from this name right now - a mod may since have been removed. */

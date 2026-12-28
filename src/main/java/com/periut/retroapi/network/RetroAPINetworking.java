@@ -20,6 +20,15 @@ public class RetroAPINetworking {
 	public static final NamespacedIdentifier ENTITY_SPAWN_MOB_CHANNEL =
 		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "entity_spawn_mob"), true, false);
 
+	// State of registered entities (server -> client): entity id, then StateMessage bytes. Everything right after
+	// the spawn, then what changed. See com.periut.retroapi.netsync.
+	public static final NamespacedIdentifier ENTITY_STATE_CHANNEL =
+		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "entity_state"), true, false);
+
+	// A rider's controls (client -> server): jumping, sideways, forward, while on a registered entity.
+	public static final NamespacedIdentifier RIDER_INPUT_CHANNEL =
+		ChannelRegistry.register(ChannelIdentifiers.from("retroapi", "rider_input"), false, true);
+
 	// Dimension id sync (server -> client): a table of modded dimension identifier -> serial id, sent at
 	// join so the client aligns its serial ids with the server's (each side assigns from its own
 	// id_map.dat). Needed so PlayerRespawnPacket byte dimension ids resolve to the right dimension.

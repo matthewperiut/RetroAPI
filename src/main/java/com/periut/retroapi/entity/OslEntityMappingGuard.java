@@ -67,7 +67,7 @@ public final class OslEntityMappingGuard {
 	/** Put back whatever an OSL remap dropped. Public for the regression test. */
 	public static int restore() {
 		for (EntityRegistration reg : RetroRegistry.getEntities()) {
-			KNOWN.putIfAbsent(reg.getId().toString(), reg.getEntityClass());
+			if (!reg.isNetworkOnly()) KNOWN.putIfAbsent(reg.getId().toString(), reg.getEntityClass());
 		}
 		@SuppressWarnings("unchecked")
 		Map<String, Class<? extends Entity>> idToClass = EntityRegistry.idToClass;

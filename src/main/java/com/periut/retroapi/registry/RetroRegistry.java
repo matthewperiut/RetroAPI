@@ -17,6 +17,8 @@ public class RetroRegistry {
 	private static final List<BlockRegistration> BLOCKS = new ArrayList<>();
 	private static final List<ItemRegistration> ITEMS = new ArrayList<>();
 	private static final List<EntityRegistration> ENTITIES = new ArrayList<>();
+	/** The tracker asks per entity per tick. */
+	private static final Map<Class<?>, EntityRegistration> ENTITIES_BY_CLASS = new HashMap<>();
 	/** By id, first registration wins (as the old linear scan did); a join's id sync looks up every entry. */
 	private static final Map<NamespacedIdentifier, BlockRegistration> BLOCKS_BY_ID = new HashMap<>();
 	private static final Map<NamespacedIdentifier, ItemRegistration> ITEMS_BY_ID = new HashMap<>();
@@ -88,6 +90,7 @@ public class RetroRegistry {
 
 	public static void registerEntity(EntityRegistration registration) {
 		ENTITIES.add(registration);
+		ENTITIES_BY_CLASS.putIfAbsent(registration.getEntityClass(), registration);
 	}
 
 	public static List<EntityRegistration> getEntities() {
@@ -95,12 +98,7 @@ public class RetroRegistry {
 	}
 
 	public static EntityRegistration getEntityRegistration(Class<?> entityClass) {
-		for (EntityRegistration reg : ENTITIES) {
-			if (reg.getEntityClass() == entityClass) {
-				return reg;
-			}
-		}
-		return null;
+		return ENTITIES_BY_CLASS.get(entityClass);
 	}
 
 	public static EntityRegistration getEntityById(NamespacedIdentifier id) {

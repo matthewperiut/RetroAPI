@@ -1,6 +1,8 @@
 package com.periut.retroapi.register.blockentity;
 
 import com.periut.retroapi.mixin.register.BlockEntityAccessor;
+import com.periut.retroapi.netsync.BlockEntityAutoSync;
+import com.periut.retroapi.netsync.SyncOptions;
 import net.minecraft.block.entity.BlockEntity;
 import net.ornithemc.osl.core.api.util.NamespacedIdentifier;
 
@@ -22,6 +24,30 @@ public final class RetroBlockEntities {
 
 	public static void register(String id, Class<? extends BlockEntity> blockEntityClass) {
 		BlockEntityAccessor.retroapi$create(blockEntityClass, id);
+		// A class without sync of its own gets the automatic one.
+		if (!RetroSyncedBlockEntity.class.isAssignableFrom(blockEntityClass)) {
+			BlockEntityAutoSync.enableByDefault(blockEntityClass);
+		}
+	}
+
+	/**
+	 * Syncs a block entity class that does not implement {@link RetroSyncedBlockEntity}, however it was
+	 * registered: its save NBT and its plain fields go to clients when the chunk is sent and whenever they change.
+	 * {@link #register} already does this; call it for a class registered some other way, or to change the options:
+	 *
+	 * <pre>{@code
+	 * RetroBlockEntities.autoSync(TileEnchanter.class).interval(10).exclude("lidAngle");
+	 * }</pre>
+	 *
+	 * The class needs a registered id, since its NBT write method needs one. Exact class only, no subclasses.
+	 */
+	public static SyncOptions autoSync(Class<? extends BlockEntity> blockEntityClass) {
+		return BlockEntityAutoSync.enable(blockEntityClass);
+	}
+
+	/** Turns the automatic sync off for a class. */
+	public static void noAutoSync(Class<? extends BlockEntity> blockEntityClass) {
+		BlockEntityAutoSync.disable(blockEntityClass);
 	}
 
 	/**
@@ -42,14 +68,20 @@ public final class RetroBlockEntities {
 	 * the real block entity.
 	 */
 	public static void sync(BlockEntity blockEntity) {
-		if (!(blockEntity instanceof RetroSyncedBlockEntity)
-			|| blockEntity.world == null || blockEntity.world.isRemote) {
+		if (blockEntity.world == null || blockEntity.world.isRemote || !BlockEntityAutoSync.isSynced(blockEntity)) {
 			return;
 		}
 		// What vanilla BlockEntity.markDirty does (chunk needs saving), WITHOUT the virtual call: ported
 		// mods override markDirty as 1.2.5's onInventoryChanged and often call sync from it (directly or
 		// through a setter), which recursed forever (IC2 Nuclear Control remote thermo: StackOverflowError).
 		blockEntity.world.updateBlockEntity(blockEntity.x, blockEntity.y, blockEntity.z, blockEntity);
+
+		// An automatically synced one goes out through the block-update path below, with no coalescing module.
+		if (!(blockEntity instanceof RetroSyncedBlockEntity)) {
+			blockEntity.world.blockUpdateEvent(blockEntity.x, blockEntity.y, blockEntity.z);
+			blockEntity.world.setBlockDirty(blockEntity.x, blockEntity.y, blockEntity.z);
+			return;
+		}
 
 		// A dedicated server with RetroNetwork's mod-packet module sends the state itself, once per tick,
 		// to the players watching the chunk, and only when it differs from what they were last sent.

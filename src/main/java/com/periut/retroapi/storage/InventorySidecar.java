@@ -239,7 +239,7 @@ public class InventorySidecar {
 				//     Vanilla saveSelfNbt wrote id = registration.getId().toString() (e.g. "aether:moa"),
 				//     so this round-trips through RetroRegistry. Non-null lookup => it is ours.
 				if (entityId != null && !entityId.isEmpty()
-						&& RetroRegistry.getEntityByStringId(entityId) != null) {
+						&& isSavedByUs(entityId)) {
 					fullEntities.add(entity);
 					continue;
 				}
@@ -527,7 +527,7 @@ public class InventorySidecar {
 				// Mod absent this session - keep the data in the sidecar so it restores when the
 				// mod returns. Never feed an unknown id to getEntityFromNbt (it would just drop it).
 				if (entityId == null || entityId.isEmpty()
-						|| RetroRegistry.getEntityByStringId(entityId) == null) {
+						|| !isSavedByUs(entityId)) {
 					MissingContent.report(MissingContent.Category.ENTITY, entityId);
 					deferredEntities.add(entityNbt);
 					continue;
@@ -579,5 +579,11 @@ public class InventorySidecar {
 		if (itemReg != null) return itemReg.getItem().id;
 
 		return -1;
+	}
+
+	/** An entity saved under a RetroAPI id; a network-only registration leaves saving to whoever registered the class. */
+	private static boolean isSavedByUs(String entityId) {
+		var reg = RetroRegistry.getEntityByStringId(entityId);
+		return reg != null && !reg.isNetworkOnly();
 	}
 }

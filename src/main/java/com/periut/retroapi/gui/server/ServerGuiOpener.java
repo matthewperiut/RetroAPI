@@ -2,7 +2,11 @@ package com.periut.retroapi.gui.server;
 
 import com.periut.retroapi.gui.GuiOpener;
 import com.periut.retroapi.mixin.gui.ServerPlayerEntitySyncIdAccessor;
+import com.periut.retroapi.netsync.BlockEntityAutoSync;
 import com.periut.retroapi.network.RetroAPINetworking;
+import com.periut.retroapi.register.blockentity.BlockEntitySyncServer;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.inventory.Inventory;
@@ -28,9 +32,24 @@ public class ServerGuiOpener implements GuiOpener {
 		accessor.retroapi$incrementScreenHandlerSyncId();
 		int syncId = accessor.retroapi$getScreenHandlerSyncId();
 
+		BlockEntity blockEntity = inventory instanceof BlockEntity be && be.world == player.world ? be : null;
+		// The screen may read the block entity's own state: have it there, fresh.
+		if (blockEntity != null && BlockEntityAutoSync.isSynced(blockEntity)) {
+			BlockEntitySyncServer.sendTo(serverPlayer, blockEntity);
+		}
 		ServerPlayNetworking.send(serverPlayer, RetroAPINetworking.OPEN_GUI_CHANNEL, buffer -> {
 			buffer.writeString(id.toString());
 			buffer.writeVarInt(syncId);
+			// What the container belongs to, for screens registered with registerForTarget. Older clients stop above.
+			if (blockEntity != null) {
+				buffer.writeByte(1);
+				buffer.writeInt(blockEntity.x);
+				buffer.writeInt(blockEntity.y);
+				buffer.writeInt(blockEntity.z);
+			} else if (inventory instanceof Entity entity) {
+				buffer.writeByte(2);
+				buffer.writeInt(entity.id);
+			}
 		});
 
 		// The client swaps screens without a close packet (a second click before the first screen arrived, a button

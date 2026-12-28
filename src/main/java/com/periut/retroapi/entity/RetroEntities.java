@@ -35,6 +35,19 @@ public final class RetroEntities {
 		return reg;
 	}
 
+	/**
+	 * Networking only, for a class that is already registered some other way (vanilla's {@code EntityRegistry},
+	 * ModLoader) or that its mod never saves: it spawns, tracks and syncs like any registered entity, and its saved
+	 * name stays what it was. Both sides need the same id. Returns the existing registration if there is one.
+	 */
+	public static EntityRegistration network(NamespacedIdentifier id, Class<? extends Entity> clazz) {
+		EntityRegistration existing = RetroRegistry.getEntityRegistration(clazz);
+		if (existing != null) return existing;
+		EntityRegistration reg = new EntityRegistration(id, clazz).networkOnly();
+		RetroRegistry.registerEntity(reg);
+		return reg;
+	}
+
 	/** True if this entity's class is registered with RetroAPI (drives the tracking + spawn mixins). */
 	public static boolean isRetroEntity(Entity entity) {
 		return entity != null && RetroRegistry.getEntityRegistration(entity.getClass()) != null;

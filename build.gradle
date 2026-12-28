@@ -269,6 +269,14 @@ def missingContentTest = tasks.register('missingContentTest', JavaExec) {
 }
 tasks.named('check') { dependsOn missingContentTest }
 
+def netSyncTest = tasks.register('netSyncTest', JavaExec) {
+	group = 'verification'
+	description = 'Offline automatic-sync suite: field discovery and encoding, state deltas, registration defaults.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.periut.retroapi.netsync.NetSyncTest'
+}
+tasks.named('check') { dependsOn netSyncTest }
+
 def itemGroupPlacementTest = tasks.register('itemGroupPlacementTest', JavaExec) {
 	group = 'verification'
 	description = 'Offline creative-tab check: addAfter runs land after their anchor, modId order, order-independent.'

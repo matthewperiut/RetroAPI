@@ -5,6 +5,7 @@ import com.periut.retroapi.registry.RetroRegistry;
 import com.periut.retroapi.entity.spawn.RetroEntitySpawnData;
 import com.periut.retroapi.entity.spawn.RetroHasOwner;
 import com.periut.retroapi.entity.spawn.RetroMobSpawnData;
+import com.periut.retroapi.netsync.server.EntityStateServer;
 import com.periut.retroapi.network.RetroAPINetworking;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -46,17 +47,16 @@ public final class EntitySpawnCodec {
 
 	/** Send the appropriate spawn packet for a RetroAPI entity to one player. */
 	public static void sendSpawn(ServerPlayerEntity player, Entity entity) {
-		NamespacedIdentifier channel;
-		if (entity instanceof RetroMobSpawnData) {
-			channel = RetroAPINetworking.ENTITY_SPAWN_MOB_CHANNEL;
-		} else if (entity instanceof RetroEntitySpawnData || !(entity instanceof LivingEntity)
-				&& RetroRegistry.getEntityRegistration(entity.getClass()) != null) {
-			// No spawn data: send the plain payload under the registration id (position, velocity, tracker).
-			// Without this, registered entities (IC2 explosives, mod minecarts, ...) never appeared on clients.
-			channel = RetroAPINetworking.ENTITY_SPAWN_CHANNEL;
-		} else {
-			return; // a living entity without RetroMobSpawnData: no mob factory to build it from
+		// Without spawn data of its own an entity goes under its registration id, by kind: a mob (position, rotation,
+		// tracker) or anything else (position, velocity).
+		boolean mob = entity instanceof RetroMobSpawnData
+			|| !(entity instanceof RetroEntitySpawnData) && entity instanceof LivingEntity;
+		if (!mob && !(entity instanceof RetroEntitySpawnData)
+				&& RetroRegistry.getEntityRegistration(entity.getClass()) == null) {
+			return;
 		}
+		NamespacedIdentifier channel = mob ? RetroAPINetworking.ENTITY_SPAWN_MOB_CHANNEL
+			: RetroAPINetworking.ENTITY_SPAWN_CHANNEL;
 
 		if (!ServerPlayNetworking.isPlayReady(player, channel)) {
 			synchronized (PENDING) {
@@ -65,11 +65,12 @@ public final class EntitySpawnCodec {
 			return;
 		}
 
-		if (entity instanceof RetroMobSpawnData) {
+		if (mob) {
 			ServerPlayNetworking.send(player, channel, buf -> writeMob(buf, (LivingEntity) entity));
 		} else {
 			ServerPlayNetworking.send(player, channel, buf -> writeEntity(buf, entity));
 		}
+		EntityStateServer.onSpawn(player, entity);
 	}
 
 	/**
@@ -122,8 +123,8 @@ public final class EntitySpawnCodec {
 	}
 
 	private static void writeMob(PacketBuffer buf, LivingEntity mob) throws IOException {
-		RetroMobSpawnData p = (RetroMobSpawnData) mob;
-		buf.writeString(p.getHandlerId().toString());
+		RetroMobSpawnData p = mob instanceof RetroMobSpawnData d ? d : null;
+		buf.writeString(p != null ? p.getHandlerId().toString() : RetroRegistry.getEntityRegistration(mob.getClass()).getId().toString());
 		buf.writeVarInt(mob.id);
 		buf.writeInt(MathHelper.floor(mob.x * 32.0D));
 		buf.writeInt(MathHelper.floor(mob.y * 32.0D));
@@ -131,7 +132,9 @@ public final class EntitySpawnCodec {
 		buf.writeByte((int) (mob.yaw * 256.0F / 360.0F));
 		buf.writeByte((int) (mob.pitch * 256.0F / 360.0F));
 		buf.writeByteArray(dataTrackerBytes(mob)); // mobs always sync the tracker at spawn
-		p.writeExtra(buf);
+		if (p != null) {
+			p.writeExtra(buf);
+		}
 	}
 
 	private static byte[] dataTrackerBytes(Entity entity) throws IOException {

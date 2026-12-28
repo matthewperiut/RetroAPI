@@ -1,6 +1,8 @@
 package com.periut.retroapi.register.blockentity;
 
 import com.periut.retroapi.RetroAPI;
+import com.periut.retroapi.netsync.BlockEntityAutoSync;
+import com.periut.retroapi.netsync.server.BlockEntityAutoSyncServer;
 import com.periut.retroapi.network.RetroAPINetworking;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.ServerPlayerEntity;
@@ -32,7 +34,7 @@ public final class BlockEntitySyncServer {
 		final int x = chunkX << 4;
 		final int z = chunkZ << 4;
 		for (final Object candidate : world.getBlockEntities(x, 0, z, x + 16, 128, z + 16)) {
-			if (candidate instanceof BlockEntity blockEntity && blockEntity instanceof RetroSyncedBlockEntity) {
+			if (candidate instanceof BlockEntity blockEntity && BlockEntityAutoSync.isSynced(blockEntity)) {
 				sendTo(player, blockEntity);
 			}
 		}
@@ -60,7 +62,7 @@ public final class BlockEntitySyncServer {
 			x - VIEW_RADIUS, 0, z - VIEW_RADIUS, x + VIEW_RADIUS, 128, z + VIEW_RADIUS);
 
 		for (final Object candidate : found) {
-			if (candidate instanceof BlockEntity blockEntity && blockEntity instanceof RetroSyncedBlockEntity) {
+			if (candidate instanceof BlockEntity blockEntity && BlockEntityAutoSync.isSynced(blockEntity)) {
 				sendTo(player, blockEntity);
 			}
 		}
@@ -73,6 +75,10 @@ public final class BlockEntitySyncServer {
 			return;
 		}
 		send(player, blockEntity, data);
+		// This player may now have something newer than the other watchers: the next check tells everyone.
+		if (BlockEntityAutoSync.options(blockEntity) != null) {
+			BlockEntityAutoSyncServer.invalidate(blockEntity);
+		}
 	}
 
 	/** Sends one block entity's state to every player in a list (the chunk's trackers). */
@@ -92,6 +98,10 @@ public final class BlockEntitySyncServer {
 			if (player instanceof ServerPlayerEntity) {
 				send((ServerPlayerEntity) player, blockEntity, data);
 			}
+		}
+		// Sent past the automatic check's record of what watchers have.
+		if (BlockEntityAutoSync.options(blockEntity) != null) {
+			BlockEntityAutoSyncServer.invalidate(blockEntity);
 		}
 	}
 

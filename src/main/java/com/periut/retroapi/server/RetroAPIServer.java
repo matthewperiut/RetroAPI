@@ -20,6 +20,8 @@ import com.periut.retroapi.gamemode.RetroGameModes;
 import com.periut.retroapi.gamerule.GameRuleSync;
 import com.periut.retroapi.gui.RetroGuis;
 import com.periut.retroapi.gui.server.ServerGuiOpener;
+import com.periut.retroapi.netsync.server.BlockEntityAutoSyncServer;
+import com.periut.retroapi.netsync.server.RiderInputServer;
 import com.periut.retroapi.network.RetroAPINetworking;
 import com.periut.retroapi.register.blockentity.BlockEntitySyncServer;
 import com.periut.retroapi.registry.BlockRegistration;
@@ -200,6 +202,10 @@ public class RetroAPIServer implements ServerModInitializer {
 		// payloads, and unconditionally: the entity spawn path stays active under StationAPI too.
 		ServerConnectionEvents.PLAY_READY.register(ctx ->
 			EntitySpawnCodec.flushPending(ctx.player()));
+
+		// Automatic sync: rider controls coming in, and changes in auto-synced block entities going out.
+		RiderInputServer.register();
+		net.ornithemc.osl.lifecycle.api.server.MinecraftServerEvents.TICK_END.register(BlockEntityAutoSyncServer::tick);
 
 		// The `retroapi-server` entrypoint: mods' dedicated-server-only setup, after the server
 		// platform above is in place. Never runs in singleplayer (b1.7.3 has no integrated server).

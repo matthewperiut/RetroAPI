@@ -11,12 +11,16 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.world.ClientWorld;
+import net.minecraft.world.World;
 import net.ornithemc.osl.networking.api.PacketBuffer;
 import net.ornithemc.osl.networking.api.client.ClientPacketListener;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Client-side spawn handlers for {@link com.periut.retroapi.network.RetroAPINetworking#ENTITY_SPAWN_CHANNEL}
@@ -55,22 +59,14 @@ public final class EntitySpawnClient {
 		byte[] trackerBytes = sync ? buf.readByteArray() : null;
 
 		EntityRegistration reg = RetroRegistry.getEntityByStringId(handler);
-		if (reg == null || (reg.getEntityFactory() == null && reg.getSimpleEntityFactory() == null)) {
-			RetroAPI.LOGGER.warn("No entity factory for spawn handler {}", handler);
+		if (reg == null) {
+			RetroAPI.LOGGER.warn("No entity registered for spawn handler {}", handler);
 			return;
 		}
 		ClientWorld world = (ClientWorld) ctx.minecraft().world;
 		if (world == null) return;
 
-		Entity e;
-		if (reg.getEntityFactory() != null) {
-			// Constructor takes the spawn coordinates.
-			e = reg.getEntityFactory().create(world, tx / 32.0D, ty / 32.0D, tz / 32.0D);
-		} else {
-			// World-only constructor: apply the position from the packet after construction.
-			e = reg.getSimpleEntityFactory().create(world);
-			if (e != null) e.setPositionAndAngles(tx / 32.0D, ty / 32.0D, tz / 32.0D, 0.0F, 0.0F);
-		}
+		Entity e = create(reg, world, tx / 32.0D, ty / 32.0D, tz / 32.0D);
 		if (e == null) return;
 		e.trackedPosX = tx;
 		e.trackedPosY = ty;
@@ -109,15 +105,26 @@ public final class EntitySpawnClient {
 		byte[] trackerBytes = buf.readByteArray();
 
 		EntityRegistration reg = RetroRegistry.getEntityByStringId(handler);
-		if (reg == null || reg.getMobFactory() == null) {
-			RetroAPI.LOGGER.warn("No mob factory for spawn handler {}", handler);
+		if (reg == null) {
+			RetroAPI.LOGGER.warn("No entity registered for spawn handler {}", handler);
 			return;
 		}
 		ClientWorld world = (ClientWorld) ctx.minecraft().world;
 		if (world == null) return;
 
-		LivingEntity mob = reg.getMobFactory().create(world);
-		if (mob == null) return;
+		// Mobs without spawn data of their own were not sent before, so a mod may still send its own. Keep the
+		// entity the mod made; one RetroAPI made under this id is replaced as usual.
+		if (!RetroMobSpawnData.class.isAssignableFrom(reg.getEntityClass())) {
+			Entity existing = world.getEntity(id);
+			if (existing != null && !spawnedHere(existing, id)) {
+				existing.trackedPosX = tx;
+				existing.trackedPosY = ty;
+				existing.trackedPosZ = tz;
+				return;
+			}
+		}
+
+		if (!(create(reg, world, tx / 32.0D, ty / 32.0D, tz / 32.0D) instanceof LivingEntity mob)) return;
 		mob.trackedPosX = tx;
 		mob.trackedPosY = ty;
 		mob.trackedPosZ = tz;
@@ -125,11 +132,56 @@ public final class EntitySpawnClient {
 		mob.setPositionAndAngles(tx / 32.0D, ty / 32.0D, tz / 32.0D, yaw, pitch);
 		mob.interpolateOnly = true;
 		world.forceEntity(id, mob);
+		SPAWNED.put(id, new WeakReference<>(mob));
 		mob.getDataTracker().writeUpdatedEntries(DataTracker.readEntries(toStream(trackerBytes)));
 
 		if (mob instanceof RetroMobSpawnData provider) {
 			provider.readExtra(buf);
 		}
+	}
+
+	/** The mobs this class put into the world, by network id. */
+	private static final Map<Integer, WeakReference<Entity>> SPAWNED = new HashMap<>();
+
+	private static boolean spawnedHere(Entity entity, int id) {
+		WeakReference<Entity> made = SPAWNED.get(id);
+		return made != null && made.get() == entity;
+	}
+
+	/**
+	 * The registration's factory, or without one the class's {@code (World)} constructor, which anything vanilla can
+	 * load from a save has.
+	 */
+	private static Entity create(EntityRegistration reg, World world, double x, double y, double z) {
+		if (reg.getEntityFactory() != null) {
+			return reg.getEntityFactory().create(world, x, y, z); // the constructor takes the coordinates
+		}
+		Entity e = null;
+		if (reg.getMobFactory() != null) {
+			e = reg.getMobFactory().create(world);
+		} else if (reg.getSimpleEntityFactory() != null) {
+			e = reg.getSimpleEntityFactory().create(world);
+		} else {
+			try {
+				try {
+					e = construct(reg.getEntityClass(), new Class<?>[] {World.class}, world);
+				} catch (NoSuchMethodException positionOnly) {
+					e = construct(reg.getEntityClass(),
+						new Class<?>[] {World.class, double.class, double.class, double.class}, world, x, y, z);
+				}
+			} catch (ReflectiveOperationException | RuntimeException | LinkageError failed) {
+				RetroAPI.LOGGER.warn("Cannot create {}; register a factory for it", reg.getId(), failed);
+			}
+		}
+		if (e != null) e.setPositionAndAngles(x, y, z, 0.0F, 0.0F);
+		return e;
+	}
+
+	private static Entity construct(Class<? extends Entity> type, Class<?>[] parameters, Object... arguments)
+			throws ReflectiveOperationException {
+		java.lang.reflect.Constructor<? extends Entity> constructor = type.getDeclaredConstructor(parameters);
+		constructor.setAccessible(true);
+		return constructor.newInstance(arguments);
 	}
 
 	private static DataInputStream toStream(byte[] bytes) {
